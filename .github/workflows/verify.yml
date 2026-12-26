@@ -37,7 +37,7 @@ jobs:
           for file in build/script-*.js; do
             node --check "$file"
           done
-          node --test build/logic.test.cjs build/script-0.js
+          node build/logic.test.cjs build/script-0.js
 
       - name: Install CSS and browser test tools
         run: |
