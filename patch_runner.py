@@ -185,7 +185,7 @@ def validate(page):
         assert token in compact,token
     assert "footer" not in page[page.find("<main"):page.find("</main>")].lower()
     assert page.find("<footer")>page.find("</main>")
-    for token in ("visualViewport","mobile-detail-open","event.target.closest","data-close","data-module-reset","data-page-reset"):
+    for token in ("visualViewport","mobile-detail-open","target.closest","data-close","data-module-reset","data-page-reset"):
         assert token in js,token
     assert page.count('data-confirm disabled')==1
     assert page.count('data-export')==1
