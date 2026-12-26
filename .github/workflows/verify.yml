@@ -75,7 +75,7 @@ jobs:
           css="\n".join(p.parts);rules=tinycss2.parse_stylesheet(css,skip_whitespace=True,skip_comments=True)
           errors=[r for r in rules if r.type=="error"];assert not errors,errors
           compact="".join(css.split())
-          for token in ("position:fixed","inset:0","overflow:hidden","overscroll-behavior:none","--app-height","-webkit-overflow-scrolling:touch","touch-action:pan-y","body.kb-open .action-row","body.kb-open .tabs"):
+          for token in ("position:fixed","inset:0","overflow:hidden","overscroll-behavior:none","--app-height","-webkit-overflow-scrolling:touch","touch-action:pan-y","body.kb-open.action-row","body.kb-open.tabs"):
               assert token in compact,token
           assert compact.count("@media")==2
           print("L3 CSS syntax, fixed viewport, nested scrolling and keyboard policy: PASS")

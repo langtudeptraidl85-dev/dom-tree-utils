@@ -181,7 +181,7 @@ def validate(page):
     p=extract(page); css="\n".join(p.styles); js="\n".join(p.scripts)
     assert p.styles and p.scripts
     compact="".join(css.split())
-    for token in ("position:fixed","inset:0","height:var(--app-height)","overflow:hidden","overscroll-behavior:none","grid-template-columns:minmax(0,36fr)minmax(0,64fr)","body.kb-open .action-row","body.kb-open .tabs","body.mobile-detail-open [data-detail]","-webkit-overflow-scrolling:touch","touch-action:pan-y"):
+    for token in ("position:fixed","inset:0","height:var(--app-height)","overflow:hidden","overscroll-behavior:none","grid-template-columns:minmax(0,36fr)minmax(0,64fr)","body.kb-open.action-row","body.kb-open.tabs","body.mobile-detail-open [data-detail]","-webkit-overflow-scrolling:touch","touch-action:pan-y"):
         assert token in compact,token
     assert "footer" not in page[page.find("<main"):page.find("</main>")].lower()
     assert page.find("<footer")>page.find("</main>")
