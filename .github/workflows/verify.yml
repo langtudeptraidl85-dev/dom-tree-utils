@@ -32,7 +32,9 @@ jobs:
           assert.equal(sandbox.window.DOMTreeUtils.normalizeSearchText('Café Résumé'),'caferesume');
           assert.equal(sandbox.window.DOMTreeUtils.normalizeSearchText('Cafe Resume'),'caferesume');
           assert.equal(sandbox.window.DOMTreeUtils.normalizeSearchText('CafeResume'),'caferesume');
-          assert.equal(sandbox.window.DOMTreeUtils.hasDraft,undefined);
+          assert.equal(sandbox.window.DOMTreeUtils.hasDraft({}),false);
+          assert.equal(sandbox.window.DOMTreeUtils.hasDraft({name:'x'}),true);
+          assert.equal(sandbox.window.DOMTreeUtils.extractBonus('Bonus: 12 points'),12);
           console.log('L2 JavaScript syntax and pure behavior: PASS');
           NODE
       - name: Install CSS and browser test tools

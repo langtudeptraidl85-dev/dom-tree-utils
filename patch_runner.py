@@ -18,7 +18,9 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
     var match = String(text).match(/Bonus:\s*(\d+)\s*points/i);
     return match ? Number(match[1]) : 0;
   }
-  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (typeof window === "undefined") return;
+  var api = window.DOMTreeUtils = {normalizeSearchText:normalizeSearchText,hasDraft:hasDraft,extractBonus:extractBonus,lastSavedDraft:{}};
+  if (typeof document === "undefined") return;
   var list = document.querySelector("[data-list]");
   var detail = document.querySelector("[data-detail]");
   var fields = document.querySelector("[data-fields]");
@@ -30,10 +32,6 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
   var bonus = document.querySelector("[data-bonus]");
   var draft = {};
   var activeTab = "overview";
-  var api = window.DOMTreeUtils = {
-    normalizeSearchText: normalizeSearchText, hasDraft: hasDraft,
-    extractBonus: extractBonus, lastSavedDraft: {}
-  };
   function syncConfirm() {
     confirmButton.disabled = !hasDraft(draft);
     confirmButton.setAttribute("aria-disabled", String(confirmButton.disabled));
@@ -189,7 +187,7 @@ def validate(page):
     assert page.find("<footer")>page.find("</main>")
     for token in ("visualViewport","mobile-detail-open","event.target.closest","data-close","data-module-reset","data-page-reset"):
         assert token in js,token
-    assert page.count('data-confirm')==2
+    assert page.count('data-confirm disabled')==1
     assert page.count('data-export')==1
     assert page.index('class="action-row"')<page.index('class="tabs"')
     assert "DOM_TREE_UTILITIES_BEHAVIOR" in js
