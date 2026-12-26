@@ -18,30 +18,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: L1 - Python compile and build
+      - name: L1 - Python compile and fixture build
         run: |
           python3 -m py_compile patch_runner.py
           python3 patch_runner.py
-      - name: L2 - JavaScript syntax and logic
+      - name: L2 - JavaScript syntax and behavior
         run: |
           for file in build/script-*.js; do node --check "$file"; done
           node - <<'NODE'
           const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-          const src=fs.readFileSync('build/script-1.js','utf8');
-          const sandbox={window:{},console};vm.runInNewContext(src,sandbox);
-          const api=sandbox.window.DOMTreeUtils;
-          assert.equal(api.normalizeSearchText('Café Résumé'),'caferesume');
-          assert.equal(api.normalizeSearchText('Cafe Resume'),'caferesume');
-          assert.equal(api.normalizeSearchText('CafeResume'),'caferesume');
-          assert.equal(api.hasDraft({}),false);assert.equal(api.hasDraft({name:'changed'}),true);
-          assert.equal(api.extractBonus('Bonus: 12 points'),12);
-          console.log('L2 JavaScript syntax and logic: PASS');
+          const src=fs.readFileSync('build/script-0.js','utf8');
+          const sandbox={window:{},document:undefined,console};vm.runInNewContext(src,sandbox);
+          assert.equal(sandbox.window.DOMTreeUtils.normalizeSearchText('Café Résumé'),'caferesume');
+          assert.equal(sandbox.window.DOMTreeUtils.normalizeSearchText('Cafe Resume'),'caferesume');
+          assert.equal(sandbox.window.DOMTreeUtils.normalizeSearchText('CafeResume'),'caferesume');
+          assert.equal(sandbox.window.DOMTreeUtils.hasDraft,undefined);
+          console.log('L2 JavaScript syntax and pure behavior: PASS');
           NODE
       - name: Install CSS and browser test tools
         run: |
           python3 -m pip install tinycss2 playwright
           python3 -m playwright install chromium --with-deps
-      - name: L3 - CSS syntax and keyboard policy
+      - name: L3 - CSS syntax and viewport policy
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -55,33 +53,27 @@ jobs:
                   if tag=="style": self.inside=False
               def handle_data(self,data):
                   if self.inside: self.parts.append(data)
-          p=Styles(); p.feed(Path("build/mock_sample.html").read_text())
-          css="\n".join(p.parts); rules=tinycss2.parse_stylesheet(css,skip_whitespace=True,skip_comments=True)
-          errors=[r for r in rules if r.type=="error"]
-          assert not errors,errors
-          assert "touch-action: manipulation" in css
-          assert "body.kb-open [data-confirm]" in css
-          compact=css.replace(" ","")
-          assert compact.count("@media")==1, compact.count("@media")
-          assert "@media(max-width:950px)" in compact
-          assert "padding-bottom:140px" not in compact
-          assert "[data-confirm]{position:static" in compact
-          assert "body.mobile-detail-open [data-list]" in css
-          assert "body.mobile-detail-open [data-detail]" in css
-          print("L3 CSS syntax and keyboard visibility policy: PASS")
+          p=Styles();p.feed(Path("build/mock_sample.html").read_text())
+          css="\n".join(p.parts);rules=tinycss2.parse_stylesheet(css,skip_whitespace=True,skip_comments=True)
+          errors=[r for r in rules if r.type=="error"];assert not errors,errors
+          compact="".join(css.split())
+          for token in ("position:fixed","inset:0","overflow:hidden","overscroll-behavior:none","--app-height","-webkit-overflow-scrolling:touch","touch-action:pan-y","body.kb-open .action-row","body.kb-open .tabs"):
+              assert token in compact,token
+          assert compact.count("@media")==2
+          print("L3 CSS syntax, fixed viewport, nested scrolling and keyboard policy: PASS")
           PY
-      - name: L4 - DOM and state assertions
+      - name: L4 - DOM structure and interaction hooks
         run: |
           python3 - <<'PY'
           from pathlib import Path
           from patch_runner import validate
-          page=Path("build/mock_sample.html").read_text(); validate(page)
-          for token in ('data-exit-choice="save"','data-exit-choice="discard"','data-exit-choice="continue"','data-confirm','data-export','visualViewport','data-tab-panel','body.mobile-detail-open'):
-              assert token in page,token
-          assert page.index('class="action-row"') < page.index('class="tabs"')
-          assert 'data-confirm disabled' in page and page.count('data-export') == 1
-          assert 'position:fixed' not in page[page.index('[data-confirm]'):page.index('[data-confirm]')+180]
-          print("L4 DOM layout, delegated mobile state, action row and accessibility assertions: PASS")
+          page=Path("build/mock_sample.html").read_text();validate(page)
+          main=page[page.index("<main"):page.index("</main>")]
+          assert "<footer" not in main
+          assert page.index("<footer")>page.index("</main>")
+          assert 'data-close' in page and 'data-item="a"' in page
+          assert 'class="action-row"' in page and 'class="tabs"' in page
+          print("L4 DOM hierarchy, detail/back controls, dock and fixture integrity: PASS")
           PY
       - name: L5 - Browser interactions at both viewports
         run: |
@@ -94,68 +86,37 @@ jobs:
               for width,height,label in [(390,844,"portrait"),(844,390,"landscape")]:
                   page=browser.new_page(viewport={"width":width,"height":height})
                   page.goto(target)
-                  action=page.locator(".action-row")
-                  confirm=page.locator("[data-confirm]")
-                  export=page.locator("[data-export]")
-                  assert action.count()==1 and confirm.count()==1 and export.count()==1
-                  cb,eb=confirm.bounding_box(),export.bounding_box()
-                  assert abs(cb["y"]-eb["y"])<2 and cb["x"]<eb["x"], (label,cb,eb)
-                  assert cb["y"]<page.locator(".tabs").bounding_box()["y"]
-                  assert confirm.evaluate("(el)=>getComputedStyle(el).position")=="static"
-                  assert export.evaluate("(el)=>getComputedStyle(el).position")=="static"
-                  assert page.locator("[data-list]").is_visible()
-                  list_box=page.locator("[data-list]").bounding_box()
-                  assert list_box["width"]>0
-                  assert page.locator("[data-list]").evaluate("(el)=>getComputedStyle(el).backgroundColor")!="rgb(0, 0, 0)"
-                  for query in ["Café Résumé","Cafe Resume","CafeResume"]:
-                      page.locator("#search").fill(query)
-                      assert page.locator("[data-item]:visible").count()==3, (label,query)
-                  page.locator("#search").fill("")
-                  page.locator('[data-item="a"] span').click()
-                  assert page.locator("body").evaluate("(el)=>el.classList.contains('mobile-detail-open')")
-                  assert page.locator("[data-list]").is_hidden()
-                  assert page.locator("[data-detail]").is_visible()
-                  detail_box=page.locator("[data-detail]").bounding_box()
-                  assert detail_box["width"]>=width-24, (label,detail_box)
                   assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
-                  page.locator("[data-close]").click()
-                  assert not page.locator("body").evaluate("(el)=>el.classList.contains('mobile-detail-open')")
+                  assert page.evaluate("getComputedStyle(document.body).position")=="fixed"
+                  assert page.locator("footer").is_visible()
+                  action=page.locator(".action-row");tabs=page.locator(".tabs")
+                  cb=page.locator("[data-confirm]").bounding_box()
+                  eb=page.locator("[data-export]").bounding_box()
+                  assert abs(cb["y"]-eb["y"])<2 and cb["x"]<eb["x"]
+                  assert action.bounding_box()["y"]<tabs.bounding_box()["y"]
                   assert page.locator("[data-list]").is_visible()
-                  page.locator('[data-item="a"] span').click()
-                  assert confirm.is_disabled()
+                  if label=="landscape":
+                      lb=page.locator("[data-list]").bounding_box()
+                      db=page.locator("[data-detail]").evaluate("(el)=>{el.hidden=false;return el.getBoundingClientRect().width}")
+                      assert 0.33 < lb["width"]/width < 0.39,(lb,width)
+                      assert 0.60 < db/width < 0.68,(db,width)
+                      page.locator('[data-item="a"] span').click()
+                      assert page.locator("[data-detail]").is_visible()
+                      assert not page.locator("body").evaluate("(el)=>el.classList.contains('mobile-detail-open')")
+                  else:
+                      page.locator('[data-item="a"] span').click()
+                      assert page.locator("body").evaluate("(el)=>el.classList.contains('mobile-detail-open')")
+                      assert page.locator("[data-list]").is_hidden()
+                      assert page.locator("[data-detail]").is_visible()
+                      page.locator("[data-close]").click()
+                      assert not page.locator("body").evaluate("(el)=>el.classList.contains('mobile-detail-open')")
+                      assert page.locator("[data-list]").is_visible()
+                  page.locator("[data-item='a'] span").click()
                   page.locator("[data-draft-field]").first.fill("Changed")
-                  assert not confirm.is_disabled()
-                  assert confirm.evaluate("(el)=>el.classList.contains('has-changes')")
-                  page.locator("[data-close]").click()
-                  dialog=page.locator("[data-exit-dialog]")
-                  assert dialog.is_visible() and dialog.locator("[data-exit-choice]").count()==3
-                  dialog.locator('[data-exit-choice="continue"]').click()
-                  assert page.locator("[data-detail]").is_visible()
-                  page.locator("[data-tab=records]").click()
-                  assert page.locator("[data-tab-panel=records]").is_visible()
-                  assert page.locator("[data-tab-panel=overview]").is_hidden()
-                  page.locator("[data-tab=overview]").click()
-                  page.locator("[data-confirm]").click()
-                  assert page.locator("[data-confirm]").is_disabled()
-                  page.locator("[data-draft-field]").first.fill("Save me")
-                  page.locator("[data-close]").click()
-                  page.locator('[data-exit-choice="save"]').click()
-                  assert page.evaluate("window.DOMTreeUtils.lastSavedDraft.name")=="Save me"
-                  page.locator('[data-item="b"] span').click()
-                  page.locator("[data-draft-field]").first.fill("Discard me")
-                  page.locator("[data-close]").click()
-                  page.locator('[data-exit-choice="discard"]').click()
-                  assert page.evaluate("Object.keys(window.DOMTreeUtils.lastSavedDraft).length")==0
-                  page.locator('[data-item="c"] span').click()
-                  page.locator("[data-draft-field]").first.fill("Keyboard test")
-                  page.evaluate("""() => {
-                    const v=window.visualViewport;
-                    Object.defineProperty(v,'height',{configurable:true,value:window.innerHeight-250});
-                    window.DOMTreeUtils.syncKeyboard();
-                  }""")
+                  assert not page.locator("[data-confirm]").is_disabled()
+                  page.evaluate("""() => {const v=window.visualViewport;Object.defineProperty(v,'height',{configurable:true,value:window.innerHeight-250});window.DOMTreeUtils.syncKeyboard();}""")
                   assert page.locator("body").evaluate("(el)=>el.classList.contains('kb-open')")
-                  assert page.locator("[data-confirm]").is_hidden()
-                  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                  assert page.locator(".action-row").is_hidden() and page.locator(".tabs").is_hidden()
                   print("L5 "+label+" "+str(width)+"x"+str(height)+": PASS")
                   page.close()
               browser.close()

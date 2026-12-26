@@ -1,30 +1,20 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DOM Tree Utilities — Generic Interaction Sample</title>
-<style>
-:root{font-family:system-ui,sans-serif;color:#172033;background:#f4f6fa}*{box-sizing:border-box}
-html,body{margin:0;min-height:100%;touch-action: manipulation}body{min-height:100dvh;padding-bottom: 140px}
-.topbar{padding:16px;background:#24324a;color:white}.tabs{display:flex;gap:8px;overflow:auto;padding:12px;background:white}
-button,input{font:inherit}button{padding:9px 12px;border:1px solid #cbd3df;border-radius:8px;background:white;cursor:pointer}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:16px}
-[data-list],[data-detail]{min-width:0;background:white;border-radius:12px;padding:16px}[data-detail][hidden],[data-tab-panel][hidden],[data-exit-dialog][hidden]{display:none}
-.item{display:block;width:100%;text-align:left;margin:8px 0}.field-group{border-top:1px solid #e3e8ef;padding:12px 0}.field-group label{display:block;margin:8px 0}
-input{width:100%;padding:9px;border:1px solid #cbd3df;border-radius:7px}
-[data-confirm]{position:fixed;z-index:10;left:16px;right:16px;bottom:14px;padding:14px;background:#2457c5;color:white}
-[data-confirm]:disabled{opacity:.4;cursor:not-allowed}
-[data-exit-dialog]{position:fixed;z-index:20;inset:25% 8%;padding:20px;border:1px solid #9aa8ba;border-radius:14px;background:white;box-shadow:0 8px 40px #0004}
-[data-exit-dialog] button{margin:6px}
-@media(max-width:950px){.layout{display:block}[data-detail]{display:none}body.detail-open [data-list]{display:none}body.detail-open [data-detail]{display:block;width:100%;min-height:100%}}
-@media(max-width:950px) and (orientation:landscape){[data-confirm]{left:auto;right:12px;bottom:8px;width:auto;max-width:42vw}}
-body.kb-open [data-confirm]{display:none!important}
-</style></head><body>
+<title>DOM Tree Utilities — Generic Interaction Sample</title></head><body>
 <header class="topbar"><strong>DOM Tree Utilities</strong><div>Independent responsive interaction sample</div></header>
-<nav class="tabs" aria-label="Sections"><button data-tab="overview" aria-selected="true">Overview</button><button data-tab="records" aria-selected="false">Records</button><button data-tab="settings" aria-selected="false">Settings</button></nav>
-<section data-tab-panel="overview"><main class="layout">
+<main class="layout">
 <section data-list aria-label="Item list"><h1>Items</h1><label for="search">Search items</label><input id="search" type="search" placeholder="Search">
-<button class="item" type="button" data-item="a">Café Résumé</button><button class="item" type="button" data-item="b">Cafe Resume</button><button class="item" type="button" data-item="c">CafeResume</button></section>
-<section data-detail aria-label="Item details" hidden><button type="button" data-close>Back to list</button><h2 data-detail-title>Choose an item</h2><div data-fields></div><p data-bonus-source>Bonus: 12 points</p><output data-bonus>12</output></section></main></section>
-<section data-tab-panel="records" hidden><h2>Records</h2><p>Generic record panel</p></section><section data-tab-panel="settings" hidden><h2>Settings</h2><p>Generic settings panel</p></section>
-<button type="button" data-confirm disabled aria-disabled="true">Confirm changes</button>
+<button class="item" type="button" data-item="a"><span>Café Résumé</span></button>
+<button class="item" type="button" data-item="b"><span>Cafe Resume</span></button>
+<button class="item" type="button" data-item="c"><span>CafeResume</span></button>
+<button type="button" data-module-reset>Reset module</button><button type="button" data-page-reset>Next page</button>
+</section>
+<section data-detail aria-label="Item details" hidden><button type="button" data-close>Back to list</button><h2 data-detail-title>Choose an item</h2><div data-fields></div><p data-bonus-source>Bonus: 12 points</p><output data-bonus>12</output></section>
+</main>
+<footer>Generic sample footer outside the two-column workspace.</footer>
+<section data-tab-panel="records" hidden><h2>Records</h2></section>
+<section data-tab-panel="settings" hidden><h2>Settings</h2></section>
+<section class="action-row" aria-label="Actions"><button type="button" data-confirm disabled aria-disabled="true">Confirm changes</button><button type="button" data-export>Export copy</button></section>
+<nav class="tabs" aria-label="Sections"><button data-tab="overview" aria-selected="true">Overview</button><button data-tab="records" aria-selected="false">Records</button><button data-tab="settings" aria-selected="false">Settings</button></nav>
 <div data-exit-dialog hidden role="dialog" aria-label="Unsaved changes"><p>Unsaved draft changes</p><button data-exit-choice="save">Save changes</button><button data-exit-choice="discard">Discard changes</button><button data-exit-choice="continue">Continue editing</button></div>
 </body></html>
