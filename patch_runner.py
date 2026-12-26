@@ -195,7 +195,7 @@ def build(source):
         "[data-confirm]{position:static;z-index:auto;min-width:0;padding:10px;background:#2457c5;color:white}.action-row [data-confirm].has-changes{background:#9a3412;color:white}",
         "remove fixed confirm bar")
     source = replace_once(source,
-        "@media(max-width:950px){.layout{display:block}[data-detail]{display:none}body.mobile-detail-open [data-list]{display:none}body.mobile-detail-open [data-detail]{display:block;width:100%;min-height:100%}}\n@media(max-width:950px) and (orientation:landscape){[data-confirm]{left:auto;right:12px;bottom:8px;width:auto;max-width:42vw}}",
+        "@media(max-width:950px){.layout{display:block}[data-detail]{display:none}body.detail-open [data-list]{display:none}body.detail-open [data-detail]{display:block;width:100%;min-height:100%}}\n@media(max-width:950px) and (orientation:landscape){[data-confirm]{left:auto;right:12px;bottom:8px;width:auto;max-width:42vw}}",
         "@media(max-width:950px){.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:8px}[data-detail]{display:none}body.mobile-detail-open [data-list]{display:none}body.mobile-detail-open [data-detail]{display:block;width:100%;min-height:calc(100dvh - 120px)}}",
         "unify responsive breakpoint")
     source = replace_once(source,
