@@ -20,8 +20,24 @@ jobs:
           node-version: "20"
       - name: L1 - Python compile and fixture build
         run: |
-          python3 -m py_compile patch_runner.py
-          python3 patch_runner.py
+          mkdir -p build
+          set +e
+          python3 -m py_compile patch_runner.py > build/l1-diagnostic.txt 2>&1
+          compile_status=$?
+          build_status=0
+          if [ "$compile_status" -eq 0 ]; then
+            python3 patch_runner.py >> build/l1-diagnostic.txt 2>&1
+            build_status=$?
+          fi
+          cat build/l1-diagnostic.txt
+          if [ "$compile_status" -ne 0 ] || [ "$build_status" -ne 0 ]; then exit 1; fi
+      - name: Upload L1 diagnostic artifact
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: l1-diagnostic-${{ github.run_id }}
+          path: build/l1-diagnostic.txt
+          if-no-files-found: ignore
       - name: L2 - JavaScript syntax and behavior
         run: |
           for file in build/script-*.js; do node --check "$file"; done
