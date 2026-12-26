@@ -199,11 +199,20 @@ def build(source):
         "@media(max-width:950px){.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:8px}[data-detail]{display:none}body.mobile-detail-open [data-list]{display:none}body.mobile-detail-open [data-detail]{display:block;width:100%;min-height:calc(100dvh - 120px)}}",
         "unify responsive breakpoint")
     source = replace_once(source,
+        '<button class="item" type="button" data-item="a">Café Résumé</button>',
+        '<button class="item" type="button" data-item="a"><span>Café Résumé</span></button>', "nested delegated target a")
+    source = replace_once(source,
+        '<button class="item" type="button" data-item="b">Cafe Resume</button>',
+        '<button class="item" type="button" data-item="b"><span>Cafe Resume</span></button>', "nested delegated target b")
+    source = replace_once(source,
+        '<button class="item" type="button" data-item="c">CafeResume</button>',
+        '<button class="item" type="button" data-item="c"><span>CafeResume</span></button>', "nested delegated target c")
+    source = replace_once(source,
         '<nav class="tabs" aria-label="Sections">',
-        '<section class="action-row" aria-label="Actions"><button type="button" data-confirm disabled aria-disabled="true">Confirm changes</button><button type="button" data-export>Export copy</button></section>\\n<nav class="tabs" aria-label="Sections">',
+        '<section class="action-row" aria-label="Actions"><button type="button" data-confirm disabled aria-disabled="true">Confirm changes</button><button type="button" data-export>Export copy</button></section>\n<nav class="tabs" aria-label="Sections">',
         "place action row above category tabs")
     source = replace_once(source,
-        '<button type="button" data-confirm disabled aria-disabled="true">Confirm changes</button>\\n<div data-exit-dialog',
+        '<button type="button" data-confirm disabled aria-disabled="true">Confirm changes</button>\n<div data-exit-dialog',
         '<div data-exit-dialog', "remove old fixed action markup")
     marker = "window.DOM_TREE_CONFIG="
     config = __import__("json").dumps(CONFIG, ensure_ascii=False)
