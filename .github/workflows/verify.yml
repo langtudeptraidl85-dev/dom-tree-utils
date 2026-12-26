@@ -43,7 +43,7 @@ jobs:
         run: |
           python3 -m pip install --upgrade pip
           python3 -m pip install tinycss2 playwright
-          playwright install chromium --with-deps
+          python3 -m playwright install chromium --with-deps
 
       - name: L3 - CSS syntax and breakpoint policy
         run: |
