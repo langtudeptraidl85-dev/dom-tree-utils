@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DOM Tree Utilities — Sample</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body { min-height: 100dvh; background: #f4f6fa; color: #172033; padding-bottom: 120px; }
+    .topbar { padding: 16px; background: #24324a; color: white; }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding: 12px; background: white; }
+    button, input { font: inherit; }
+    button { cursor: pointer; border: 1px solid #cbd3df; border-radius: 8px; padding: 9px 12px; background: white; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px; }
+    [data-list], [data-detail] { min-width: 0; background: white; border-radius: 12px; padding: 16px; }
+    [data-detail] { display: block; }
+    [data-detail][hidden] { display: none; }
+    .item { display: block; width: 100%; text-align: left; margin: 8px 0; }
+    .field-group { border-top: 1px solid #e3e8ef; padding: 12px 0; }
+    .field-group label { display: block; margin: 8px 0; }
+    input { width: 100%; max-width: 100%; padding: 9px; border: 1px solid #cbd3df; border-radius: 7px; }
+    .fab { position: fixed; right: 18px; bottom: 18px; z-index: 5; border-radius: 999px; padding: 14px 18px; background: #2457c5; color: white; }
+    .back { display: none; margin-bottom: 12px; }
+    @media (max-width: 950px) {
+      .layout { display: block; }
+      [data-detail] { display: none; }
+      body.mobile-detail-open [data-list] { display: none; }
+      body.mobile-detail-open [data-detail] { display: block; width: 100%; min-height: 100%; }
+      body.mobile-detail-open .back { display: inline-block; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar"><strong>DOM Tree Utilities</strong><div>Independent responsive sample</div></header>
+  <nav class="tabs" aria-label="Sections">
+    <button type="button">Overview</button><button type="button">Records</button><button type="button">Settings</button>
+  </nav>
+  <main class="layout">
+    <section data-list aria-label="Item list">
+      <h1>Items</h1>
+      <label for="search">Search items</label><input id="search" type="search" placeholder="Search">
+      <button class="item" type="button" data-item="a">Item A</button>
+      <button class="item" type="button" data-item="b">Item B</button>
+      <button class="item" type="button" data-item="c">Item C</button>
+    </section>
+    <section data-detail aria-label="Item details" hidden>
+      <button class="back" type="button" data-close>Back to list</button>
+      <h2 data-detail-title>Choose an item</h2>
+      <div data-fields></div>
+      <p data-bonus-source>Bonus: 12 points</p>
+      <output data-bonus>12</output>
+    </section>
+  </main>
+  <button class="fab" type="button" aria-label="Add item">Add item</button>
+</body>
+</html>
