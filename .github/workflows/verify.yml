@@ -1,0 +1,130 @@
+name: Verify DOM Tree Utilities
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: L1-L5 verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: L1 - Python compile and build
+        run: |
+          python3 -m py_compile patch_runner.py
+          python3 patch_runner.py
+
+      - name: L2 - JavaScript syntax and logic
+        run: |
+          for file in build/script-*.js; do
+            node --check "$file"
+          done
+          node --test build/logic.test.cjs build/script-0.js
+
+      - name: Install CSS and browser test tools
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install tinycss2 playwright
+          playwright install chromium --with-deps
+
+      - name: L3 - CSS syntax and breakpoint policy
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import tinycss2
+          from html.parser import HTMLParser
+
+          class Styles(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.inside = False
+                  self.parts = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == "style": self.inside = True
+              def handle_endtag(self, tag):
+                  if tag == "style": self.inside = False
+              def handle_data(self, data):
+                  if self.inside: self.parts.append(data)
+
+          parser = Styles()
+          parser.feed(pathlib.Path("build/mock_sample.html").read_text())
+          css = "\\n".join(parser.parts)
+          rules = tinycss2.parse_stylesheet(css, skip_whitespace=True, skip_comments=True)
+          errors = [item for item in rules if item.type == "error"]
+          assert not errors, errors
+          assert css.count("@media (max-width: 950px)") == 1
+          assert "@media (max-width: 700px)" not in css
+          assert "@media (min-width: 701px)" not in css
+          print("L3 CSS syntax and single-breakpoint assertions: PASS")
+          PY
+
+      - name: L4 - DOM and output assertions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from patch_runner import validate
+          page = Path("build/mock_sample.html").read_text()
+          validate(page)
+          assert "100dvh" in page
+          assert "padding-bottom: 120px" in page
+          assert "function groupFields" in page
+          assert "function extractBonus" in page
+          print("L4 DOM, viewport, grouping, and bonus assertions: PASS")
+          PY
+
+      - name: L5 - Playwright portrait and landscape
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+
+          page_file = Path("build/mock_sample.html").resolve().as_uri()
+          sizes = [(390, 844, "portrait"), (844, 390, "landscape")]
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              for width, height, label in sizes:
+                  page = browser.new_page(viewport={"width": width, "height": height})
+                  page.goto(page_file)
+                  page.locator('[data-item="a"]').click()
+                  page.wait_for_timeout(100)
+                  assert page.locator("body").evaluate("(el) => el.classList.contains('mobile-detail-open')")
+                  assert page.locator("[data-list]").is_hidden()
+                  detail = page.locator("[data-detail]")
+                  assert detail.is_visible()
+                  detail_box = detail.bounding_box()
+                  assert detail_box and detail_box["width"] >= width - 32
+                  overflow = page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                  assert overflow, f"Horizontal overflow at {label}"
+                  last_input = page.locator("[data-fields] input").last
+                  last_input.scroll_into_view_if_needed()
+                  page.wait_for_timeout(100)
+                  input_box = last_input.bounding_box()
+                  fab_box = page.locator(".fab").bounding_box()
+                  assert input_box and fab_box
+                  overlap = not (input_box["x"] + input_box["width"] <= fab_box["x"] or
+                                 fab_box["x"] + fab_box["width"] <= input_box["x"] or
+                                 input_box["y"] + input_box["height"] <= fab_box["y"] or
+                                 fab_box["y"] + fab_box["height"] <= input_box["y"])
+                  assert not overlap, f"Floating action button overlaps final input at {label}"
+                  print(f"L5 {label} {width}x{height}: PASS")
+                  page.close()
+              browser.close()
+          PY
