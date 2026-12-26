@@ -44,6 +44,8 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
   function syncConfirm() {
     confirmButton.disabled = !hasDraft(draft);
     confirmButton.setAttribute("aria-disabled", String(confirmButton.disabled));
+    confirmButton.classList.toggle("has-changes", !confirmButton.disabled);
+    confirmButton.textContent = confirmButton.disabled ? "Confirm changes" : "Confirm changes · Unsaved";
   }
   function renderFields() {
     fields.replaceChildren();
@@ -169,8 +171,40 @@ class Extractor(html.parser.HTMLParser):
         if tag == self.kind:
             (self.styles if tag == "style" else self.scripts).append("".join(self.buf))
             self.kind=None
+def replace_once(source, old, new, label):
+    count = source.count(old)
+    if count != 1:
+        raise ValueError(f"Anchor mismatch {label}: expected 1, got {count}")
+    return source.replace(old, new, 1)
+
 def build(source):
     if "DOM_TREE_UTILITIES_BEHAVIOR" in source: return source
+    source = replace_once(source,
+        "body{min-height:100dvh;padding-bottom: 140px}",
+        "body{min-height:100dvh;overflow-x:hidden}", "remove excess page reserve")
+    source = replace_once(source,
+        "button{padding:9px 12px;border:1px solid #cbd3df;border-radius:8px;background:white;cursor:pointer}",
+        "button{padding:9px 12px;border:1px solid #cbd3df;border-radius:8px;background:white;cursor:pointer;touch-action:manipulation}",
+        "button touch behavior")
+    source = replace_once(source,
+        ".topbar{padding:16px;background:#24324a;color:white}.tabs{display:flex;gap:8px;overflow:auto;padding:12px;background:white}",
+        ".topbar{padding:16px;background:#24324a;color:white}.action-row{display:flex;gap:8px;padding:12px;background:white}.action-row button{flex:1;min-width:0}.tabs{display:flex;gap:8px;overflow:auto;padding:12px;background:white}",
+        "action row styling")
+    source = replace_once(source,
+        "[data-confirm]{position:fixed;z-index:10;left:16px;right:16px;bottom:14px;padding:14px;background:#2457c5;color:white}",
+        "[data-confirm]{position:static;z-index:auto;min-width:0;padding:10px;background:#2457c5;color:white}.action-row [data-confirm].has-changes{background:#9a3412;color:white}",
+        "remove fixed confirm bar")
+    source = replace_once(source,
+        "@media(max-width:950px){.layout{display:block}[data-detail]{display:none}body.mobile-detail-open [data-list]{display:none}body.mobile-detail-open [data-detail]{display:block;width:100%;min-height:100%}}\n@media(max-width:950px) and (orientation:landscape){[data-confirm]{left:auto;right:12px;bottom:8px;width:auto;max-width:42vw}}",
+        "@media(max-width:950px){.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:8px}[data-detail]{display:none}body.mobile-detail-open [data-list]{display:none}body.mobile-detail-open [data-detail]{display:block;width:100%;min-height:calc(100dvh - 120px)}}",
+        "unify responsive breakpoint")
+    source = replace_once(source,
+        '<nav class="tabs" aria-label="Sections">',
+        '<section class="action-row" aria-label="Actions"><button type="button" data-confirm disabled aria-disabled="true">Confirm changes</button><button type="button" data-export>Export copy</button></section>\\n<nav class="tabs" aria-label="Sections">',
+        "place action row above category tabs")
+    source = replace_once(source,
+        '<button type="button" data-confirm disabled aria-disabled="true">Confirm changes</button>\\n<div data-exit-dialog',
+        '<div data-exit-dialog', "remove old fixed action markup")
     marker = "window.DOM_TREE_CONFIG="
     config = __import__("json").dumps(CONFIG, ensure_ascii=False)
     script = "<script>" + marker + config + ";</script><script>" + JS + "</script>"
@@ -181,13 +215,22 @@ def validate(page):
     assert parser.styles and parser.scripts
     css="\n".join(parser.styles); js="\n".join(parser.scripts)
     assert css.count("{")==css.count("}")
-    for token in ("touch-action: manipulation", "padding-bottom: 140px", "body.kb-open [data-confirm]", "100dvh"):
-        assert token in css, token
+    for token in ("touch-action:manipulation", "body.kb-open [data-confirm]", "100dvh", ".action-row", "body.mobile-detail-open [data-list]", "body.mobile-detail-open [data-detail]"):
+        assert token.replace(" ", "") in css.replace(" ", ""), token
+    assert css.count("@media") == 1, "Expected exactly one responsive breakpoint"
+    assert "@media(max-width:950px)" in css.replace(" ", ""), "Missing 950px breakpoint"
+    assert "padding-bottom:140px" not in css.replace(" ", ""), "Excess bottom reserve remains"
+    assert "[data-confirm]{position:static" in css.replace(" ", ""), "Confirm action is still fixed"
     for token in ("normalizeSearchText", "hasDraft", "data-exit-choice", "visualViewport", "data-tab-panel", "mobile-detail-open"):
         assert token in js, token
     for token in ('data-exit-choice="save"', 'data-exit-choice="discard"', 'data-exit-choice="continue"', "data-confirm", "data-tab-panel"):
         assert token in page, token
     assert "__FIELD_GROUPS__" not in page
+    action_at = page.find('class="action-row"')
+    tabs_at = page.find('class="tabs"')
+    assert action_at >= 0 and tabs_at > action_at, "Action row must precede category tabs"
+    assert page.count('data-confirm disabled') == 1 and page.count('data-export') == 1
+    assert 'document.addEventListener("click"' in js and 'event.target.closest("[data-item]")' in js, "Selection must use delegated click handling"
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--input", default=str(ROOT/"mock_sample.html"))
