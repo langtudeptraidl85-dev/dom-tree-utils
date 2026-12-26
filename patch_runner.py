@@ -80,7 +80,7 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
     renderFields();
     syncConfirm();
     detail.hidden = false;
-    document.body.classList.add("mobile-detail-open");
+    document.body.classList.add("detail-open");
   }
   function closeDetail() {
     if (hasDraft(draft)) {
@@ -89,7 +89,7 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
       return;
     }
     detail.hidden = true;
-    document.body.classList.remove("mobile-detail-open");
+    document.body.classList.remove("detail-open");
   }
   function finishExit(choice) {
     if (choice === "save") api.lastSavedDraft = Object.assign({}, draft);
@@ -99,7 +99,7 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
     draft = {};
     syncConfirm();
     detail.hidden = true;
-    document.body.classList.remove("mobile-detail-open");
+    document.body.classList.remove("detail-open");
   }
   document.addEventListener("click", function (event) {
     var item = event.target.closest("[data-item]");
@@ -195,8 +195,8 @@ def build(source):
         "[data-confirm]{position:static;z-index:auto;min-width:0;padding:10px;background:#2457c5;color:white}.action-row [data-confirm].has-changes{background:#9a3412;color:white}",
         "remove fixed confirm bar")
     source = replace_once(source,
-        "@media(max-width:950px){.layout{display:block}[data-detail]{display:none}body.mobile-detail-open [data-list]{display:none}body.mobile-detail-open [data-detail]{display:block;width:100%;min-height:100%}}\n@media(max-width:950px) and (orientation:landscape){[data-confirm]{left:auto;right:12px;bottom:8px;width:auto;max-width:42vw}}",
-        "@media(max-width:950px){.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:8px}[data-detail]{display:none}body.mobile-detail-open [data-list]{display:none}body.mobile-detail-open [data-detail]{display:block;width:100%;min-height:calc(100dvh - 120px)}}",
+        "@media(max-width:950px){.layout{display:block}[data-detail]{display:none}body.detail-open [data-list]{display:none}body.detail-open [data-detail]{display:block;width:100%;min-height:100%}}\n@media(max-width:950px) and (orientation:landscape){[data-confirm]{left:auto;right:12px;bottom:8px;width:auto;max-width:42vw}}",
+        "@media(max-width:950px){.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:8px}[data-detail]{display:none}body.detail-open [data-list]{display:none}body.detail-open [data-detail]{display:block;width:100%;min-height:calc(100dvh - 120px)}}",
         "unify responsive breakpoint")
     source = replace_once(source,
         '<button class="item" type="button" data-item="a">Café Résumé</button>',
@@ -224,13 +224,13 @@ def validate(page):
     assert parser.styles and parser.scripts
     css="\n".join(parser.styles); js="\n".join(parser.scripts)
     assert css.count("{")==css.count("}")
-    for token in ("touch-action:manipulation", "body.kb-open [data-confirm]", "100dvh", ".action-row", "body.mobile-detail-open [data-list]", "body.mobile-detail-open [data-detail]"):
+    for token in ("touch-action:manipulation", "body.kb-open [data-confirm]", "100dvh", ".action-row", "body.detail-open [data-list]", "body.detail-open [data-detail]"):
         assert token.replace(" ", "") in css.replace(" ", ""), token
     assert css.count("@media") == 1, "Expected exactly one responsive breakpoint"
     assert "@media(max-width:950px)" in css.replace(" ", ""), "Missing 950px breakpoint"
     assert "padding-bottom:140px" not in css.replace(" ", ""), "Excess bottom reserve remains"
     assert "[data-confirm]{position:static" in css.replace(" ", ""), "Confirm action is still fixed"
-    for token in ("normalizeSearchText", "hasDraft", "data-exit-choice", "visualViewport", "data-tab-panel", "mobile-detail-open"):
+    for token in ("normalizeSearchText", "hasDraft", "data-exit-choice", "visualViewport", "data-tab-panel", "detail-open"):
         assert token in js, token
     for token in ('data-exit-choice="save"', 'data-exit-choice="discard"', 'data-exit-choice="continue"', "data-confirm", "data-tab-panel"):
         assert token in page, token

@@ -66,8 +66,8 @@ jobs:
           assert "@media(max-width:950px)" in compact
           assert "padding-bottom:140px" not in compact
           assert "[data-confirm]{position:static" in compact
-          assert "body.mobile-detail-open [data-list]" in css
-          assert "body.mobile-detail-open [data-detail]" in css
+          assert "body.detail-open [data-list]" in css
+          assert "body.detail-open [data-detail]" in css
           print("L3 CSS syntax and keyboard visibility policy: PASS")
           PY
       - name: L4 - DOM and state assertions
@@ -76,7 +76,7 @@ jobs:
           from pathlib import Path
           from patch_runner import validate
           page=Path("build/mock_sample.html").read_text(); validate(page)
-          for token in ('data-exit-choice="save"','data-exit-choice="discard"','data-exit-choice="continue"','data-confirm','data-export','visualViewport','data-tab-panel','body.mobile-detail-open'):
+          for token in ('data-exit-choice="save"','data-exit-choice="discard"','data-exit-choice="continue"','data-confirm','data-export','visualViewport','data-tab-panel','body.detail-open'):
               assert token in page,token
           assert page.index('class="action-row"') < page.index('class="tabs"')
           assert 'data-confirm disabled' in page and page.count('data-export') == 1
@@ -112,14 +112,14 @@ jobs:
                       assert page.locator("[data-item]:visible").count()==3, (label,query)
                   page.locator("#search").fill("")
                   page.locator('[data-item="a"] span').click()
-                  assert page.locator("body").evaluate("(el)=>el.classList.contains('mobile-detail-open')")
+                  assert page.locator("body").evaluate("(el)=>el.classList.contains('detail-open')")
                   assert page.locator("[data-list]").is_hidden()
                   assert page.locator("[data-detail]").is_visible()
                   detail_box=page.locator("[data-detail]").bounding_box()
                   assert detail_box["width"]>=width-24, (label,detail_box)
                   assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                   page.locator("[data-close]").click()
-                  assert not page.locator("body").evaluate("(el)=>el.classList.contains('mobile-detail-open')")
+                  assert not page.locator("body").evaluate("(el)=>el.classList.contains('detail-open')")
                   assert page.locator("[data-list]").is_visible()
                   page.locator('[data-item="a"] span').click()
                   assert confirm.is_disabled()
