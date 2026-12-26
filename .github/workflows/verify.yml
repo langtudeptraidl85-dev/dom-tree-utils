@@ -61,7 +61,13 @@ jobs:
           assert not errors,errors
           assert "touch-action: manipulation" in css
           assert "body.kb-open [data-confirm]" in css
-          assert "padding-bottom:140px" in css.replace(" ","")
+          compact=css.replace(" ","")
+          assert compact.count("@media")==1, compact.count("@media")
+          assert "@media(max-width:950px)" in compact
+          assert "padding-bottom:140px" not in compact
+          assert "[data-confirm]{position:static" in compact
+          assert "body.mobile-detail-open [data-list]" in css
+          assert "body.mobile-detail-open [data-detail]" in css
           print("L3 CSS syntax and keyboard visibility policy: PASS")
           PY
       - name: L4 - DOM and state assertions
@@ -70,9 +76,12 @@ jobs:
           from pathlib import Path
           from patch_runner import validate
           page=Path("build/mock_sample.html").read_text(); validate(page)
-          for token in ('data-exit-choice="save"','data-exit-choice="discard"','data-exit-choice="continue"','data-confirm','visualViewport','data-tab-panel'):
+          for token in ('data-exit-choice="save"','data-exit-choice="discard"','data-exit-choice="continue"','data-confirm','data-export','visualViewport','data-tab-panel','body.mobile-detail-open'):
               assert token in page,token
-          print("L4 DOM, draft, exit choices, tabs and keyboard assertions: PASS")
+          assert page.index('class="action-row"') < page.index('class="tabs"')
+          assert 'data-confirm disabled' in page and page.count('data-export') == 1
+          assert 'position:fixed' not in page[page.index('[data-confirm]'):page.index('[data-confirm]')+180]
+          print("L4 DOM layout, delegated mobile state, action row and accessibility assertions: PASS")
           PY
       - name: L5 - Browser interactions at both viewports
         run: |
@@ -85,15 +94,38 @@ jobs:
               for width,height,label in [(390,844,"portrait"),(844,390,"landscape")]:
                   page=browser.new_page(viewport={"width":width,"height":height})
                   page.goto(target)
+                  action=page.locator(".action-row")
+                  confirm=page.locator("[data-confirm]")
+                  export=page.locator("[data-export]")
+                  assert action.count()==1 and confirm.count()==1 and export.count()==1
+                  cb,eb=confirm.bounding_box(),export.bounding_box()
+                  assert abs(cb["y"]-eb["y"])<2 and cb["x"]<eb["x"], (label,cb,eb)
+                  assert cb["y"]<page.locator(".tabs").bounding_box()["y"]
+                  assert confirm.evaluate("(el)=>getComputedStyle(el).position")=="static"
+                  assert export.evaluate("(el)=>getComputedStyle(el).position")=="static"
+                  assert page.locator("[data-list]").is_visible()
+                  list_box=page.locator("[data-list]").bounding_box()
+                  assert list_box["width"]>0
+                  assert page.locator("[data-list]").evaluate("(el)=>getComputedStyle(el).backgroundColor")!="rgb(0, 0, 0)"
                   for query in ["Café Résumé","Cafe Resume","CafeResume"]:
                       page.locator("#search").fill(query)
                       assert page.locator("[data-item]:visible").count()==3, (label,query)
                   page.locator("#search").fill("")
-                  page.locator('[data-item="a"]').click()
-                  confirm=page.locator("[data-confirm]")
+                  page.locator('[data-item="a"] span').click()
+                  assert page.locator("body").evaluate("(el)=>el.classList.contains('mobile-detail-open')")
+                  assert page.locator("[data-list]").is_hidden()
+                  assert page.locator("[data-detail]").is_visible()
+                  detail_box=page.locator("[data-detail]").bounding_box()
+                  assert detail_box["width"]>=width-24, (label,detail_box)
+                  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                  page.locator("[data-close]").click()
+                  assert not page.locator("body").evaluate("(el)=>el.classList.contains('mobile-detail-open')")
+                  assert page.locator("[data-list]").is_visible()
+                  page.locator('[data-item="a"] span').click()
                   assert confirm.is_disabled()
                   page.locator("[data-draft-field]").first.fill("Changed")
                   assert not confirm.is_disabled()
+                  assert confirm.evaluate("(el)=>el.classList.contains('has-changes')")
                   page.locator("[data-close]").click()
                   dialog=page.locator("[data-exit-dialog]")
                   assert dialog.is_visible() and dialog.locator("[data-exit-choice]").count()==3
@@ -109,12 +141,12 @@ jobs:
                   page.locator("[data-close]").click()
                   page.locator('[data-exit-choice="save"]').click()
                   assert page.evaluate("window.DOMTreeUtils.lastSavedDraft.name")=="Save me"
-                  page.locator('[data-item="b"]').click()
+                  page.locator('[data-item="b"] span').click()
                   page.locator("[data-draft-field]").first.fill("Discard me")
                   page.locator("[data-close]").click()
                   page.locator('[data-exit-choice="discard"]').click()
                   assert page.evaluate("Object.keys(window.DOMTreeUtils.lastSavedDraft).length")==0
-                  page.locator('[data-item="c"]').click()
+                  page.locator('[data-item="c"] span').click()
                   page.locator("[data-draft-field]").first.fill("Keyboard test")
                   page.evaluate("""() => {
                     const v=window.visualViewport;
@@ -124,7 +156,6 @@ jobs:
                   assert page.locator("body").evaluate("(el)=>el.classList.contains('kb-open')")
                   assert page.locator("[data-confirm]").is_hidden()
                   assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
-                  assert page.locator("[data-confirm]").evaluate("(el)=>getComputedStyle(el).position==='fixed'")
                   print("L5 "+label+" "+str(width)+"x"+str(height)+": PASS")
                   page.close()
               browser.close()
