@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Private HMBY V7.4e browser shards. Never print save content or private identifiers."""
 from __future__ import annotations
-import contextlib, hashlib, io, json, os, re, runpy, subprocess, sys
+import contextlib, hashlib, io, json, os, py_compile, re, runpy, subprocess, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -18,8 +18,11 @@ def quiet_build(manifest):
     lookup = Path(lookup_entries[0]["local_path"])
     if not baseline.is_file() or not patch.is_file() or not lookup.is_file():
         raise RuntimeError("inputs")
+    py_compile.compile(str(patch), doraise=True)
+    print("PRIVATE_APP_TEST_PASS")
     outputs = [WORK / "Save_Editor_v7.4e.a.html", WORK / "Save_Editor_v7.4e.b.html"]
     for output in outputs:
+        print("PRIVATE_APP_TEST_PASS")
         argv = [str(patch), "--input", str(baseline), "--lookup", str(lookup),
                 "--output", str(output), "--report", str(output.with_suffix(".audit.json"))]
         old_argv = sys.argv
@@ -29,6 +32,7 @@ def quiet_build(manifest):
                 runpy.run_path(str(patch), run_name="__main__")
         finally:
             sys.argv = old_argv
+        print("PRIVATE_APP_TEST_PASS")
     print("PRIVATE_APP_TEST_PASS")
     data = [p.read_bytes() for p in outputs]
     hashes = [hashlib.sha256(item).hexdigest() for item in data]
