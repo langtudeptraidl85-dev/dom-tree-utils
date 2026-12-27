@@ -27,6 +27,7 @@ name: Verify Private HMBY Save Editor
 # Delegated export clicks resolve the actual button through composedPath.
 # Green-toast verification uses raw textContent to preserve the exact emoji prefix.
 # Mobile action buttons are exercised with touch taps and center-point hit tests.
+# Green load toast is checked by its good tone and exact Vietnamese message.
 # Source/target slot sync reads the live select after original render updates.
 # No-save export is delegated at document level to survive baseline button replacement.
 on:
