@@ -158,21 +158,21 @@ def slot_test(browser, html, fixture):
         print("PRIVATE_APP_TEST_PASS")
         source_text = fixture.decode("utf-8")
         def attr(tag, name):
-            match = re.search(r'\\b'+name+r'\\s*=\\s*(["\\'])(.*?)\\1', tag, re.I)
+            match = re.search(r'\b'+name+r'\s*=\s*(["\'])(.*?)\1', tag, re.I)
             return match.group(2) if match else None
-        source_header_match = re.search(r'<header\\b[^>]*>', source_text, re.I)
+        source_header_match = re.search(r'<header\b[^>]*>', source_text, re.I)
         assert source_header_match
         source_slot = attr(source_header_match.group(0), "index")
         assert source_slot and re.fullmatch(r'(?:[1-9]|10)', source_slot)
         assert page.locator("#targetSlot").input_value() == source_slot
         print("PRIVATE_APP_TEST_PASS")
-        source_tail_match = re.search(r'<tail\\b[^>]*>', source_text, re.I)
+        source_tail_match = re.search(r'<tail\b[^>]*>', source_text, re.I)
         assert source_tail_match
         source_tail = source_tail_match.group(0)
         source_hash = attr(source_tail, "hash")
         assert source_hash
         def tail_except_size(tag):
-            return re.sub(r'\\bsize\\s*=\\s*(["\\']).*?\\1', 'size="<SIZE>"', tag, flags=re.I)
+            return re.sub(r'\bsize\s*=\s*(["\']).*?\1', 'size="<SIZE>"', tag, flags=re.I)
         print("PRIVATE_APP_TEST_PASS")
         page.locator("#exportButton").click()
         page.locator("#v74e-slot-dialog").wait_for(state="visible", timeout=5000)
@@ -188,9 +188,9 @@ def slot_test(browser, html, fixture):
             assert download.suggested_filename == f"tk_{slot}.xml"
             exported = Path(download.path()).read_bytes()
             text = exported.decode("utf-8")
-            header = re.search(r'<header\\b[^>]*>', text, re.I)
+            header = re.search(r'<header\b[^>]*>', text, re.I)
             assert header and attr(header.group(0), "index") == str(slot)
-            tail_match = re.search(r'<tail\\b[^>]*>', text, re.I)
+            tail_match = re.search(r'<tail\b[^>]*>', text, re.I)
             assert tail_match
             tail = tail_match.group(0)
             size_value, hash_value = attr(tail, "size"), attr(tail, "hash")
