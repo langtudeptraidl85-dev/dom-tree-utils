@@ -127,7 +127,11 @@ def app_runtime_diagnostic(page):
         bootLine:lineMatch?Number(lineMatch[1]):0,
         toastTone:toast?.className||'missing',
         loaded:!!state?.loaded,
-        exportDisabled:!!button?.disabled
+        exportDisabled:!!button?.disabled,
+        toastExists:!!toast,
+        actionRow:!!document.querySelector('#v74e-action-row'),
+        confirmButton:!!document.querySelector('#v74e-confirm'),
+        rawScan:typeof window.__V74E_RAW_ID_SCAN__==='function'
       };
     }""")
 
@@ -143,6 +147,15 @@ def assert_app_ready(page):
             boot="Unknown"
         print(f"ERR_PRIVATE_APP_TEST:APP_BOOT:READY_{int(diagnostic['ready'])}:{boot}:LINE_{int(diagnostic['bootLine'])}")
         raise AssertionError("app_boot")
+    if not diagnostic["toastExists"] or not diagnostic["actionRow"] or not diagnostic["rawScan"]:
+        print(
+            "ERR_PRIVATE_APP_TEST:PATCH_NOT_ACTIVE:"
+            f"TOAST_{int(diagnostic['toastExists'])}:"
+            f"ROW_{int(diagnostic['actionRow'])}:"
+            f"CONFIRM_{int(diagnostic['confirmButton'])}:"
+            f"SCAN_{int(diagnostic['rawScan'])}"
+        )
+        raise AssertionError("patch_not_active")
     print("PRIVATE_APP_TEST_PASS")
 
 def load_save(page, fixture):
@@ -171,7 +184,12 @@ def core_test(browser, html, fixture):
         print("PRIVATE_APP_TEST_PASS")
         assert_app_ready(page)
         assert page.locator("#exportButton").is_visible()
-        page.wait_for_function("() => {const b=document.querySelector('#exportButton');return !!b&&!b.disabled;}",timeout=3000)
+        try:
+            page.wait_for_function("() => {const b=document.querySelector('#exportButton');return !!b&&!b.disabled;}",timeout=3000)
+        except Exception:
+            diagnostic=app_runtime_diagnostic(page)
+            print(f"ERR_PRIVATE_APP_TEST:EXPORT_DISABLED:PATCH_{int(diagnostic['rawScan'])}:ROW_{int(diagnostic['actionRow'])}:DISABLED_{int(diagnostic['exportDisabled'])}")
+            raise
         assert page.locator("#exportButton").is_enabled()
         assert page.locator("#exportButton").evaluate("(e)=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!hit&&(hit===e||e.contains(hit));}")
         print("PRIVATE_APP_TEST_PASS")
