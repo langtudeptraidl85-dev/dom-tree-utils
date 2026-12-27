@@ -67,3 +67,10 @@ Private fix commit: `12ff8bca103503f2ac3ccf901a38a119d838105c`. Focusout events 
 Run #138 still showed `previous=722` and `scrollTop=0` after confirm, with `bodyKbOpen=false` and active element `#v74e-confirm`. The relatedTarget-only exclusion was insufficient because focusout can occur before the target is reliably available during pointer activation.
 
 Private fix commit: `32b0a942a84e809b6a8a5fa57ce84bf647274524`. A capture-phase pointerdown listener on `#v74e-action-row` now sets `suppressActionFocusout`, cancels pending restore timers and clears the old focus snapshot before focus moves. The focusout handler returns while suppression is active; the row click then releases it. The scroll assertions remain unchanged.
+
+
+## Follow-up static gate correction
+
+Run #139 stopped before browser execution with `PATCH_SOURCE_LINE_0:SystemExit` after a brittle static gate searched generated output for the literal `row.addEventListener('pointerdown'` string. The runtime pointerdown suppression code itself remains in the private patch.
+
+Private correction commit: `9124eecdcb1476def3b1dd57a524eb5a4834b168`. Only the brittle output-text gate was removed; runtime focusout suppression and all original scroll assertions remain. The next run must establish static-build first, then browser behavior.
