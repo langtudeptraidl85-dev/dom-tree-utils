@@ -283,7 +283,14 @@ def core_test(browser, html, fixture):
             elapsed = page.evaluate("""module => {const button=document.querySelector('#moduleGrid [data-module="'+module+'"]');if(!button)throw new Error('module');const start=performance.now();button.click();return performance.now()-start;}""", module)
             assert elapsed < 300
             page.wait_for_timeout(30)
-            assert page.evaluate("() => (window.__V74E_RAW_ID_SCAN__?.() || []).length") == 0
+            scan=page.evaluate("""() => {
+              const issues=window.__V74E_RAW_ID_SCAN__?.()||[];
+              return {count:issues.length,kinds:[...new Set(issues.map(item=>item.kind))]};
+            }""")
+            if scan["count"]:
+                kinds=",".join(sorted(str(x) for x in scan["kinds"] if re.fullmatch(r"[a-z_]{1,20}",str(x))))
+                print(f"ERR_PRIVATE_APP_TEST:RAW_SCAN:{module}:COUNT_{int(scan['count'])}:KINDS_{kinds or 'other'}")
+                raise AssertionError("raw_scan")
             print("PRIVATE_APP_TEST_PASS")
         page.locator("#v74e-confirm").click()
         assert page.locator("#v74e-toast.warn").is_visible()
