@@ -68,6 +68,8 @@ def quiet_build(manifest):
         raise RuntimeError("action_lexical_scope")
     if "category:classify(" not in html:
         raise RuntimeError("raw_scan_category_gate")
+    if "Hồ sơ tướng được tổng hợp từ dữ liệu đã xác minh." not in html:
+        raise RuntimeError("module_hint_copy")
     print("PRIVATE_APP_TEST_PASS")
     scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
     if not scripts:
