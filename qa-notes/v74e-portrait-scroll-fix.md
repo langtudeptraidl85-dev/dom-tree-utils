@@ -60,3 +60,10 @@ Private fix commit: `c0dff4d5767440ae032a480ebe61b474685928f2`. The pending keyb
 Run #137's post-confirm diagnostic showed `previous=722`, `scrollTop=0`, `scrollHeight=1373`, `clientHeight=651`, `overflowY=auto`, `bodyKbOpen=false`, and active element `#v74e-confirm`. The panel was scrollable; focus transition to the fixed action row was still allowing a stale focusout snapshot to reset it.
 
 Private fix commit: `12ff8bca103503f2ac3ccf901a38a119d838105c`. Focusout events whose related target is inside `#v74e-action-row` now cancel pending restoration, clear the old focus-entry snapshot, and return. The confirm handler also clears that snapshot before capturing the current scrollTop. Assertions remain unchanged.
+
+
+## Follow-up pointerdown capture before action-row focusout
+
+Run #138 still showed `previous=722` and `scrollTop=0` after confirm, with `bodyKbOpen=false` and active element `#v74e-confirm`. The relatedTarget-only exclusion was insufficient because focusout can occur before the target is reliably available during pointer activation.
+
+Private fix commit: `32b0a942a84e809b6a8a5fa57ce84bf647274524`. A capture-phase pointerdown listener on `#v74e-action-row` now sets `suppressActionFocusout`, cancels pending restore timers and clears the old focus snapshot before focus moves. The focusout handler returns while suppression is active; the row click then releases it. The scroll assertions remain unchanged.
