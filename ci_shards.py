@@ -156,35 +156,41 @@ def slot_test(browser, html, fixture):
         print("PRIVATE_APP_TEST_PASS")
         load_save(page, fixture)
         print("PRIVATE_APP_TEST_PASS")
-        source_slot = page.locator("#countSlot").inner_text().strip()
-        assert page.locator("#targetSlot").input_value() == source_slot
         source_text = fixture.decode("utf-8")
-        source_tail_match = re.search(r'<tail\b[^>]*>', source_text, re.I)
+        def attr(tag, name):
+            match = re.search(r'\\b'+name+r'\\s*=\\s*(["\\'])(.*?)\\1', tag, re.I)
+            return match.group(2) if match else None
+        source_header_match = re.search(r'<header\\b[^>]*>', source_text, re.I)
+        assert source_header_match
+        source_slot = attr(source_header_match.group(0), "index")
+        assert source_slot and re.fullmatch(r'(?:[1-9]|10)', source_slot)
+        assert page.locator("#targetSlot").input_value() == source_slot
+        print("PRIVATE_APP_TEST_PASS")
+        source_tail_match = re.search(r'<tail\\b[^>]*>', source_text, re.I)
         assert source_tail_match
         source_tail = source_tail_match.group(0)
-        def attr(tag, name):
-            match = re.search(r'\b'+name+r'\s*=\s*(["\'])(.*?)\1', tag, re.I)
-            return match.group(2) if match else None
         source_hash = attr(source_tail, "hash")
         assert source_hash
         def tail_except_size(tag):
-            return re.sub(r'\bsize\s*=\s*(["\']).*?\1', 'size="<SIZE>"', tag, flags=re.I)
+            return re.sub(r'\\bsize\\s*=\\s*(["\\']).*?\\1', 'size="<SIZE>"', tag, flags=re.I)
+        print("PRIVATE_APP_TEST_PASS")
         page.locator("#exportButton").click()
-        assert page.locator("#v74e-slot-dialog").is_visible()
+        page.locator("#v74e-slot-dialog").wait_for(state="visible", timeout=5000)
         assert page.locator("#v74e-slot-source").inner_text().strip() == source_slot
         print("PRIVATE_APP_TEST_PASS")
         for slot in range(1,11):
             page.locator("#v74e-slot-choice").select_option(str(slot))
             assert page.locator("#v74e-slot-filename").inner_text() == f"tk_{slot}.xml"
+            print("PRIVATE_APP_TEST_PASS")
             with page.expect_download(timeout=15000) as info:
                 page.locator("[data-slot-confirm]").click()
             download = info.value
             assert download.suggested_filename == f"tk_{slot}.xml"
             exported = Path(download.path()).read_bytes()
             text = exported.decode("utf-8")
-            header = re.search(r'<header\b[^>]*>', text, re.I)
+            header = re.search(r'<header\\b[^>]*>', text, re.I)
             assert header and attr(header.group(0), "index") == str(slot)
-            tail_match = re.search(r'<tail\b[^>]*>', text, re.I)
+            tail_match = re.search(r'<tail\\b[^>]*>', text, re.I)
             assert tail_match
             tail = tail_match.group(0)
             size_value, hash_value = attr(tail, "size"), attr(tail, "hash")
@@ -194,7 +200,9 @@ def slot_test(browser, html, fixture):
             decimal_size = int(size_value, 10) if size_value.isdecimal() else -1
             assert decimal_size == len(exported) or int(size_value, 16) == len(exported)
             print("PRIVATE_APP_TEST_PASS")
-            page.locator("#exportButton").click()
+            if slot < 10:
+                page.locator("#exportButton").click()
+                page.locator("#v74e-slot-dialog").wait_for(state="visible", timeout=5000)
     finally:
         page.close()
 
