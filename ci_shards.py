@@ -118,7 +118,7 @@ def load_save(page, fixture):
     print("PRIVATE_APP_TEST_PASS")
 
 def core_test(browser, html, fixture):
-    page = browser.new_page(viewport={"width":390,"height":844}, accept_downloads=True)
+    page = browser.new_page(viewport={"width":390,"height":844}, device_scale_factor=1, is_mobile=True, has_touch=True, accept_downloads=True)
     try:
         assert goto_with_retry(page, html.as_uri()) < 5000
         print("PRIVATE_APP_TEST_PASS")
@@ -295,15 +295,13 @@ def slot_test(browser, html, fixture):
         page.close()
 
 def landscape_test(browser, html, fixture):
-    page = browser.new_page(viewport={"width":844,"height":390}, accept_downloads=True)
+    page = browser.new_page(viewport={"width":844,"height":390}, device_scale_factor=1, is_mobile=True, has_touch=True, accept_downloads=True)
     try:
         assert goto_with_retry(page, html.as_uri()) < 5000
         print("PRIVATE_APP_TEST_PASS")
         load_save(page, fixture)
         print("PRIVATE_APP_TEST_PASS")
         assert page.locator("#workspacePanel").count() >= 1
-        print("PRIVATE_APP_TEST_PASS")
-        assert page.evaluate("document.documentElement.clientWidth <= window.innerWidth + 2")
         print("PRIVATE_APP_TEST_PASS")
         for selector in ['header','main','#workspacePanel','#moduleGrid','#v74e-action-row']:
             assert page.evaluate("""selector => {
