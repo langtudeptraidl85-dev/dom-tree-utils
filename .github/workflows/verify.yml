@@ -26,6 +26,7 @@ name: Verify Private HMBY Save Editor
 # Browser contexts emulate mobile touch and viewport-meta behavior for both orientations.
 # Delegated export clicks resolve the actual button through composedPath.
 # Green-toast verification uses raw textContent to preserve the exact emoji prefix.
+# Mobile action buttons are exercised with touch taps and center-point hit tests.
 # Source/target slot sync reads the live select after original render updates.
 # No-save export is delegated at document level to survive baseline button replacement.
 on:
