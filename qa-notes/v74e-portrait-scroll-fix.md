@@ -18,3 +18,10 @@ Correction:
 - Add a static build gate to prevent the conflicting sizing declarations from returning.
 
 This note records the source-level diagnosis and patch only. Build, idempotence, generated HTML integrity, browser results, CJK/Raw-ID scans, and device QA must be established by the subsequent workflow run and owner testing.
+
+
+## Follow-up static-gate correction
+
+The first post-fix workflow attempt reached the new source gate but stopped because the CSS rule selector included leading indentation and the gate used an untrimmed `startsWith` check. The runtime CSS correction was not implicated. The private patch gate now trims each CSS line before matching; this follow-up changes no generated CSS behavior. The next workflow run must still execute against the latest private implementation SHA and establish the full browser result.
+
+Private gate-only commit: `0bfd023425000799edda8bb624920c575756344c`.
