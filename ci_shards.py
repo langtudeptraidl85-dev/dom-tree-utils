@@ -8,6 +8,21 @@ from playwright.sync_api import sync_playwright
 WORK = Path("/tmp/ci_work")
 MANIFEST = WORK / "manifest.json"
 
+
+def configure_page(page):
+    page.set_default_timeout(5000)
+    page.set_default_navigation_timeout(10000)
+    page._v74e_page_errors = []
+    page.on("pageerror", lambda error: page._v74e_page_errors.append(error))
+    return page
+
+
+def assert_no_page_errors(page):
+    errors = getattr(page, "_v74e_page_errors", [])
+    if errors:
+        print(f"ERR_PRIVATE_APP_TEST:PAGEERROR_COUNT_{len(errors)}")
+        raise AssertionError("pageerror")
+
 # Build-time checks validate the current private patch before either browser engine starts.
 def quiet_build(manifest):
     state = json.loads(Path(manifest["state_file"]).read_text(encoding="utf-8"))
@@ -256,8 +271,10 @@ def load_save(page, fixture):
 
 def core_test(browser, html, fixture):
     page = browser.new_page(viewport={"width":390,"height":844}, device_scale_factor=1, is_mobile=True, has_touch=True, accept_downloads=True)
+    configure_page(page)
     try:
         assert goto_with_retry(page, html.as_uri()) < 5000
+        assert_no_page_errors(page)
         print("PRIVATE_APP_TEST_PASS")
         assert_app_ready(page)
         assert page.locator("#exportButton").is_visible()
@@ -387,7 +404,7 @@ def core_test(browser, html, fixture):
         if previous <= 0:
             scroll_diag = detail.evaluate("""(e)=> {
               const describe=n=>{const c=getComputedStyle(n);return {tag:n.tagName,cls:String(n.className||'').toString().split(/\\s+/).slice(0,2).join('.'),scrollTop:n.scrollTop,scrollHeight:n.scrollHeight,clientHeight:n.clientHeight,offsetHeight:n.offsetHeight,overflowY:c.overflowY,display:c.display,flexGrow:c.flexGrow,flexShrink:c.flexShrink,flexBasis:c.flexBasis,height:c.height,minHeight:c.minHeight,inlineHeight:n.style.height,inlineMaxHeight:n.style.maxHeight};};
-              return {bodyKbOpen:document.body.classList.contains('kb-open'),panel:describe(e),children:[...e.children].map(describe),nestedScrollers:[...e.querySelectorAll('*')].filter(n=>n.scrollHeight>n.clientHeight+1||['auto','scroll'].includes(getComputedStyle(n).overflowY)).slice(0,12).map(describe)};
+              const parentChain=[];for(let n=e;n&&parentChain.length<12;n=n.parentElement)parentChain.push(describe(n));return {bodyKbOpen:document.body.classList.contains('kb-open'),panel:describe(e),parentChain,children:[...e.children].map(describe),nestedScrollers:[...e.querySelectorAll('*')].filter(n=>n.scrollHeight>n.clientHeight+1||['auto','scroll'].includes(getComputedStyle(n).overflowY)).slice(0,12).map(describe)};
             }""")
             print("ERR_PRIVATE_APP_TEST:DETAIL_SCROLL_DIAG:"+json.dumps({"previous":previous,**scroll_diag},sort_keys=True))
         assert previous > 0
@@ -409,7 +426,7 @@ def core_test(browser, html, fixture):
             print(f"ERR_PRIVATE_APP_TEST:CONFIRM_HANDLER:EXISTS_{int(confirm_diag['exists'])}:CONFIRMED_{int(confirm_diag['confirmed'])}:MODIFIED_{int(confirm_diag['modified'])}:DISABLED_{int(confirm_diag['disabled'])}:LABEL_{confirm_diag['label']}")
             raise AssertionError("confirm_handler")
         assert page.locator("#v74e-confirm").inner_text().startswith("✓ Đã xác nhận")
-        after_confirm_scroll = detail.evaluate("""(e)=>({scrollTop:e.scrollTop,scrollHeight:e.scrollHeight,clientHeight:e.clientHeight,overflowY:getComputedStyle(e).overflowY,bodyKbOpen:document.body.classList.contains('kb-open'),activeTag:document.activeElement?.tagName||'none',activeId:document.activeElement?.id||'none'})""")
+        after_confirm_scroll = detail.evaluate("""(e)=>{const parentChain=[];for(let n=e;n&&parentChain.length<12;n=n.parentElement){const c=getComputedStyle(n);parentChain.push({tag:n.tagName,id:n.id||'',cls:String(n.className||'').toString().split(/\\s+/).slice(0,2).join('.'),scrollTop:n.scrollTop,scrollHeight:n.scrollHeight,clientHeight:n.clientHeight,overflowY:c.overflowY,position:c.position,height:c.height,minHeight:c.minHeight});}return {scrollTop:e.scrollTop,scrollHeight:e.scrollHeight,clientHeight:e.clientHeight,overflowY:getComputedStyle(e).overflowY,bodyKbOpen:document.body.classList.contains('kb-open'),activeTag:document.activeElement?.tagName||'none',activeId:document.activeElement?.id||'none',parentChain};}""")
         if after_confirm_scroll["scrollTop"] != previous:
             print("ERR_PRIVATE_APP_TEST:POST_CONFIRM_SCROLL_DIAG:"+json.dumps({"previous":previous,**after_confirm_scroll},sort_keys=True))
         assert after_confirm_scroll["scrollTop"] == previous
@@ -423,13 +440,16 @@ def core_test(browser, html, fixture):
         assert not page.locator("#v74e-confirm").inner_text().startswith("✓")
         print("PRIVATE_APP_TEST_PASS")
     finally:
+        assert_no_page_errors(page)
         page.close()
 
 def slot_test(browser, html, fixture):
     page = browser.new_page(viewport={"width":390,"height":844}, accept_downloads=True)
+    configure_page(page)
     page.on("dialog", lambda dialog: dialog.accept())
     try:
         assert goto_with_retry(page, html.as_uri()) < 5000
+        assert_no_page_errors(page)
         print("PRIVATE_APP_TEST_PASS")
         load_save(page, fixture)
         print("PRIVATE_APP_TEST_PASS")
@@ -500,12 +520,15 @@ def slot_test(browser, html, fixture):
                 page.locator("#exportButton").click()
                 page.locator("#v74e-slot-dialog").wait_for(state="visible", timeout=5000)
     finally:
+        assert_no_page_errors(page)
         page.close()
 
 def landscape_test(browser, html, fixture):
     page = browser.new_page(viewport={"width":844,"height":390}, device_scale_factor=1, is_mobile=True, has_touch=True, accept_downloads=True)
+    configure_page(page)
     try:
         assert goto_with_retry(page, html.as_uri()) < 5000
+        assert_no_page_errors(page)
         print("PRIVATE_APP_TEST_PASS")
         load_save(page, fixture)
         print("PRIVATE_APP_TEST_PASS")
@@ -520,6 +543,7 @@ def landscape_test(browser, html, fixture):
             }""", selector)
             print("PRIVATE_APP_TEST_PASS")
     finally:
+        assert_no_page_errors(page)
         page.close()
 
 def main():
