@@ -74,3 +74,10 @@ Private fix commit: `32b0a942a84e809b6a8a5fa57ce84bf647274524`. A capture-phase 
 Run #139 stopped before browser execution with `PATCH_SOURCE_LINE_0:SystemExit` after a brittle static gate searched generated output for the literal `row.addEventListener('pointerdown'` string. The runtime pointerdown suppression code itself remains in the private patch.
 
 Private correction commit: `9124eecdcb1476def3b1dd57a524eb5a4834b168`. Only the brittle output-text gate was removed; runtime focusout suppression and all original scroll assertions remain. The next run must establish static-build first, then browser behavior.
+
+
+## Follow-up focusout static-gate token synchronization
+
+Run #140 failed static-build before HTML generation because the existing scroll-preservation gate still expected the old relatedTarget-only focusout condition after runtime had been changed to `suppressActionFocusout || relatedTarget`.
+
+Private correction commit: `d364e92e72d195b124cc11d31b2ed2fecbe447bc`. The static gate now matches the new runtime condition. No runtime behavior or test assertion was changed by this correction.
