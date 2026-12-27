@@ -652,4 +652,4 @@ if __name__ == "__main__":
         raise SystemExit(1)
 
 
-# Run #156 activation: rerun V7.4e safe error classification; ensure ci_shards.py JS regex strings are raw Python literals.
+# Run #157 activation: verify normalized preflight guard token inventory and indexed diagnostics.
