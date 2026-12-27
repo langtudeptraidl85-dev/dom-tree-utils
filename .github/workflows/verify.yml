@@ -31,6 +31,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: v74e-private-qa
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
