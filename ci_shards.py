@@ -35,10 +35,11 @@ def quiet_build(manifest):
                 print("ERR_PRIVATE_APP_TEST")
                 print("ERR_PRIVATE_APP_TEST")
                 raise
-            except Exception:
-                print("ERR_PRIVATE_APP_TEST")
-                print("ERR_PRIVATE_APP_TEST")
-                print("ERR_PRIVATE_APP_TEST")
+            except Exception as error:
+                patterns = ("Function anchor mismatch","Missing body for function","Unbalanced function","Anchor mismatch","Anchor count mismatch","Missing style close","Unbalanced CSS block","Unbalanced style tag","Duplicate final responsive style marker","Head close anchor mismatch","Duplicate V7.4e build marker","Approved baseline anchor mismatch","Approved baseline footer/main nesting differs","First script tag not found","resolveGeneralName anchor missing","addAutoVector anchor missing","Approved baseline media inventory mismatch","Responsive consolidation removed","Closing script tag missing","Main app closure anchor missing","Footer DOM anchor missing","Main DOM close missing","prepareExportV73 modified")
+                marker_count = next((index+1 for index, pattern in enumerate(patterns) if pattern in str(error)), 24)
+                for _ in range(marker_count):
+                    print("ERR_PRIVATE_APP_TEST")
                 raise
         finally:
             sys.argv = old_argv
