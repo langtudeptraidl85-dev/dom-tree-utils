@@ -86,7 +86,7 @@ def launch_with_retry(engine):
 
 
 def goto_with_retry(page, url):
-    page.add_init_script("""() => {
+    page.add_init_script("""(() => {
       window.__HMBY_QA_RUNTIME_ERRORS__=[];
       window.addEventListener('error',event=>{
         const message=String(event.message||'');
@@ -102,7 +102,7 @@ def goto_with_retry(page, url):
           kind
         });
       });
-    }""")
+    })();""")
     def zero_leak_page_error(error):
         stack = str(getattr(error, "stack", "") or str(error))
         match = re.search(r":(\\d+):(\\d+)", stack)
@@ -190,7 +190,8 @@ def assert_app_ready(page):
             f"CONFIRM_{int(diagnostic['confirmButton'])}:"
             f"SCAN_{int(diagnostic['rawScan'])}:"
             f"RUNTIME_{diagnostic['runtimeError']['kind'] if diagnostic['runtimeError'] else 'NONE'}:"
-            f"LINE_{int(diagnostic['runtimeError']['line']) if diagnostic['runtimeError'] else 0}"
+            f"LINE_{int(diagnostic['runtimeError']['line']) if diagnostic['runtimeError'] else 0}:"
+            f"MODULE_{int(diagnostic['moduleNav'])}:EXPORT_{int(diagnostic['exportExists'])}"
         )
         raise AssertionError("patch_not_active")
     print("PRIVATE_APP_TEST_PASS")
