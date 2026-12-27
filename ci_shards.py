@@ -24,6 +24,62 @@ def assert_no_page_errors(page):
         raise AssertionError("pageerror")
 
 # Build-time checks validate the current private patch before either browser engine starts.
+def _patch_trace_line(error, patch):
+    """Return the last traceback line originating in patch_v74e.py, or 0."""
+    target = Path(patch).resolve()
+    line = 0
+    tb = error.__traceback__
+    while tb is not None:
+        try:
+            if Path(tb.tb_frame.f_code.co_filename).resolve() == target:
+                line = tb.tb_lineno
+        except (OSError, RuntimeError, ValueError):
+            pass
+        tb = tb.tb_next
+    return line
+
+
+def _safe_failure_code(error):
+    """Map failures to allow-listed codes; never expose exception text or paths."""
+    if isinstance(error, SystemExit):
+        code = error.code
+        if isinstance(code, int):
+            return f"SYSTEMEXIT_{code}"
+        if code is None:
+            return "SYSTEMEXIT_NO_CODE"
+        if isinstance(code, str):
+            safe_prefixes = (
+                ("Missing approved baseline input", "MISSING_BASELINE"),
+                ("Missing V7.4e lookup JSON", "MISSING_LOOKUP"),
+                ("STOP: approved baseline blob/byte mismatch", "BASELINE_BLOB_MISMATCH"),
+                ("STOP: baseline unexpectedly has UTF-8 BOM", "BASELINE_BOM"),
+                ("STOP: lookup count mismatch", "LOOKUP_COUNT_MISMATCH"),
+                ("STOP: critical name mapping mismatch", "LOOKUP_CRITICAL_MAPPING"),
+                ("STOP: auxiliary faction mapping gap", "LOOKUP_FACTION_GAP"),
+                ("STOP: technology mapping gap", "LOOKUP_TECH_GAP"),
+                ("STOP: equipment mapping gap", "LOOKUP_EQUIPMENT_GAP"),
+                ("STOP: patch is not idempotent", "NON_IDEMPOTENT_BUILD"),
+                ("STOP: approved baseline anchor mismatch", "BASELINE_ANCHOR_MISMATCH"),
+            )
+            for prefix, reason in safe_prefixes:
+                if code.startswith(prefix):
+                    return reason
+        return "PATCH_GUARD"
+    error_type = type(error).__name__
+    allowed = {
+        "AssertionError": "ASSERTION_FAILED",
+        "FileNotFoundError": "FILE_NOT_FOUND",
+        "PermissionError": "PERMISSION_DENIED",
+        "JSONDecodeError": "INVALID_JSON",
+        "UnicodeDecodeError": "INVALID_ENCODING",
+        "ValueError": "INVALID_VALUE",
+        "TypeError": "TYPE_ERROR",
+        "RuntimeError": "RUNTIME_GUARD",
+        "OSError": "OS_ERROR",
+    }
+    return allowed.get(error_type, "PATCH_EXCEPTION")
+
+
 def quiet_build(manifest):
     state = json.loads(Path(manifest["state_file"]).read_text(encoding="utf-8"))
     patch = Path(manifest["patch_file"])
@@ -48,17 +104,14 @@ def quiet_build(manifest):
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                     runpy.run_path(str(patch), run_name="__main__")
             except SystemExit as error:
-                # Map the in-memory SystemExit message to its source line without logging it.
-                try:
-                    diagnostic = str(error.code)
-                    source_lines = patch.read_text(encoding="utf-8").splitlines()
-                    patch_line = next((i+1 for i, line in enumerate(source_lines)
-                                       if diagnostic and diagnostic in line), 0)
-                except Exception:
-                    patch_line = 0
-                print(f"ERR_PRIVATE_APP_TEST:PATCH_SOURCE_LINE_{patch_line}:SystemExit")
+                patch_line = _patch_trace_line(error, patch)
+                reason = _safe_failure_code(error)
+                print(f"ERR_PRIVATE_APP_TEST:PATCH_SOURCE_LINE_{patch_line}:{reason}")
                 raise
             except Exception as error:
+                patch_line = _patch_trace_line(error, patch)
+                reason = _safe_failure_code(error)
+                print(f"ERR_PRIVATE_APP_TEST:PATCH_SOURCE_LINE_{patch_line}:{reason}")
                 patterns = ("Vietnamese biography tab label","exact non-zoom viewport policy","hide raw technical disclosure wording","recordsFor faction item visibility","delegated record selection and ID-free list","restore record click flow without raw IDs","tab seven biography content","detail hint without raw IDs","portrait detail activation and reset scroll","catalog row name","catalog row label","catalog picker name","catalog picker description","catalog picker remove ID","personal state resolver","relationship resolver","auto field preview","new file mobile state reset","sanitize audit error IDs","record context fallback","avoid duplicate breadcrumb stack","related detail portrait state and reset scroll","clear file mobile reset","approved baseline pull guard touchmove","back button label","offline version label","document title: 0","document title: 2","document title","body close marker","Head close anchor mismatch","Approved baseline anchor mismatch","Function anchor mismatch","Missing body for function","Unbalanced function","Anchor count mismatch","Anchor mismatch","Missing style close","Unbalanced CSS block","Unbalanced style tag","Duplicate final responsive style marker","Duplicate V7.4e build marker","Approved baseline footer/main nesting differs","First script tag not found","resolveGeneralName anchor missing","addAutoVector anchor missing","Approved baseline media inventory mismatch","Responsive consolidation removed","Closing script tag missing","Main app closure anchor missing","Footer DOM anchor missing","Main DOM close missing","prepareExportV73 modified")
                 marker_count = next((index+1 for index, pattern in enumerate(patterns) if pattern in str(error)), 24)
                 for _ in range(marker_count):
