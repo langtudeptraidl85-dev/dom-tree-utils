@@ -193,14 +193,14 @@ def quiet_build(manifest):
             error_line = 0
             error_column = 0
             for diagnostic_line in diagnostic:
-                match = re.search(r"\\b(SyntaxError|ReferenceError|TypeError|Error):\\s*(.*)$", diagnostic_line)
+                match = re.search(r"\b(SyntaxError|ReferenceError|TypeError|Error):\s*(.*)$", diagnostic_line)
                 if match:
                     error_name = match.group(1)
-                    message = re.sub(r"""(['\"]).*?\\1""", "<redacted>", match.group(2))
+                    message = re.sub(r"""(['"]).*?\1""", "<redacted>", match.group(2))
                     error_message = re.sub(r"[^A-Za-z0-9 .,;:_-]", "", message)[:120] or error_message
                     break
             for diagnostic_line in diagnostic:
-                match = re.search(r":(\\d+)(?::(\\d+))?$", diagnostic_line.strip())
+                match = re.search(r":(\d+)(?::(\d+))?$", diagnostic_line.strip())
                 if match:
                     error_line = int(match.group(1))
                     if match.group(2):
