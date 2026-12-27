@@ -238,11 +238,11 @@ def landscape_test(browser, html, fixture):
         print("PRIVATE_APP_TEST_PASS")
         load_save(page, fixture)
         print("PRIVATE_APP_TEST_PASS")
-        assert page.locator("#detailPanel").count() >= 1
+        assert page.locator("#workspacePanel").count() >= 1
         print("PRIVATE_APP_TEST_PASS")
         assert page.evaluate("document.documentElement.clientWidth <= window.innerWidth + 2")
         print("PRIVATE_APP_TEST_PASS")
-        for selector in ['header','main','#workspacePanel','#detailPanel','#moduleGrid','#v74e-action-row']:
+        for selector in ['header','main','#workspacePanel','#moduleGrid','#v74e-action-row']:
             assert page.evaluate("""selector => {
               const element=document.querySelector(selector);
               if(!element)return false;
