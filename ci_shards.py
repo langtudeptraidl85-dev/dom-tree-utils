@@ -29,12 +29,15 @@ def quiet_build(manifest):
                 runpy.run_path(str(patch), run_name="__main__")
         finally:
             sys.argv = old_argv
+    print("PRIVATE_APP_TEST_PASS")
     data = [p.read_bytes() for p in outputs]
     hashes = [hashlib.sha256(item).hexdigest() for item in data]
     if hashes[0] != hashes[1] or data[0] != data[1]:
         raise RuntimeError("determinism")
+    print("PRIVATE_APP_TEST_PASS")
     if len(data[0]) >= 4_200_000:
         raise RuntimeError("size")
+    print("PRIVATE_APP_TEST_PASS")
     html = data[0].decode("utf-8")
     scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
     if not scripts:
@@ -46,6 +49,7 @@ def quiet_build(manifest):
                                  stderr=subprocess.PIPE, check=False)
         if checked.returncode:
             raise RuntimeError("javascript")
+    print("PRIVATE_APP_TEST_PASS")
     return outputs[0], Path(manifest["fixture_file"]).read_bytes(), state
 
 def load_save(page, fixture):
@@ -195,6 +199,7 @@ def main():
                     slot_test(browser,html,fixture)
                 else:
                     landscape_test(browser,html,fixture)
+                print("PRIVATE_APP_TEST_PASS")
             finally:
                 browser.close()
     print("PRIVATE_APP_TEST_PASS")
