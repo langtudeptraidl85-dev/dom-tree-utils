@@ -153,6 +153,7 @@ def core_test(browser, html, fixture):
 
 def slot_test(browser, html, fixture):
     page = browser.new_page(viewport={"width":390,"height":844}, accept_downloads=True)
+    page.on("dialog", lambda dialog: dialog.accept())
     try:
         page.goto(html.as_uri(), wait_until="domcontentloaded")
         print("PRIVATE_APP_TEST_PASS")
@@ -187,11 +188,14 @@ def slot_test(browser, html, fixture):
             with page.expect_download(timeout=15000) as info:
                 page.locator("[data-slot-confirm]").click()
             download = info.value
+            print("PRIVATE_APP_TEST_PASS")
             assert download.suggested_filename == f"tk_{slot}.xml"
+            print("PRIVATE_APP_TEST_PASS")
             exported = Path(download.path()).read_bytes()
             text = exported.decode("utf-8")
             header = re.search(r'<header\b[^>]*>', text, re.I)
             assert header and attr(header.group(0), "index") == str(slot)
+            print("PRIVATE_APP_TEST_PASS")
             tail_match = re.search(r'<tail\b[^>]*>', text, re.I)
             assert tail_match
             tail = tail_match.group(0)
@@ -199,6 +203,7 @@ def slot_test(browser, html, fixture):
             assert size_value and re.fullmatch(r'[0-9a-f]+', size_value, re.I)
             assert hash_value == source_hash
             assert tail_except_size(tail) == tail_except_size(source_tail)
+            print("PRIVATE_APP_TEST_PASS")
             decimal_size = int(size_value, 10) if size_value.isdecimal() else -1
             assert decimal_size == len(exported) or int(size_value, 16) == len(exported)
             print("PRIVATE_APP_TEST_PASS")
