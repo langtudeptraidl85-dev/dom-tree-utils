@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Private HMBY V7.4e browser shards. Never print save content or private identifiers."""
 from __future__ import annotations
-import contextlib, hashlib, io, json, os, py_compile, re, runpy, subprocess, sys
+import contextlib, hashlib, io, json, os, py_compile, re, runpy, subprocess, sys, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -124,12 +124,32 @@ def core_test(browser, html, fixture):
             page.locator("#saveFileInput").set_input_files({"name":name,"mimeType":"application/xml","buffer":payload})
             page.wait_for_function("(needle)=>document.querySelector('#v74e-toast.bad')?.textContent.includes(needle)",reason,timeout=5000)
             assert snapshot() == before
-        print("PRIVATE_APP_TEST_PASS")
+            print("PRIVATE_APP_TEST_PASS")
+        for module in ("generals","cities","factions","technology","treasures"):
+            elapsed = page.evaluate("""module => {const button=document.querySelector('#moduleGrid [data-module="'+module+'"]');if(!button)throw new Error('module');const start=performance.now();button.click();return performance.now()-start;}""", module)
+            assert elapsed < 300
+            page.wait_for_timeout(30)
+            assert page.evaluate("() => (window.__V74E_RAW_ID_SCAN__?.() || []).length") == 0
+            print("PRIVATE_APP_TEST_PASS")
         page.locator("#v74e-confirm").click()
         assert page.locator("#v74e-toast.warn").is_visible()
         print("PRIVATE_APP_TEST_PASS")
         page.locator('#moduleGrid [data-module="generals"]').click()
         page.locator("#recordList .record").first.click()
+        tabs = page.locator("#detailPanel .detail-tab")
+        assert tabs.count() >= 7
+        for tab_index in range(7):
+            tabs.nth(tab_index).click()
+            page.wait_for_timeout(20)
+            assert page.evaluate("() => (window.__V74E_RAW_ID_SCAN__?.() || []).length") == 0
+            print("PRIVATE_APP_TEST_PASS")
+        tabs.first.click()
+        primary_heights = page.evaluate("""() => ['#v74e-confirm','#exportButton','#moduleGrid .module','#detailPanel .detail-tab'].map(s=>{const e=document.querySelector(s);return e?e.getBoundingClientRect().height:0;})""")
+        assert all(height >= 36 for height in primary_heights)
+        keyboard_hidden = page.evaluate("""() => {document.body.classList.add('kb-open');const hidden=getComputedStyle(document.querySelector('#moduleGrid')).display==='none'&&getComputedStyle(document.querySelector('#v74e-action-row')).display==='none';document.body.classList.remove('kb-open');return hidden;}""")
+        assert keyboard_hidden
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")
+        print("PRIVATE_APP_TEST_PASS")
         inputs = page.locator("#detailPanel input")
         changed = False
         for i in range(inputs.count()):
