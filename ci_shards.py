@@ -28,8 +28,18 @@ def quiet_build(manifest):
         old_argv = sys.argv
         try:
             sys.argv = argv
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                runpy.run_path(str(patch), run_name="__main__")
+            try:
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    runpy.run_path(str(patch), run_name="__main__")
+            except SystemExit:
+                print("ERR_PRIVATE_APP_TEST")
+                print("ERR_PRIVATE_APP_TEST")
+                raise
+            except Exception:
+                print("ERR_PRIVATE_APP_TEST")
+                print("ERR_PRIVATE_APP_TEST")
+                print("ERR_PRIVATE_APP_TEST")
+                raise
         finally:
             sys.argv = old_argv
         print("PRIVATE_APP_TEST_PASS")
