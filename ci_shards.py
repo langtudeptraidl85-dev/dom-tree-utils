@@ -351,6 +351,17 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except BaseException:
-        print("ERR_PRIVATE_APP_TEST")
+    except BaseException as error:
+        # Zero-Leak diagnostic: report only this test file's line and exception class.
+        # Never print exception text, traceback, fixture values, XML, or record content.
+        tb = error.__traceback__
+        source_line = 0
+        while tb is not None:
+            if Path(tb.tb_frame.f_code.co_filename).name == "ci_shards.py":
+                source_line = tb.tb_lineno
+            tb = tb.tb_next
+        error_type = type(error).__name__
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}", error_type):
+            error_type = "TestError"
+        print(f"ERR_PRIVATE_APP_TEST:CI_SHARDS_LINE_{source_line}:{error_type}")
         raise SystemExit(1)
