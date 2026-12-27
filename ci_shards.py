@@ -156,7 +156,8 @@ def slot_test(browser, html, fixture):
             assert size_value and re.fullmatch(r'[0-9a-f]+', size_value, re.I)
             assert hash_value == source_hash
             assert tail_except_size(tail) == tail_except_size(source_tail)
-            assert int(size_value, 10) == len(exported) or int(size_value, 16) == len(exported)
+            decimal_size = int(size_value, 10) if size_value.isdecimal() else -1
+            assert decimal_size == len(exported) or int(size_value, 16) == len(exported)
             page.locator("#exportButton").click()
     finally:
         page.close()
