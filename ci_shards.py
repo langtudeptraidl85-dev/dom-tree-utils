@@ -70,6 +70,10 @@ def quiet_build(manifest):
         raise RuntimeError("raw_scan_category_gate")
     if "Hồ sơ tướng được tổng hợp từ dữ liệu đã xác minh." not in html:
         raise RuntimeError("module_hint_copy")
+    if "Chỉ những trường dữ liệu đã xác minh mới được phép chỉnh sửa." not in html:
+        raise RuntimeError("field_help_copy")
+    if "Parser/Serializer nguyên khối" in html or "Tail hash được giữ nguyên" in html:
+        raise RuntimeError("export_help_copy")
     print("PRIVATE_APP_TEST_PASS")
     scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
     if not scripts:
