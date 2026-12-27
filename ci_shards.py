@@ -1,4 +1,6 @@
-#!/usr/bin/env python3
+#/usr/bin/env python3
+"""Private HMBY V7.4e browser shards. Never print save content or private identifiers."""
+# Run #153 diagnostic session: validate native DOMParser parsererror coordinates from private implementation 5afca224f3ed23fc03a692c90fd7679d911da1f2; XML sanitizer changes remain gated on a proven malformed construct.
 """Private HMBY V7.4e browser shards. Never print save content or private identifiers."""
 from __future__ import annotations
 import contextlib, hashlib, io, json, os, py_compile, re, runpy, subprocess, sys, time
