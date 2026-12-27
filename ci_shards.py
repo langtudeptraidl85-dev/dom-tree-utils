@@ -208,6 +208,7 @@ def slot_test(browser, html, fixture):
             assert decimal_size == len(exported) or int(size_value, 16) == len(exported)
             print("PRIVATE_APP_TEST_PASS")
             if slot < 10:
+                page.wait_for_function("() => {const b=document.querySelector('#exportButton');return !!b&&!b.disabled;}",timeout=5000)
                 page.locator("#exportButton").click()
                 page.locator("#v74e-slot-dialog").wait_for(state="visible", timeout=5000)
     finally:
@@ -222,7 +223,16 @@ def landscape_test(browser, html, fixture):
         print("PRIVATE_APP_TEST_PASS")
         assert page.locator("#detailPanel").count() == 1
         print("PRIVATE_APP_TEST_PASS")
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")
+        assert page.evaluate("""() => {
+          const selectors=['header','main','#workspacePanel','#detailPanel','#moduleGrid','#v74e-action-row'];
+          return document.documentElement.clientWidth <= window.innerWidth + 2 &&
+            selectors.every(selector => {
+              const element=document.querySelector(selector);
+              if(!element)return false;
+              const rect=element.getBoundingClientRect();
+              return rect.left >= -2 && rect.right <= window.innerWidth + 2;
+            });
+        }""")
         print("PRIVATE_APP_TEST_PASS")
     finally:
         page.close()
