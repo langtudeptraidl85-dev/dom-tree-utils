@@ -81,11 +81,23 @@ def quiet_build(manifest):
     return outputs[0], Path(manifest["fixture_file"]).read_bytes(), state
 
 def launch_with_retry(engine):
-    for attempt in range(3):
+    for attempt in range(5):
         try:
             return engine.launch()
-        except Exception:
-            if attempt == 2:
+        except Exception as error:
+            if attempt == 4:
+                message=str(error).lower()
+                category="OTHER"
+                if "executable" in message or "not found" in message:
+                    category="BROWSER_BINARY"
+                elif "closed" in message or "crash" in message:
+                    category="BROWSER_CRASH"
+                elif "permission" in message:
+                    category="PERMISSION"
+                name=type(error).__name__
+                if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}",name):
+                    name="BrowserError"
+                print(f"ERR_PRIVATE_APP_TEST:BROWSER_LAUNCH:{name}:{category}")
                 raise RuntimeError("browser_launch")
             time.sleep(2 * (attempt + 1))
 
@@ -285,11 +297,23 @@ def core_test(browser, html, fixture):
             page.wait_for_timeout(30)
             scan=page.evaluate("""() => {
               const issues=window.__V74E_RAW_ID_SCAN__?.()||[];
-              return {count:issues.length,kinds:[...new Set(issues.map(item=>item.kind))]};
+              const categories=issues.map(item=>{
+                const value=String(item.value||'');
+                if(/(?:Mã|ID)\\s*#?\\s*\\d+/iu.test(value))return 'RAW_ID';
+                if(/(?:Phe|Thành|Tướng|Công nghệ|Vật phẩm)\\s*#\\s*\\d+/iu.test(value))return 'RAW_LABEL';
+                if(/<\\/?[A-Za-z][^>]*>/u.test(value))return 'MARKUP';
+                if(/%[ds]/iu.test(value))return 'PLACEHOLDER';
+                if(/\\b0x[0-9a-f]+\\b/iu.test(value))return 'HEX';
+                if(/Chưa giải mã/u.test(value))return 'UNRESOLVED';
+                if(/[\\u3400-\\u4dbf\\u4e00-\\u9fff\\uf900-\\ufaff]/u.test(value))return 'CJK';
+                return 'OTHER';
+              });
+              return {count:issues.length,kinds:[...new Set(issues.map(item=>item.kind))],categories:[...new Set(categories)]};
             }""")
             if scan["count"]:
                 kinds=",".join(sorted(str(x) for x in scan["kinds"] if re.fullmatch(r"[a-z_]{1,20}",str(x))))
-                print(f"ERR_PRIVATE_APP_TEST:RAW_SCAN:{module}:COUNT_{int(scan['count'])}:KINDS_{kinds or 'other'}")
+                categories=",".join(sorted(str(x) for x in scan["categories"] if re.fullmatch(r"[A-Z_]{1,20}",str(x))))
+                print(f"ERR_PRIVATE_APP_TEST:RAW_SCAN:{module}:COUNT_{int(scan['count'])}:KINDS_{kinds or 'other'}:CATEGORIES_{categories or 'other'}")
                 raise AssertionError("raw_scan")
             print("PRIVATE_APP_TEST_PASS")
         page.locator("#v74e-confirm").click()
