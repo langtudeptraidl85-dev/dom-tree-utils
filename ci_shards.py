@@ -175,9 +175,9 @@ def slot_test(browser, html, fixture):
             return match.group(2) if match else None
         source_header_match = re.search(r'<header\b[^>]*>', source_text, re.I)
         assert source_header_match
-        source_slot = attr(source_header_match.group(0), "index")
-        assert source_slot and re.fullmatch(r'(?:[1-9]|10)', source_slot)
-        assert page.locator("#targetSlot").input_value() == source_slot
+        source_slot_raw = attr(source_header_match.group(0), "index")
+        assert source_slot_raw and re.fullmatch(r'(?:[1-9]|10)', source_slot_raw)
+        source_slot = str(int(source_slot_raw))
         print("PRIVATE_APP_TEST_PASS")
         source_tail_match = re.search(r'<tail\b[^>]*>', source_text, re.I)
         assert source_tail_match
@@ -190,6 +190,7 @@ def slot_test(browser, html, fixture):
         page.locator("#exportButton").click()
         page.locator("#v74e-slot-dialog").wait_for(state="visible", timeout=5000)
         assert page.locator("#v74e-slot-source").inner_text().strip() == source_slot
+        assert page.locator("#v74e-slot-choice").input_value() == source_slot
         print("PRIVATE_APP_TEST_PASS")
         for slot in range(1,11):
             page.locator("#v74e-slot-choice").select_option(str(slot))
