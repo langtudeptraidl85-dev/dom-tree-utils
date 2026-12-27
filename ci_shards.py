@@ -92,7 +92,11 @@ def core_test(browser, html, fixture):
         print("PRIVATE_APP_TEST_PASS")
         assert page.locator("#v74e-toast.bad").is_visible()
         print("PRIVATE_APP_TEST_PASS")
-        page.locator("#v74e-confirm").wait_for(state="visible",timeout=5000)
+        page.wait_for_timeout(300)
+        assert page.locator("#v74e-confirm").count() >= 1
+        print("PRIVATE_APP_TEST_PASS")
+        assert page.locator("#v74e-confirm").is_visible()
+        print("PRIVATE_APP_TEST_PASS")
         assert page.locator("#v74e-confirm").is_enabled()
         print("PRIVATE_APP_TEST_PASS")
         page.locator("#v74e-confirm").click()
