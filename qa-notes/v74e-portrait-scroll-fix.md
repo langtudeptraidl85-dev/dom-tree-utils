@@ -32,3 +32,10 @@ Private gate-only commit: `0bfd023425000799edda8bb624920c575756344c`.
 Run #131 used private source SHA `0bfd023425000799edda8bb624920c575756344c`. The portrait detail panel passed the nonzero `scrollTop` assertion, then the core shard exposed a separate confirm-label race: the document-level click listener scheduled `syncAction()` after the confirm handler and replaced the green check with the pending label. The scroll assertion remains unchanged.
 
 Private fix commit: `7777e916df91c8ff2a2436ca9f6769eba9279a61`. The action row now preserves a green confirmed state for two seconds and resets it after the interval or when clearing the file. The next full run must validate this exact source SHA.
+
+
+## Follow-up scroll-retention timer guard
+
+Run #132 used private source SHA `7777e916df91c8ff2a2436ca9f6769eba9279a61`. The portrait-core shard passed the nonzero scroll assertion and the green confirmation-label check, then failed exact `scrollTop` equality after confirmation. The focusout handler was scheduling delayed restoration timers even in desktop browser sessions where `body.kb-open` was false; a stale timer could overwrite the test's later intentional scroll position.
+
+Private fix commit: `e8350b6e7d186ebb9a4ce42a4a7526d3c924365b`. Delayed focusout restoration is now conditional on the iOS keyboard-open state. The scroll assertion remains unchanged; the next run must verify desktop confirm retention and preserve the iOS keyboard-dismissal path.
