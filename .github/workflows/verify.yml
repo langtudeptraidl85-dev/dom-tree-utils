@@ -19,6 +19,7 @@ name: Verify Private HMBY Save Editor
 # Confirmation QA checks the tick at 1.4s and reset after 2.1s.
 # Landscape bounds are isolated per visible container.
 # Detail-container validation tolerates multiple hidden responsive copies.
+# Confirm/export action row is restored after baseline render replaces its parent.
 # Source/target slot sync reads the live select after original render updates.
 # No-save export is delegated at document level to survive baseline button replacement.
 on:
