@@ -46,3 +46,10 @@ Private fix commit: `e8350b6e7d186ebb9a4ce42a4a7526d3c924365b`. Delayed focusout
 Run #133 again passed the scroll-container and green-confirm-label checks, but failed the exact post-confirm `scrollTop` equality assertion. The keyboard-only focusout guard alone did not prevent the stale restoration timer from changing the panel position.
 
 Private fix commit: `dd7add769c26ecc49dbb2c32e507d9c3f015204a`. Focusout restoration timers are now tracked and cancelled on a new input focus, confirmation, and clear-file. The 180/320ms restoration remains available only while `body.kb-open` is active. The public test adds safe numeric/CSS diagnostics if equality still fails, while retaining the exact assertion.
+
+
+## Confirmed scroll owner and pending-snapshot fix
+
+Run #135 diagnostic showed `#detailPanel` itself is the scroll container (`overflowY:auto`, `scrollHeight=1374`, `clientHeight=651`); `.editor-fields` remained `overflowY:visible`. The nonzero-scroll assertion failed because a pending focusout restoration timer could restore the earlier focus-entry snapshot after a later intentional scroll.
+
+Private fix commit: `c0dff4d5767440ae032a480ebe61b474685928f2`. The pending keyboard-dismissal snapshot now tracks subsequent detail-panel scroll events, so the delayed restore uses the latest intended position. The 180/320ms restore remains gated by `body.kb-open`; timers are cancelled on refocus, confirm and clear-file. The scroll assertions remain unchanged.
