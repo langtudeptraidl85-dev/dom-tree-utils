@@ -119,9 +119,12 @@ def app_runtime_diagnostic(page):
       const button=document.querySelector('#exportButton');
       const state=window.__HMBY_V7_QA__?.getState?.();
       const boot=window.__HMBY_V7_BOOT_ERROR__;
+      const stackLine=String(boot?.stack||'').split('\\n').find(x=>x.includes(' at '))||'';
+      const lineMatch=stackLine.match(/:(\\d+):(\\d+)/);
       return {
         ready:window.__HMBY_V7_READY__===true,
         bootName:boot?.name||'none',
+        bootLine:lineMatch?Number(lineMatch[1]):0,
         toastTone:toast?.className||'missing',
         loaded:!!state?.loaded,
         exportDisabled:!!button?.disabled
@@ -134,11 +137,11 @@ def assert_app_ready(page):
         timeout=10000
     )
     diagnostic=app_runtime_diagnostic(page)
-    if not diagnostic["ready"]:
+    if not diagnostic["ready"] or diagnostic["bootName"] != "none":
         boot=diagnostic["bootName"]
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}",boot):
             boot="Unknown"
-        print(f"ERR_PRIVATE_APP_TEST:APP_BOOT:{boot}")
+        print(f"ERR_PRIVATE_APP_TEST:APP_BOOT:READY_{int(diagnostic['ready'])}:{boot}:LINE_{int(diagnostic['bootLine'])}")
         raise AssertionError("app_boot")
     print("PRIVATE_APP_TEST_PASS")
 
