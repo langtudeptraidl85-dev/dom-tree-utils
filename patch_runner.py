@@ -14,12 +14,12 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
       .toLowerCase().replace(/\s+/g, "");
   }
   function hasDraft(draft) { return Object.keys(draft).length > 0; }
-  function extractBonus(text) {
+  function validInteger(value, maximum) {\n    if (String(value == null ? "" : value).trim() === "") return false;\n    var number = Number(value);\n    return Number.isSafeInteger(number) && number >= 0 && number <= maximum;\n  }\n  function extractBonus(text) {
     var match = String(text).match(/Bonus:\s*(\d+)\s*points/i);
     return match ? Number(match[1]) : 0;
   }
   if (typeof window === "undefined") return;
-  var api = window.DOMTreeUtils = {normalizeSearchText:normalizeSearchText,hasDraft:hasDraft,extractBonus:extractBonus,lastSavedDraft:{}};
+  var api = window.DOMTreeUtils = {normalizeSearchText:normalizeSearchText,hasDraft:hasDraft,extractBonus:extractBonus,validInteger:validInteger,lastSavedDraft:{}};
   if (typeof document === "undefined") return;
   var list = document.querySelector("[data-list]");
   var detail = document.querySelector("[data-detail]");
@@ -35,7 +35,7 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
   var slotChoice = document.querySelector("[data-slot-select]");
   var slotFilename = document.querySelector("[data-slot-filename]");
   var sourceSlot = 1;
-  var fixtureXml = '<save><header index="1"></header><tail hash="fixture" size="00000000"/></save>';
+  var fixtureXml = '<save><header index="1"></header><payload>Independent sample</payload><tail hash="fixture" size="00000000"/></save>';
   function prepareSlotExport(slot) {
     var index=Number(slot);
     if(!Number.isInteger(index)||index<1||index>10) throw new Error("Destination slot must be 1–10");
@@ -63,14 +63,14 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
   }
   function renderFields() {
     fields.replaceChildren();
-    [["General", [{name:"name",label:"Name",value:"Sample"},{name:"category",label:"Category",value:"Category 1"}]],
+    [["General", [{name:"name",label:"Name",value:"Sample"},{name:"category",label:"Category",value:"Category 1"},{name:"score",label:"Score",value:"10",numeric:true}]],
      ["Attributes", [{name:"description",label:"Description",value:"Independent sample"}]]]
       .forEach(function (group) {
         var section=document.createElement("section"); section.className="field-group";
         var heading=document.createElement("h3"); heading.textContent=group[0]; section.appendChild(heading);
         group[1].forEach(function (field) {
           var label=document.createElement("label"); label.textContent=field.label;
-          var input=document.createElement("input"); input.name=field.name; input.value=field.value;
+          var input=document.createElement("input"); input.name=field.name; input.value=field.value; if(field.numeric){input.type="number";input.min="0";input.max="2147483647";input.required=true;}
           input.setAttribute("data-draft-field","");
           input.addEventListener("input",function(){
             if(input.value===field.value) delete draft[field.name]; else draft[field.name]=input.value;
@@ -180,7 +180,7 @@ button,input{font:inherit}
 button{padding:8px 10px;border:1px solid #cbd3df;border-radius:8px;background:white;cursor:pointer;touch-action:manipulation}
 .field-group{border-top:1px solid #e3e8ef;padding:10px 0}
 .field-group label{display:block;margin:8px 0}
-input{width:100%;padding:9px;border:1px solid #cbd3df;border-radius:7px}
+input{width:100%;padding:9px;border:1px solid #cbd3df;border-radius:7px}\ninput.invalid{border:2px solid #b91c1c}
 .action-row{position:fixed;z-index:20;left:0;right:0;bottom:42px;height:38px;display:flex;gap:8px;padding:3px 8px;background:#eef1f6}
 .action-row button{position:static;flex:1;min-width:0;min-height:32px;padding:4px 8px}
 .action-row [data-confirm].has-changes{background:#9a3412;color:white}

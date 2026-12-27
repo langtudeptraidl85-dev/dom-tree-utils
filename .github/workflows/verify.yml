@@ -7,9 +7,21 @@ permissions:
   contents: read
 jobs:
   verify:
-    name: L1-L5 verification
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: static-build
+            shard: static-build
+          - name: mobile-portrait-core
+            shard: mobile-portrait-core
+          - name: mobile-portrait-slot
+            shard: mobile-portrait-slot
+          - name: mobile-landscape-clean
+            shard: mobile-landscape-clean
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,48 +30,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: L1 - Python compile and deterministic disk builds
-        run: |
-          mkdir -p build
-          set +e
-          python3 -m py_compile patch_runner.py offline_validation.py > build/l1-diagnostic.txt 2>&1
-          compile_status=$?
-          build_status=0
-          if [ "$compile_status" -eq 0 ]; then
-            python3 offline_validation.py >> build/l1-diagnostic.txt 2>&1
-            build_status=$?
-          fi
-          cat build/l1-diagnostic.txt
-          if [ "$compile_status" -ne 0 ] || [ "$build_status" -ne 0 ]; then exit 1; fi
-      - name: Upload L1 diagnostic artifact
-        if: failure()
-        uses: actions/upload-artifact@v4
+      - name: Cache browser binaries
+        if: matrix.shard != 'static-build'
+        id: browser-cache
+        uses: actions/cache@v4
         with:
-          name: l1-diagnostic-${{ github.run_id }}
-          path: build/l1-diagnostic.txt
-          if-no-files-found: ignore
-      - name: L2 - JavaScript syntax and behavior
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('.github/workflows/verify.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+      - name: Install test dependencies
+        run: python -m pip install --disable-pip-version-check tinycss2 playwright
+      - name: Build fixture and verify determinism
         run: |
+          python -m py_compile patch_runner.py offline_validation.py ci_shards.py
+          python offline_validation.py
+          test "$(wc -c < build/mock_sample.html)" -lt 4200000
           for file in build/script-*.js; do node --check "$file"; done
-          node - <<'NODE'
-          const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-          const src=fs.readFileSync('build/script-0.js','utf8');
-          const sandbox={window:{},document:undefined,console};vm.runInNewContext(src,sandbox);
-          assert.equal(sandbox.window.DOMTreeUtils.normalizeSearchText('Café Résumé'),'caferesume');
-          assert.equal(sandbox.window.DOMTreeUtils.normalizeSearchText('Cafe Resume'),'caferesume');
-          assert.equal(sandbox.window.DOMTreeUtils.normalizeSearchText('CafeResume'),'caferesume');
-          assert.equal(sandbox.window.DOMTreeUtils.hasDraft({}),false);
-          assert.equal(sandbox.window.DOMTreeUtils.hasDraft({name:'x'}),true);
-          assert.equal(sandbox.window.DOMTreeUtils.extractBonus('Bonus: 12 points'),12);
-          console.log('L2 JavaScript syntax and pure behavior: PASS');
-          NODE
-      - name: Install CSS and browser test tools
+      - name: Static CSS and source checks
+        if: matrix.shard == 'static-build'
         run: |
-          python3 -m pip install tinycss2 playwright
-          python3 -m playwright install chromium --with-deps
-      - name: L3 - CSS syntax and viewport policy
-        run: |
-          python3 - <<'PY'
+          python - <<'PY'
           from pathlib import Path
           from html.parser import HTMLParser
           import tinycss2
@@ -71,85 +62,24 @@ jobs:
                   if tag=="style": self.inside=False
               def handle_data(self,data):
                   if self.inside: self.parts.append(data)
-          p=Styles();p.feed(Path("build/mock_sample.html").read_text())
-          css="\n".join(p.parts);rules=tinycss2.parse_stylesheet(css,skip_whitespace=True,skip_comments=True)
-          errors=[r for r in rules if r.type=="error"];assert not errors,errors
-          compact="".join(css.split())
-          for token in ("position:fixed","inset:0","overflow:hidden","overscroll-behavior:none","--app-height","-webkit-overflow-scrolling:touch","touch-action:pan-y","body.kb-open.action-row","body.kb-open.tabs"):
-              assert token in compact,token
-          assert compact.count("@media")==2
-          print("L3 CSS syntax, fixed viewport, nested scrolling and keyboard policy: PASS")
+          parser=Styles();parser.feed(Path("build/mock_sample.html").read_text(encoding="utf-8"))
+          css="\n".join(parser.parts)
+          rules=tinycss2.parse_stylesheet(css,skip_whitespace=True,skip_comments=True)
+          errors=[rule for rule in rules if rule.type=="error"]
+          assert not errors,errors
+          assert "grid-template-columns:minmax(0,36fr)minmax(0,64fr)" in "".join(css.split())
+          print("[SHARD-1] PASS")
           PY
-      - name: L4 - DOM structure and interaction hooks
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from patch_runner import validate
-          page=Path("build/mock_sample.html").read_text();validate(page)
-          main=page[page.index("<main"):page.index("</main>")]
-          assert "<footer" not in main
-          assert page.index("<footer")>page.index("</main>")
-          assert 'data-close' in page and 'data-item="a"' in page
-          assert 'class="action-row"' in page and 'class="tabs"' in page
-          print("L4 DOM hierarchy, detail/back controls, dock and fixture integrity: PASS")
-          PY
-      - name: L5 - Browser interactions at both viewports
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          from playwright.sync_api import sync_playwright
-          target=Path("build/mock_sample.html").resolve().as_uri()
-          with sync_playwright() as p:
-              browser=p.chromium.launch()
-              for width,height,label in [(390,844,"portrait"),(844,390,"landscape")]:
-                  page=browser.new_page(viewport={"width":width,"height":height})
-                  page.goto(target)
-                  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
-                  assert page.evaluate("getComputedStyle(document.body).position")=="fixed"
-                  assert page.locator("footer").is_visible()
-                  action=page.locator(".action-row");tabs=page.locator(".tabs")
-                  cb=page.locator("[data-confirm]").bounding_box()
-                  eb=page.locator("[data-export]").bounding_box()
-                  assert abs(cb["y"]-eb["y"])<2 and cb["x"]<eb["x"]
-                  assert action.bounding_box()["y"]<tabs.bounding_box()["y"]
-                  assert page.locator("[data-list]").is_visible()
-                  if label=="landscape":
-                      lb=page.locator("[data-list]").bounding_box()
-                      db=page.locator("[data-detail]").evaluate("(el)=>{el.hidden=false;return el.getBoundingClientRect().width}")
-                      assert 0.33 < lb["width"]/width < 0.39,(lb,width)
-                      assert 0.60 < db/width < 0.68,(db,width)
-                      page.locator('[data-item="a"] span').click()
-                      assert page.locator("[data-detail]").is_visible()
-                      assert not page.locator("body").evaluate("(el)=>el.classList.contains('mobile-detail-open')")
-                  else:
-                      page.locator('[data-item="a"] span').click()
-                      assert page.locator("body").evaluate("(el)=>el.classList.contains('mobile-detail-open')")
-                      assert page.locator("[data-list]").is_hidden()
-                      assert page.locator("[data-detail]").is_visible()
-                      page.locator("[data-close]").click()
-                      assert not page.locator("body").evaluate("(el)=>el.classList.contains('mobile-detail-open')")
-                      assert page.locator("[data-list]").is_visible()
-                  page.locator("[data-item='a'] span").click()
-                  page.locator("[data-draft-field]").first.fill("Changed")
-                  assert not page.locator("[data-confirm]").is_disabled()
-                  page.evaluate("""() => {const v=window.visualViewport;Object.defineProperty(v,'height',{configurable:true,value:window.innerHeight-250});window.DOMTreeUtils.syncKeyboard();}""")
-                  assert page.locator("body").evaluate("(el)=>el.classList.contains('kb-open')")
-                  assert page.locator(".action-row").is_hidden() and page.locator(".tabs").is_hidden()
-                  page.evaluate("document.body.classList.remove('kb-open')")
-                  page.locator("[data-export]").click()
-                  assert page.locator("[data-slot-dialog]").is_visible()
-                  page.locator("[data-slot-select]").select_option("5")
-                  assert page.locator("[data-slot-filename]").inner_text()=="copy-5.xml"
-                  with page.expect_download() as download_info:
-                      page.locator("[data-slot-confirm]").click()
-                  download=download_info.value
-                  assert download.suggested_filename=="copy-5.xml",download.suggested_filename
-                  exported=Path(download.path()).read_text(encoding="utf-8")
-                  assert '<header index="5">' in exported,exported
-                  tail_size=re.search(r'<tail[^>]*\\bsize="(\\d+)"',exported)
-                  assert tail_size and int(tail_size.group(1))==len(exported.encode("utf-8"))
-                  print("L5 "+label+" "+str(width)+"x"+str(height)+" + destination slot 5 export: PASS")
-                  page.close()
-              browser.close()
-          PY
+      - name: Install Chromium
+        if: matrix.shard != 'static-build' && steps.browser-cache.outputs.cache-hit != 'true'
+        run: python -m playwright install --with-deps chromium
+      - name: Run browser shard
+        if: matrix.shard != 'static-build'
+        run: python ci_shards.py "${{ matrix.shard }}"
+      - name: Upload failure screenshots
+        if: failure() && matrix.shard != 'static-build'
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-${{ matrix.shard }}-${{ github.run_id }}
+          path: artifacts/*.png
+          if-no-files-found: ignore
