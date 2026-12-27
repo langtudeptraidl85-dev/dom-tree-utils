@@ -308,7 +308,14 @@ def core_test(browser, html, fixture):
             if scan["count"]:
                 kinds=",".join(sorted(str(x) for x in scan["kinds"] if re.fullmatch(r"[a-z_]{1,20}",str(x))))
                 categories=",".join(sorted(str(x) for x in scan["categories"] if re.fullmatch(r"[A-Z_]{1,20}",str(x))))
-                print(f"ERR_PRIVATE_APP_TEST:RAW_SCAN:{module}:COUNT_{int(scan['count'])}:KINDS_{kinds or 'other'}:CATEGORIES_{categories or 'other'}")
+                contexts=page.evaluate("""() => (window.__V74E_RAW_ID_RESULTS__||[]).map(item=>{
+                  const tag=String(item.tag||'na').toLowerCase();
+                  const cls=String(item.className||'').split(/\\s+/)[0]||'none';
+                  const kind=String(item.kind||'other');
+                  return [tag,cls,kind].every(x=>/^[a-z0-9_-]{1,40}$/i.test(x))?tag+'.'+cls+'.'+kind:'other';
+                })""")
+                context_text=",".join(sorted(set(contexts)))
+                print(f"ERR_PRIVATE_APP_TEST:RAW_SCAN:{module}:COUNT_{int(scan['count'])}:KINDS_{kinds or 'other'}:CATEGORIES_{categories or 'other'}:CONTEXTS_{context_text or 'other'}")
                 raise AssertionError("raw_scan")
             print("PRIVATE_APP_TEST_PASS")
         page.locator("#v74e-confirm").click()
