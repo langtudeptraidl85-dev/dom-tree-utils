@@ -1,5 +1,6 @@
 name: Verify Private HMBY Save Editor
 # Real private-source bridge; browser shards run Chromium and WebKit.
+# Owner-authorized single verification after V7.4e confirm pointerdown scroll fix.
 # Resolve the source branch HEAD once in static-build and pass that SHA to all browser jobs.
 # Bridge stdout is restricted to generic pass/fail markers.
 # Slot QA compares the full tail tag except for recalculated size.
