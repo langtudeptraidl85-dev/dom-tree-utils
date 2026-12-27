@@ -39,3 +39,10 @@ Private fix commit: `7777e916df91c8ff2a2436ca9f6769eba9279a61`. The action row n
 Run #132 used private source SHA `7777e916df91c8ff2a2436ca9f6769eba9279a61`. The portrait-core shard passed the nonzero scroll assertion and the green confirmation-label check, then failed exact `scrollTop` equality after confirmation. The focusout handler was scheduling delayed restoration timers even in desktop browser sessions where `body.kb-open` was false; a stale timer could overwrite the test's later intentional scroll position.
 
 Private fix commit: `e8350b6e7d186ebb9a4ce42a4a7526d3c924365b`. Delayed focusout restoration is now conditional on the iOS keyboard-open state. The scroll assertion remains unchanged; the next run must verify desktop confirm retention and preserve the iOS keyboard-dismissal path.
+
+
+## Follow-up focusout timer lifecycle
+
+Run #133 again passed the scroll-container and green-confirm-label checks, but failed the exact post-confirm `scrollTop` equality assertion. The keyboard-only focusout guard alone did not prevent the stale restoration timer from changing the panel position.
+
+Private fix commit: `dd7add769c26ecc49dbb2c32e507d9c3f015204a`. Focusout restoration timers are now tracked and cancelled on a new input focus, confirmation, and clear-file. The 180/320ms restoration remains available only while `body.kb-open` is active. The public test adds safe numeric/CSS diagnostics if equality still fails, while retaining the exact assertion.
