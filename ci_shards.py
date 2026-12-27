@@ -191,7 +191,7 @@ def launch_with_retry(engine):
 
 
 def goto_with_retry(page, url):
-    page.add_init_script("""(() => {
+    page.add_init_script(r"""(() => {
       window.__HMBY_QA_RUNTIME_ERRORS__=[];
       window.addEventListener('error',event=>{
         const message=String(event.message||'');
@@ -203,7 +203,7 @@ def goto_with_retry(page, url):
         else if(message.includes('Assignment to constant'))kind='CONST_ASSIGNMENT';
         const stack=String(event.error?.stack||'');
         const stackMatches=[...stack.matchAll(/:(\d+):(\d+)/g)];
-        const missing=message.match(/([A-Za-z_$][\\w$]*) is not defined/);
+        const missing=message.match(/([A-Za-z_$][\w$]*) is not defined/);
         window.__HMBY_QA_RUNTIME_ERRORS__.push({
           name:event.error?.name||'Error',
           line:stackMatches.length?Number(stackMatches[0][1]):(Number(event.lineno)||0),
@@ -255,12 +255,12 @@ def stress_encoding_guard(page):
 
 
 def app_runtime_diagnostic(page):
-    return page.evaluate("""() => {
+    return page.evaluate(r"""() => {
       const toast=document.querySelector('#v74e-toast');
       const button=document.querySelector('#exportButton');
       const state=window.__HMBY_V7_QA__?.getState?.();
       const boot=window.__HMBY_V7_BOOT_ERROR__;
-      const stackLine=String(boot?.stack||'').split('\\n').find(x=>x.includes(' at '))||'';
+      const stackLine=String(boot?.stack||'').split('\n').find(x=>x.includes(' at '))||'';
       const lineMatch=stackLine.match(/:(\d+):(\d+)/);
       return {
         ready:window.__HMBY_V7_READY__===true,
@@ -652,4 +652,4 @@ if __name__ == "__main__":
         raise SystemExit(1)
 
 
-# Run #155 activation: validate restored ci_shards.py header/import structure and execute Chromium/WebKit shards.
+# Run #156 activation: rerun V7.4e safe error classification; ensure ci_shards.py JS regex strings are raw Python literals.
