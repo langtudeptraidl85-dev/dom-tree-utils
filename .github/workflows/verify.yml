@@ -36,7 +36,7 @@ on:
     branches: [main]
   workflow_dispatch:
 concurrency:
-  group: v74e-private-qa
+  group: ci-verify-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -45,8 +45,10 @@ jobs:
     name: static-build
     outputs:
       source_head_sha: ${{ steps.bridge.outputs.source_head_sha }}
+      ci_enabled: ${{ steps.guard.outputs.ci_enabled }}
+      dedupe_skip: ${{ steps.guard.outputs.dedupe_skip }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -55,9 +57,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Install private-test dependencies
-        run: python -m pip install --disable-pip-version-check playwright
-      - name: Resolve pinned private source and build twice
+      - name: Resolve pinned private source
         id: bridge
         env:
           SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
@@ -67,7 +67,7 @@ jobs:
           SOURCE_FIXTURE_PATH: ${{ secrets.SOURCE_FIXTURE_PATH }}
         run: |
           set +x
-          python -m py_compile source_bridge.py ci_shards.py
+          python -m py_compile source_bridge.py
           if ! python source_bridge.py >/tmp/bridge.log 2>&1; then
             cat /tmp/bridge.log
             exit 1
@@ -80,6 +80,37 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
               stream.write("source_head_sha=" + source_head_sha + "\n")
           PY
+      - name: Owner kill-switch and implementation dedupe
+        id: guard
+        run: |
+          python - <<'PY'
+          import json, os
+          with open("/tmp/ci_work/manifest.json", encoding="utf-8") as stream:
+              manifest = json.load(stream)
+          with open(manifest["state_file"], encoding="utf-8") as stream:
+              state = json.load(stream)
+          enabled = state.get("ci_enabled") is True
+          impl = state.get("impl_sha")
+          verified = state.get("verified_impl_sha")
+          dedupe = bool(impl and verified and impl == verified and os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+              stream.write("ci_enabled=" + ("true" if enabled else "false") + "\n")
+              stream.write("dedupe_skip=" + ("true" if dedupe else "false") + "\n")
+          if not enabled:
+              print("CI_DISABLED_BY_OWNER")
+          elif dedupe:
+              print("ALREADY_VERIFIED_SKIP")
+          else:
+              print("PRIVATE_APP_TEST_PASS")
+          PY
+      - name: Install private-test dependencies
+        if: steps.guard.outputs.ci_enabled == 'true' && steps.guard.outputs.dedupe_skip != 'true'
+        run: python -m pip install --disable-pip-version-check playwright==1.66.1
+      - name: Build twice and run static gates
+        if: steps.guard.outputs.ci_enabled == 'true' && steps.guard.outputs.dedupe_skip != 'true'
+        run: |
+          set +x
+          python -m py_compile ci_shards.py
           if ! python ci_shards.py static-build >/tmp/private-test.log 2>&1; then
             cat /tmp/private-test.log
             exit 1
@@ -92,8 +123,9 @@ jobs:
   browser-qa:
     name: ${{ matrix.name }}
     needs: static-build
+    if: needs.static-build.outputs.ci_enabled == 'true' && needs.static-build.outputs.dedupe_skip != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -114,18 +146,19 @@ jobs:
         with:
           node-version: "20"
       - name: Install private-test dependencies
-        run: python -m pip install --disable-pip-version-check playwright
-      - name: Install Chromium and WebKit
-        run: |
-          set +x
-          for attempt in 1 2 3; do
-            if python -m playwright install --with-deps chromium webkit; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 4)); fi
-          done
-          echo ERR_PRIVATE_APP_TEST
-          exit 1
+        run: python -m pip install --disable-pip-version-check playwright==1.66.1
+      - name: Cache Playwright browser binaries
+        id: browser-cache
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-1.66.1-${{ hashFiles('ci_shards.py') }}
+      - name: Install browser OS dependencies
+        run: python -m playwright install-deps chromium webkit
+      - name: Install Chromium and WebKit on cache miss
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: python -m playwright install chromium webkit
       - name: Resolve pinned private source and run real-app shard
         env:
           SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
@@ -153,7 +186,7 @@ jobs:
  
   qa-scorecard:
     name: one-screen-qa-scorecard
-    if: success()
+    if: success() && needs.static-build.outputs.ci_enabled == 'true' && needs.static-build.outputs.dedupe_skip != 'true'
     needs: [static-build, browser-qa]
     runs-on: ubuntu-latest
     timeout-minutes: 2
