@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright
 WORK = Path("/tmp/ci_work")
 MANIFEST = WORK / "manifest.json"
 
+# Build-time checks validate the current private patch before either browser engine starts.
 def quiet_build(manifest):
     state = json.loads(Path(manifest["state_file"]).read_text(encoding="utf-8"))
     patch = Path(manifest["patch_file"])
