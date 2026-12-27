@@ -35,6 +35,8 @@ name: Verify Private HMBY Save Editor
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - ".github/workflows/v74e-static-only.yml"
   workflow_dispatch:
 concurrency:
   group: ci-verify-${{ github.ref }}
