@@ -300,22 +300,8 @@ def core_test(browser, html, fixture):
             page.wait_for_timeout(30)
             scan=page.evaluate("""() => {
               const issues=window.__V74E_RAW_ID_SCAN__?.()||[];
-              const categories=issues.map(item=>{
-                const value=String(item.value||'');
-                if(/(?:Mã|ID)\s*#?\s*\d+/iu.test(value))return 'RAW_ID';
-                if(/(?:Phe|Thành|Tướng|Công nghệ|Vật phẩm)\s*#\s*\d+/iu.test(value))return 'RAW_LABEL';
-                if(/(?:Phe|Thành|Tướng|Công nghệ|Vật phẩm)\s+\d+/iu.test(value))return 'RAW_LABEL';
-                if(/\bBản ghi\s+\d+\b/iu.test(value))return 'RAW_RECORD';
-                if(/\b110\d{3}\b/u.test(value))return 'NUMERIC_ID';
-                if(/\b(?:Raw|Node|XML gốc)\b/iu.test(value))return 'TECH_WORD';
-                if(/<\/?[A-Za-z][^>]*>/u.test(value))return 'MARKUP';
-                if(/%[ds]/iu.test(value))return 'PLACEHOLDER';
-                if(/\b0x[0-9a-f]+\b/iu.test(value))return 'HEX';
-                if(/Chưa giải mã/u.test(value))return 'UNRESOLVED';
-                if(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/u.test(value))return 'CJK';
-                return 'OTHER';
-              });
-              return {count:issues.length,kinds:[...new Set(issues.map(item=>item.kind))],categories:[...new Set(categories)]};
+              const categories=[...new Set(issues.map(item=>item.category||'OTHER'))];
+              return {count:issues.length,kinds:[...new Set(issues.map(item=>item.kind))],categories};
             }""")
             if scan["count"]:
                 kinds=",".join(sorted(str(x) for x in scan["kinds"] if re.fullmatch(r"[a-z_]{1,20}",str(x))))
