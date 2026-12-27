@@ -138,8 +138,7 @@ def fetch_contents(repository: str, path: str, ref: str, token: str, root: Path)
 
 
 def emit_error(code: str, status: int | None = None) -> int:
-    suffix = f" HTTP_{status}" if status is not None else ""
-    print(f"{code}{suffix}")
+    print("ERR_PRIVATE_APP_TEST")
     return 2
 
 
@@ -167,6 +166,7 @@ def main() -> int:
         return emit_error("ERR_STAGE_1_AUTH_OR_REPO", exc.status)
     except Exception:
         return emit_error("ERR_STAGE_1_AUTH_OR_REPO", 0)
+    print("PRIVATE_APP_TEST_PASS")
 
     # Stage 2: state JSON and pinned revision validation.
     try:
@@ -179,6 +179,7 @@ def main() -> int:
             raise ValueError()
     except Exception:
         return emit_error("ERR_STAGE_2_STATE_READ")
+    print("PRIVATE_APP_TEST_PASS")
 
     # Stage 3: active patch and lookup dictionaries.
     try:
@@ -199,6 +200,7 @@ def main() -> int:
         return emit_error("ERR_STAGE_3_PATCH_OR_LOOKUP", exc.status)
     except Exception:
         return emit_error("ERR_STAGE_3_PATCH_OR_LOOKUP", 0)
+    print("PRIVATE_APP_TEST_PASS")
 
     # Stage 4: approved immutable baseline via Git Blob API.
     try:
@@ -210,6 +212,7 @@ def main() -> int:
         return emit_error("ERR_STAGE_4_BASELINE_BLOB", exc.status)
     except Exception:
         return emit_error("ERR_STAGE_4_BASELINE_BLOB", 0)
+    print("PRIVATE_APP_TEST_PASS")
 
     # Stage 5: fixture; large files automatically fall back to Git Blob API.
     try:
@@ -218,6 +221,7 @@ def main() -> int:
         return emit_error("ERR_STAGE_5_FIXTURE_READ", exc.status)
     except Exception:
         return emit_error("ERR_STAGE_5_FIXTURE_READ", 0)
+    print("PRIVATE_APP_TEST_PASS")
 
     manifest = {
         "source_ref": pinned_ref,
