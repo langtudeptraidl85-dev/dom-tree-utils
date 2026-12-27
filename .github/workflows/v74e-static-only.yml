@@ -1,6 +1,6 @@
 name: V7.4e Python Build + Static Self-Audit Only
 # Deliberately isolated: Python build and static guards only; no browser jobs or artifacts.
-# Static-only validation revision: 2026-12-28 Lượt 1.
+# Static-only validation revision: 2026-12-28 Lượt 1 — raw-string parity + Confirm scroll source audit.
 
 on:
   push:
