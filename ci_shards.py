@@ -36,7 +36,7 @@ def quiet_build(manifest):
     if len(data[0]) >= 4_200_000:
         raise RuntimeError("size")
     html = data[0].decode("utf-8")
-    scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, flags=re.I | re.S)
+    scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
     if not scripts:
         raise RuntimeError("scripts")
     for index, script in enumerate(scripts):
@@ -84,7 +84,7 @@ def core_test(browser, html, fixture):
             if not item.is_visible():
                 continue
             value = item.input_value()
-            if re.fullmatch(r"\\d+", value or "") and int(value) < 2147483647:
+            if re.fullmatch(r"\d+", value or "") and int(value) < 2147483647:
                 item.fill(str(int(value)+1))
                 item.press("Tab")
                 changed = True
@@ -123,8 +123,8 @@ def slot_test(browser, html, fixture):
             exported_path = download.path()
             exported = Path(exported_path).read_bytes()
             text = exported.decode("utf-8")
-            assert re.search(r'<header\\b[^>]*\\bindex=["\\']'+str(slot)+r'["\\']',text,re.I)
-            assert re.search(r'<tail\\b[^>]*\\bsize=["\\'][0-9a-f]+["\\'][^>]*\\bhash=["\\'][^"\\']+["\\']',text,re.I)
+            assert re.search(r'<header\b[^>]*\bindex=["\']'+str(slot)+r'["\']',text,re.I)
+            assert re.search(r'<tail\b[^>]*\bsize=["\'][0-9a-f]+["\'][^>]*\bhash=["\'][^"\']+["\']',text,re.I)
             assert len(exported) > 0
             page.locator("#exportButton").click()
     finally:
