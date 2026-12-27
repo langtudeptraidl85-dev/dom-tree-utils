@@ -5,6 +5,7 @@ name: Verify Private HMBY Save Editor
 # Slot QA compares the full tail tag except for recalculated size.
 # Branch tip is resolved once through the commit lookup endpoint per job.
 # Patch compilation and each independent build emit generic pass markers.
+# Build failures are classified only by repeated generic error markers.
 on:
   push:
     branches: [main]
