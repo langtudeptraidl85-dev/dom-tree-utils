@@ -1,0 +1,20 @@
+# V7.4e portrait detail scroll regression
+
+Date: 2026-12-27
+
+The latest portrait-core browser run failed at `ci_shards.py` after the test explicitly set `#detailPanel` to a bounded 240px scroll viewport and retained the nonzero-scroll assertion.
+
+Root cause confirmed from the private V7.4e patch source:
+- The portrait rule for `body.mobile-detail-open #detailPanel:not([hidden])` declared `height:auto!important` and `max-height:none!important`.
+- The test applies ordinary inline `height` and `max-height` values. The stylesheet's `!important` declarations therefore override the test's bounded viewport, preventing the test from reliably creating the intended scroll container.
+- The assertion `assert previous > 0` remains unchanged. No test condition was removed or weakened.
+
+Private patch commit: `fa750628769d8ed6ad76fce1b6556e0eeeeb7e70`
+
+Correction:
+- Keep the portrait detail panel as a flex column with `min-height:0`, `overflow-y:auto`, momentum scrolling and overscroll containment.
+- Remove `!important` only from the portrait rule's `height:auto` and `max-height:none`, allowing a bounded inline test viewport while preserving normal flex sizing.
+- Restore scroll after confirmation on two animation frames and snapshot the detail scroll position before form-control focus, restoring after iOS keyboard dismissal.
+- Add a static build gate to prevent the conflicting sizing declarations from returning.
+
+This note records the source-level diagnosis and patch only. Build, idempotence, generated HTML integrity, browser results, CJK/Raw-ID scans, and device QA must be established by the subsequent workflow run and owner testing.
