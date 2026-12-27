@@ -157,7 +157,13 @@ def main() -> int:
         if WORK_ROOT.exists():
             shutil.rmtree(WORK_ROOT)
         WORK_ROOT.mkdir(parents=True, exist_ok=True)
-        state_file, _ = fetch_contents(repository, state_path, requested_ref, token, WORK_ROOT)
+        ref_name = urllib.parse.quote(requested_ref, safe="")
+        ref_data = api_json(f"{api_root(repository)}/git/ref/heads/{ref_name}", token)
+        ref_object = ref_data.get("object", {})
+        pinned_ref = ref_object.get("sha")
+        if ref_object.get("type") != "commit" or not isinstance(pinned_ref, str) or not re.fullmatch(r"[0-9a-f]{40}", pinned_ref):
+            raise BridgeError(0)
+        state_file, _ = fetch_contents(repository, state_path, pinned_ref, token, WORK_ROOT)
     except BridgeError as exc:
         return emit_error("ERR_STAGE_1_AUTH_OR_REPO", exc.status)
     except Exception:
@@ -168,8 +174,9 @@ def main() -> int:
         state = json.loads(state_file.read_text(encoding="utf-8"))
         if not isinstance(state, dict):
             raise ValueError()
-        pinned_ref = state.get("head_sha")
-        if state.get("branch") != requested_ref or not isinstance(pinned_ref, str) or not re.fullmatch(r"[0-9a-f]{40}", pinned_ref):
+        if state.get("branch") != requested_ref:
+            raise ValueError()
+        if state.get("approved_html_blob") != "8fdd2476b19c14a54ad559f367753a02f137cc3c":
             raise ValueError()
     except Exception:
         return emit_error("ERR_STAGE_2_STATE_READ")
