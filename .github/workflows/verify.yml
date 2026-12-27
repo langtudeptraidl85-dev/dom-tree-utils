@@ -20,6 +20,7 @@ name: Verify Private HMBY Save Editor
 # Landscape bounds are isolated per visible container.
 # Detail-container validation tolerates multiple hidden responsive copies.
 # Confirm/export action row is restored after baseline render replaces its parent.
+# Slot source is validated from the modal label and default choice, not destination control.
 # Source/target slot sync reads the live select after original render updates.
 # No-save export is delegated at document level to survive baseline button replacement.
 on:
