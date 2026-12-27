@@ -39,9 +39,9 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
   function prepareSlotExport(slot) {
     var index=Number(slot);
     if(!Number.isInteger(index)||index<1||index>10) throw new Error("Destination slot must be 1–10");
-    var text=fixtureXml.replace(/(<header\\b[^>]*\\bindex=")\\d+(")/i,function(_m,a,b){return a+index+b;});
+    var text=fixtureXml.replace(/(<header\b[^>]*\bindex=")\d+(")/i,function(_m,a,b){return a+index+b;});
     var byteLength=new TextEncoder().encode(text).length;
-    text=text.replace(/(<tail\\b[^>]*\\bsize=")[^"]+(")/i,function(_m,a,b){return a+String(byteLength).padStart(8,"0")+b;});
+    text=text.replace(/(<tail\b[^>]*\bsize=")[^"]+(")/i,function(_m,a,b){return a+String(byteLength).padStart(8,"0")+b;});
     return {text:text,filename:"copy-"+index+".xml",bytes:byteLength};
   }
   function syncSlotPreview(){slotFilename.textContent="copy-"+slotChoice.value+".xml";}
@@ -109,6 +109,9 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
     if(choice){var value=choice.getAttribute("data-exit-choice");
       if(value==="continue") dialog.hidden=true; else finishExit(value); return;}
     if(target.closest("[data-confirm]") && hasDraft(draft)){
+      var score=fields.querySelector("[name=score]");
+      if(score && !validInteger(score.value,2147483647)){score.classList.add("invalid");score.setAttribute("aria-invalid","true");score.focus();return;}
+      if(score){score.classList.remove("invalid");score.removeAttribute("aria-invalid");}
       api.lastSavedDraft=Object.assign({},draft);draft={};syncConfirm();
     }
     var tab=target.closest("[data-tab]");
@@ -180,7 +183,8 @@ button,input{font:inherit}
 button{padding:8px 10px;border:1px solid #cbd3df;border-radius:8px;background:white;cursor:pointer;touch-action:manipulation}
 .field-group{border-top:1px solid #e3e8ef;padding:10px 0}
 .field-group label{display:block;margin:8px 0}
-input{width:100%;padding:9px;border:1px solid #cbd3df;border-radius:7px}\ninput.invalid{border:2px solid #b91c1c}
+input{width:100%;padding:9px;border:1px solid #cbd3df;border-radius:7px}
+input.invalid{border:2px solid #b91c1c}\ninput.invalid{border:2px solid #b91c1c}
 .action-row{position:fixed;z-index:20;left:0;right:0;bottom:42px;height:38px;display:flex;gap:8px;padding:3px 8px;background:#eef1f6}
 .action-row button{position:static;flex:1;min-width:0;min-height:32px;padding:4px 8px}
 .action-row [data-confirm].has-changes{background:#9a3412;color:white}
