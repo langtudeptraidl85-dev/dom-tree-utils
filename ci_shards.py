@@ -652,4 +652,4 @@ if __name__ == "__main__":
         raise SystemExit(1)
 
 
-# Run #153 diagnostic session: validate native DOMParser parsererror coordinates from private implementation 5afca224f3ed23fc03a692c90fd7679d911da1f2; XML sanitizer changes remain gated on a proven malformed construct.
+# Run #155 activation: validate restored ci_shards.py header/import structure and execute Chromium/WebKit shards.
