@@ -87,14 +87,20 @@ def launch_with_retry(engine):
 
 def goto_with_retry(page, url):
     def zero_leak_page_error(error):
-        stack = str(getattr(error, "stack", "") or "")
+        stack = str(getattr(error, "stack", "") or str(error))
         match = re.search(r":(\\d+):(\\d+)", stack)
         line = int(match.group(1)) if match else 0
         name = type(error).__name__
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}", name):
             name = "PageError"
         print(f"ERR_PRIVATE_APP_TEST:PAGE_ERROR:{name}:LINE_{line}")
+    def zero_leak_console_error(message):
+        if message.type == "error":
+            location = message.location or {}
+            line = int(location.get("lineNumber", 0) or 0)
+            print(f"ERR_PRIVATE_APP_TEST:CONSOLE_ERROR:LINE_{line}")
     page.on("pageerror", zero_leak_page_error)
+    page.on("console", zero_leak_console_error)
     for attempt in range(3):
         started = time.perf_counter()
         try:
