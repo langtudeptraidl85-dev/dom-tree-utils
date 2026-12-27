@@ -96,9 +96,11 @@ def goto_with_retry(page, url):
         else if(message.includes('not defined'))kind='UNDEFINED_IDENTIFIER';
         else if(message.includes('before initialization'))kind='TEMPORAL_DEAD_ZONE';
         else if(message.includes('Assignment to constant'))kind='CONST_ASSIGNMENT';
+        const stack=String(event.error?.stack||'');
+        const stackMatches=[...stack.matchAll(/:(\\d+):(\\d+)/g)];
         window.__HMBY_QA_RUNTIME_ERRORS__.push({
           name:event.error?.name||'Error',
-          line:Number(event.lineno)||0,
+          line:stackMatches.length?Number(stackMatches[0][1]):(Number(event.lineno)||0),
           kind
         });
       });
