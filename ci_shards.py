@@ -85,6 +85,7 @@ def core_test(browser, html, fixture):
         page.goto(html.as_uri(), wait_until="domcontentloaded")
         print("PRIVATE_APP_TEST_PASS")
         assert page.locator("#exportButton").is_visible()
+        page.wait_for_function("() => {const b=document.querySelector('#exportButton');return !!b&&!b.disabled;}",timeout=3000)
         assert page.locator("#exportButton").is_enabled()
         print("PRIVATE_APP_TEST_PASS")
         page.locator("#exportButton").click()
