@@ -117,7 +117,7 @@ def goto_with_retry(page, url):
         else if(message.includes('before initialization'))kind='TEMPORAL_DEAD_ZONE';
         else if(message.includes('Assignment to constant'))kind='CONST_ASSIGNMENT';
         const stack=String(event.error?.stack||'');
-        const stackMatches=[...stack.matchAll(/:(\\d+):(\\d+)/g)];
+        const stackMatches=[...stack.matchAll(/:(\d+):(\d+)/g)];
         const missing=message.match(/([A-Za-z_$][\\w$]*) is not defined/);
         window.__HMBY_QA_RUNTIME_ERRORS__.push({
           name:event.error?.name||'Error',
@@ -129,7 +129,7 @@ def goto_with_retry(page, url):
     })();""")
     def zero_leak_page_error(error):
         stack = str(getattr(error, "stack", "") or str(error))
-        match = re.search(r":(\\d+):(\\d+)", stack)
+        match = re.search(r":(\d+):(\d+)", stack)
         line = int(match.group(1)) if match else 0
         name = type(error).__name__
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}", name):
@@ -176,7 +176,7 @@ def app_runtime_diagnostic(page):
       const state=window.__HMBY_V7_QA__?.getState?.();
       const boot=window.__HMBY_V7_BOOT_ERROR__;
       const stackLine=String(boot?.stack||'').split('\\n').find(x=>x.includes(' at '))||'';
-      const lineMatch=stackLine.match(/:(\\d+):(\\d+)/);
+      const lineMatch=stackLine.match(/:(\d+):(\d+)/);
       return {
         ready:window.__HMBY_V7_READY__===true,
         bootName:boot?.name||'none',
@@ -302,8 +302,8 @@ def core_test(browser, html, fixture):
               const issues=window.__V74E_RAW_ID_SCAN__?.()||[];
               const categories=issues.map(item=>{
                 const value=String(item.value||'');
-                if(/(?:Mã|ID)\s*#?\s*\\d+/iu.test(value))return 'RAW_ID';
-                if(/(?:Phe|Thành|Tướng|Công nghệ|Vật phẩm)\s*#\s*\\d+/iu.test(value))return 'RAW_LABEL';
+                if(/(?:Mã|ID)\s*#?\s*\d+/iu.test(value))return 'RAW_ID';
+                if(/(?:Phe|Thành|Tướng|Công nghệ|Vật phẩm)\s*#\s*\d+/iu.test(value))return 'RAW_LABEL';
                 if(/<\/?[A-Za-z][^>]*>/u.test(value))return 'MARKUP';
                 if(/%[ds]/iu.test(value))return 'PLACEHOLDER';
                 if(/\b0x[0-9a-f]+\b/iu.test(value))return 'HEX';
