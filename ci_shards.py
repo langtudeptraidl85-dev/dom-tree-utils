@@ -31,9 +31,16 @@ def quiet_build(manifest):
             try:
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                     runpy.run_path(str(patch), run_name="__main__")
-            except SystemExit:
-                print("ERR_PRIVATE_APP_TEST")
-                print("ERR_PRIVATE_APP_TEST")
+            except SystemExit as error:
+                # Map the in-memory SystemExit message to its source line without logging it.
+                try:
+                    diagnostic = str(error.code)
+                    source_lines = patch.read_text(encoding="utf-8").splitlines()
+                    patch_line = next((i+1 for i, line in enumerate(source_lines)
+                                       if diagnostic and diagnostic in line), 0)
+                except Exception:
+                    patch_line = 0
+                print(f"ERR_PRIVATE_APP_TEST:PATCH_SOURCE_LINE_{patch_line}:SystemExit")
                 raise
             except Exception as error:
                 patterns = ("Vietnamese biography tab label","exact non-zoom viewport policy","hide raw technical disclosure wording","recordsFor faction item visibility","delegated record selection and ID-free list","restore record click flow without raw IDs","tab seven biography content","detail hint without raw IDs","portrait detail activation and reset scroll","catalog row name","catalog row label","catalog picker name","catalog picker description","catalog picker remove ID","personal state resolver","relationship resolver","auto field preview","new file mobile state reset","sanitize audit error IDs","record context fallback","avoid duplicate breadcrumb stack","related detail portrait state and reset scroll","clear file mobile reset","approved baseline pull guard touchmove","back button label","offline version label","document title: 0","document title: 2","document title","body close marker","Head close anchor mismatch","Approved baseline anchor mismatch","Function anchor mismatch","Missing body for function","Unbalanced function","Anchor count mismatch","Anchor mismatch","Missing style close","Unbalanced CSS block","Unbalanced style tag","Duplicate final responsive style marker","Duplicate V7.4e build marker","Approved baseline footer/main nesting differs","First script tag not found","resolveGeneralName anchor missing","addAutoVector anchor missing","Approved baseline media inventory mismatch","Responsive consolidation removed","Closing script tag missing","Main app closure anchor missing","Footer DOM anchor missing","Main DOM close missing","prepareExportV73 modified")
