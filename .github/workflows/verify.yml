@@ -22,6 +22,7 @@ name: Verify Private HMBY Save Editor
 # Confirm/export action row is restored after baseline render replaces its parent.
 # Slot source is validated from the modal label and default choice, not destination control.
 # Landscape validation checks the visible workspace, not portrait-only detail UI.
+# Confirm-row diagnostics separate presence, visibility, and enabled state.
 # Source/target slot sync reads the live select after original render updates.
 # No-save export is delegated at document level to survive baseline button replacement.
 on:
