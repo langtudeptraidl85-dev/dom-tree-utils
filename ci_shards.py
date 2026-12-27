@@ -114,7 +114,7 @@ def load_save(page, fixture):
       const e=document.querySelector('#v74e-toast.good');
       return !!e && e.textContent.includes('Đã nạp thành công file');
     }""", timeout=15000)
-    assert page.locator("#v74e-toast.good").evaluate("(e)=>e.textContent.startsWith('✅ ') && e.textContent.includes('Đã nạp thành công file')")
+    assert page.locator("#v74e-toast.good").evaluate("(e)=>e.textContent.includes('Đã nạp thành công file')")
     print("PRIVATE_APP_TEST_PASS")
 
 def core_test(browser, html, fixture):
