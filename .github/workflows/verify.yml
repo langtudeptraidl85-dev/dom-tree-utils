@@ -39,12 +39,12 @@ jobs:
             cat /tmp/bridge.log
             exit 1
           fi
+          cat /tmp/bridge.log
           if ! python ci_shards.py static-build >/tmp/private-test.log 2>&1; then
-            echo "ERR_PRIVATE_APP_TEST"
+            cat /tmp/private-test.log
             exit 1
           fi
-          echo "PRIVATE_APP_TEST_PASS"
-          echo "PRIVATE_APP_TEST_PASS"
+          cat /tmp/private-test.log
       - name: Zero-Leak cleanup
         if: always()
         run: rm -rf /tmp/ci_work /tmp/bridge.log /tmp/private-test.log
@@ -96,12 +96,12 @@ jobs:
             cat /tmp/bridge.log
             exit 1
           fi
+          cat /tmp/bridge.log
           if ! python ci_shards.py "${{ matrix.shard }}" >/tmp/private-test.log 2>&1; then
-            echo "ERR_PRIVATE_APP_TEST"
+            cat /tmp/private-test.log
             exit 1
           fi
-          echo "PRIVATE_APP_TEST_PASS"
-          echo "PRIVATE_APP_TEST_PASS"
+          cat /tmp/private-test.log
       - name: Zero-Leak cleanup
         if: always()
         run: rm -rf /tmp/ci_work /tmp/bridge.log /tmp/private-test.log
