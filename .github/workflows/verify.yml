@@ -8,7 +8,7 @@ name: Verify Private HMBY Save Editor
 # Build failures are classified only by repeated generic error markers.
 # No exception text or private file data is emitted.
 # Specific static-anchor failures map to counts of the same generic error code.
-# The openFile replacement anchor matches fnspan's async-function extraction boundary.
+# Preflight uses the same non-mutating XML sanitizer as the existing parser.
 on:
   push:
     branches: [main]
