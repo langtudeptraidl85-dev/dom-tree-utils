@@ -81,3 +81,10 @@ Private correction commit: `9124eecdcb1476def3b1dd57a524eb5a4834b168`. Only the 
 Run #140 failed static-build before HTML generation because the existing scroll-preservation gate still expected the old relatedTarget-only focusout condition after runtime had been changed to `suppressActionFocusout || relatedTarget`.
 
 Private correction commit: `d364e92e72d195b124cc11d31b2ed2fecbe447bc`. The static gate now matches the new runtime condition. No runtime behavior or test assertion was changed by this correction.
+
+
+## Follow-up baseline focusout viewport synchronization
+
+Run #141 still showed `previous=722` and `scrollTop=0` after confirm despite action-row pointerdown suppression. Direct baseline inspection found its original document-level focusout listener schedules a 160ms callback that invokes `syncKeyboardState()`, independently of the V7.4e focusout timers. That viewport reflow can occur after the confirm click and reset the detail panel's position.
+
+Private fix commit: `546519b0aabe2d53a0d5c370ed5a4413185db02a`. The V7.4e wrapper now snapshots detailPanel.scrollTop around the original syncKeyboardState call and restores it across two animation frames after the viewport/body keyboard state update. Original function behavior is retained; assertions remain unchanged.
