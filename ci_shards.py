@@ -304,6 +304,9 @@ def core_test(browser, html, fixture):
                 const value=String(item.value||'');
                 if(/(?:Mã|ID)\s*#?\s*\d+/iu.test(value))return 'RAW_ID';
                 if(/(?:Phe|Thành|Tướng|Công nghệ|Vật phẩm)\s*#\s*\d+/iu.test(value))return 'RAW_LABEL';
+                if(/(?:Phe|Thành|Tướng|Công nghệ|Vật phẩm)\s+\d+/iu.test(value))return 'RAW_LABEL';
+                if(/\b110\d{3}\b/u.test(value))return 'NUMERIC_ID';
+                if(/\b(?:Raw|Node|XML gốc)\b/iu.test(value))return 'TECH_WORD';
                 if(/<\/?[A-Za-z][^>]*>/u.test(value))return 'MARKUP';
                 if(/%[ds]/iu.test(value))return 'PLACEHOLDER';
                 if(/\b0x[0-9a-f]+\b/iu.test(value))return 'HEX';
