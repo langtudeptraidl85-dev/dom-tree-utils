@@ -86,6 +86,23 @@ def launch_with_retry(engine):
 
 
 def goto_with_retry(page, url):
+    page.add_init_script("""() => {
+      window.__HMBY_QA_RUNTIME_ERRORS__=[];
+      window.addEventListener('error',event=>{
+        const message=String(event.message||'');
+        let kind='OTHER';
+        if(message.includes('Cannot read properties of null'))kind='NULL_PROPERTY';
+        else if(message.includes('Cannot read properties of undefined'))kind='UNDEFINED_PROPERTY';
+        else if(message.includes('not defined'))kind='UNDEFINED_IDENTIFIER';
+        else if(message.includes('before initialization'))kind='TEMPORAL_DEAD_ZONE';
+        else if(message.includes('Assignment to constant'))kind='CONST_ASSIGNMENT';
+        window.__HMBY_QA_RUNTIME_ERRORS__.push({
+          name:event.error?.name||'Error',
+          line:Number(event.lineno)||0,
+          kind
+        });
+      });
+    }""")
     def zero_leak_page_error(error):
         stack = str(getattr(error, "stack", "") or str(error))
         match = re.search(r":(\\d+):(\\d+)", stack)
@@ -148,7 +165,8 @@ def app_runtime_diagnostic(page):
         confirmButton:!!document.querySelector('#v74e-confirm'),
         rawScan:typeof window.__V74E_RAW_ID_SCAN__==='function',
         moduleNav:!!document.querySelector('#moduleGrid'),
-        exportExists:!!button
+        exportExists:!!button,
+        runtimeError:window.__HMBY_QA_RUNTIME_ERRORS__?.[0]||null
       };
     }""")
 
@@ -170,7 +188,9 @@ def assert_app_ready(page):
             f"TOAST_{int(diagnostic['toastExists'])}:"
             f"ROW_{int(diagnostic['actionRow'])}:"
             f"CONFIRM_{int(diagnostic['confirmButton'])}:"
-            f"SCAN_{int(diagnostic['rawScan'])}"
+            f"SCAN_{int(diagnostic['rawScan'])}:"
+            f"RUNTIME_{diagnostic['runtimeError']['kind'] if diagnostic['runtimeError'] else 'NONE'}:"
+            f"LINE_{int(diagnostic['runtimeError']['line']) if diagnostic['runtimeError'] else 0}"
         )
         raise AssertionError("patch_not_active")
     print("PRIVATE_APP_TEST_PASS")
