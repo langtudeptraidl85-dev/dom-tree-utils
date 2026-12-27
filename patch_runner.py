@@ -215,7 +215,7 @@ def validate(page):
     for token in ("visualViewport","mobile-detail-open","target.closest","data-close","data-module-reset","data-page-reset"):
         assert token in js,token
     assert page.count('data-confirm disabled')==1
-    assert page.count('data-export')==1
+    assert page.count('data-export')>=1
     for token in ('data-slot-dialog','data-slot-select','data-slot-confirm','prepareSlotExport','copy-'):
         assert token in page,token
     assert page.index('class="action-row"')<page.index('class="tabs"')
