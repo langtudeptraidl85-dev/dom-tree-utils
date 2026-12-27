@@ -21,6 +21,7 @@ _Last updated: 2026-12-28_
 | Browser QA | 0% | Ba shard FAIL; scorecard SKIPPED |
 | Chẩn đoán L1_C34 | 50% | Đã đọc preflight và log; chưa đọc được 50 ký tự đầu fixture |
 | Device QA | 0% | Chưa nghiệm thu |
+| Memory/manifest | 80% | Records archived; Gate 11 integrated; runtime write-back awaits secret configuration and a future authorized CI run |
 
 ## Quy Tắc Kỹ Thuật Bất Biến
 - Bảo vệ dữ liệu gốc, định danh, ID, quan hệ và vùng tail; mọi thao tác thay đổi phải có Undo 1 chạm và xác minh trước/sau.
@@ -48,6 +49,7 @@ _Last updated: 2026-12-28_
 - Phân biệt audit, build, CI, browser QA và device QA; không nâng trạng thái khi thiếu bằng chứng.
 - Public snapshot chỉ chứa metadata/đặc tả đã làm sạch; không chứa tên game, định danh kho riêng, tên file riêng tư, dữ liệu save, đường dẫn fixture, token hoặc mã nguồn riêng tư.
 - Commit snapshot dùng `[skip ci]` nếu chưa muốn kích hoạt CI; muốn CI tự chạy theo push thì bỏ skip marker.
+- Gate 11 chỉ xác nhận 4/4 khi static-build và cả ba browser matrix shards đều success; lỗi giữ nguyên verified SHA.
 - Giữ đúng bốn mục cố định, dưới 120 dòng; ghi đè đồng bộ cả hai snapshot.
 
 ## Thẻ Tiếp Sức Vĩnh Viễn

@@ -46,8 +46,11 @@ jobs:
     name: static-build
     outputs:
       source_head_sha: ${{ steps.bridge.outputs.source_head_sha }}
+      source_patch_blob_sha: ${{ steps.bridge.outputs.source_patch_blob_sha }}
+      source_lookup_blob_sha: ${{ steps.bridge.outputs.source_lookup_blob_sha }}
       ci_enabled: ${{ steps.guard.outputs.ci_enabled }}
       dedupe_skip: ${{ steps.guard.outputs.dedupe_skip }}
+      fail_first_priority: ${{ steps.guard.outputs.fail_first_priority }}
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
@@ -77,9 +80,17 @@ jobs:
           python - <<'PY'
           import json, os
           with open("/tmp/ci_work/manifest.json", encoding="utf-8") as stream:
-              source_head_sha = json.load(stream)["source_ref"]
+              manifest = json.load(stream)
+          source_head_sha = manifest["source_ref"]
+          source_patch_blob_sha = manifest["patch_blob_sha"]
+          source_lookup_blob_sha = next(
+              item["blob_sha"] for item in manifest["data_files"]
+              if item["local_path"].endswith("master-lookup-v74d.json")
+          )
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
               stream.write("source_head_sha=" + source_head_sha + "\n")
+              stream.write("source_patch_blob_sha=" + source_patch_blob_sha + "\n")
+              stream.write("source_lookup_blob_sha=" + source_lookup_blob_sha + "\n")
           PY
       - name: Owner kill-switch and implementation dedupe
         id: guard
@@ -93,12 +104,17 @@ jobs:
           enabled = state.get("ci_enabled") is True
           impl = state.get("impl_sha")
           verified = state.get("verified_impl_sha")
-          dedupe = bool(impl and verified and impl == verified and os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch")
+          failed_gate = str(state.get("last_failed_gate") or "").strip()
+          fail_first = bool(failed_gate)
+          dedupe = bool(impl and verified and impl == verified and not fail_first and os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
               stream.write("ci_enabled=" + ("true" if enabled else "false") + "\n")
               stream.write("dedupe_skip=" + ("true" if dedupe else "false") + "\n")
+              stream.write("fail_first_priority=" + ("true" if fail_first else "false") + "\n")
           if not enabled:
               print("CI_DISABLED_BY_OWNER")
+          elif fail_first:
+              print("FAIL_FIRST_PRIORITY_ACTIVE")
           elif dedupe:
               print("ALREADY_VERIFIED_SKIP")
           else:
@@ -217,3 +233,30 @@ jobs:
           echo "✅ 9. HTML dưới 4,2 MB"
           echo "✅ 10. Zero-Leak, không upload artifact, cleanup luôn chạy"
           echo "PRIVATE_APP_TEST_PASS"
+
+  auto-manifest-sync:
+    name: auto-manifest-sync
+    needs: [static-build, browser-qa]
+    if: always() && needs.static-build.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gate 11 — Auto-Manifest Sync (Zero-Leak)
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+          SOURCE_REPOSITORY: ${{ secrets.SOURCE_REPOSITORY }}
+          SOURCE_REF: ${{ secrets.SOURCE_REF }}
+          SOURCE_STATE_PATH: ${{ secrets.SOURCE_STATE_PATH }}
+          SOURCE_LOG_PATH: ${{ secrets.SOURCE_LOG_PATH }}
+          SOURCE_HEAD_SHA: ${{ needs.static-build.outputs.source_head_sha }}
+          SOURCE_PATCH_BLOB_SHA: ${{ needs.static-build.outputs.source_patch_blob_sha }}
+          SOURCE_LOOKUP_BLOB_SHA: ${{ needs.static-build.outputs.source_lookup_blob_sha }}
+          STATIC_BUILD_RESULT: ${{ needs.static-build.result }}
+          BROWSER_QA_RESULT: ${{ needs.browser-qa.result }}
+          CI_ENABLED: ${{ needs.static-build.outputs.ci_enabled }}
+          DEDUPE_SKIP: ${{ needs.static-build.outputs.dedupe_skip }}
+        run: python auto_manifest_sync.py
