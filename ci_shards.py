@@ -23,6 +23,7 @@ def assert_no_page_errors(page):
         print(f"ERR_PRIVATE_APP_TEST:PAGEERROR_COUNT_{len(errors)}")
         raise AssertionError("pageerror")
 
+# Owner-authorized Run #150: surface only allow-listed V7.4e XML preflight reason codes.
 # Build-time checks validate the current private patch before either browser engine starts.
 def _patch_trace_line(error, patch):
     """Return the last traceback line originating in patch_v74e.py, or 0."""
@@ -319,7 +320,7 @@ def load_save(page, fixture):
     except Exception:
         diagnostic=app_runtime_diagnostic(page)
         tone=diagnostic["toastTone"] if diagnostic["toastTone"] in {"good","bad","warn","missing"} else "other"
-        reason=diagnostic["reason"] if diagnostic["reason"] in {"OK","ERR_XML","ERR_HEADER","ERR_TAIL_MISSING","ERR_TAIL_SIZE","ERR_TAIL_HASH","ERR_OPEN_CALL"} else "ERR_XML"
+        reason=diagnostic["reason"] if diagnostic["reason"] in {"OK","ERR_XML","ERR_XML_EMPTY","ERR_XML_JSON_HTML","ERR_XML_ENVELOPE","ERR_XML_DOM_PARSER","ERR_XML_UNBALANCED","ERR_HEADER","ERR_TAIL_MISSING","ERR_TAIL_SIZE","ERR_TAIL_HASH","ERR_OPEN_CALL"} else "ERR_XML"
         print(f"ERR_PRIVATE_APP_TEST:LOAD_TOAST:READY_{int(diagnostic['ready'])}:LOADED_{int(diagnostic['loaded'])}:TONE_{tone}:REASON_{reason}")
         raise
     assert page.locator("#v74e-toast.good").evaluate("(e)=>e.textContent.includes('Đã nạp thành công file')")
