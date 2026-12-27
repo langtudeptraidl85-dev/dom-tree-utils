@@ -8,7 +8,8 @@ _Last updated: 2026-12-28_
 - Kết quả cuối: `static-build` PASS; `mobile-portrait-core`, `mobile-portrait-slot`, `mobile-landscape-clean` FAIL; `one-screen-qa-scorecard` SKIPPED.
 - Các browser shard đều dừng ở bước nạp XML; log có `ERR_XML_DOM_PARSER_L1_C34`. Chromium là engine đầu tiên; WebKit chưa được xác nhận chạy.
 - Fixture metadata: 2,212,090 bytes; không có UTF-8 BOM; có thẻ header và tail. Không công khai nội dung hoặc đường dẫn fixture.
-- Chẩn đoán tĩnh: preflight bỏ BOM, gọi parser chính trên văn bản gốc; khi parser lỗi, probe thoát bare ampersand, tách envelope, bọc `<HMBY_V7_ROOT>...` nếu chưa có root rồi gọi DOMParser.
+- Chẩn đoán tĩnh: parser chính chạy trên văn bản gốc sau `sanitizeXmlForParser`; preflight bỏ BOM. Hàm tách envelope loại bỏ BOM đầu và XML declaration đầu (nếu có), cùng khoảng trắng sau declaration. Probe lỗi thoát bare ampersand, tách envelope, bọc `<HMBY_V7_ROOT>...` nếu chưa có root rồi gọi DOMParser.
+- Nếu fixture là fragment bắt đầu bằng header (không có root), wrapper dài 14 ký tự; C34 khi đó tương ứng có điều kiện với ký tự thứ 20 của body sau khi tách declaration/khoảng trắng. Chưa thể xác nhận fixture thuộc nhánh này hoặc ký tự thực tế.
 - Chưa xác định được byte/ký tự gây lỗi tại L1_C34: đường dẫn fixture lấy từ GitHub Secret, không được connector đọc; log cố ý không xuất prefix/XML. Không suy đoán XML declaration, quote hoặc escape là thủ phạm.
 - `verified_impl_sha=null`; chưa có CI PASS, Browser QA PASS hoặc QA thiết bị thật.
 
@@ -19,7 +20,7 @@ _Last updated: 2026-12-28_
 | CI đúng implementation | 100% | Run #162 đã kiểm tra đúng SHA nhưng tổng thể FAIL |
 | Static build | 100% | PASS |
 | Browser QA Chromium/WebKit | 0% | Ba shard FAIL ở XML load; WebKit chưa được xác nhận chạy |
-| Xác định ký tự L1_C34 | 50% | Đã xác định luồng preflight và fixture metadata; chưa đọc được prefix fixture |
+| Xác định ký tự L1_C34 | 50% | Đã xác định luồng parser, envelope và fixture metadata; chưa đọc được prefix fixture |
 | iPhone Safari QA | 0% | OWNER chưa nghiệm thu |
 
 ## Quy Tắc Kỹ Thuật Bất Biến
