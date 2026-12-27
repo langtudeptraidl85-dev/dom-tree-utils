@@ -224,6 +224,14 @@ def main() -> int:
     # Stage 5: fixture; large files automatically fall back to Git Blob API.
     try:
         fixture_file, fixture_sha = fetch_contents(repository, fixture_path, pinned_ref, token, WORK_ROOT)
+        fixture_bytes = fixture_file.read_bytes()
+        fixture_meta = {
+            "byte_length": len(fixture_bytes),
+            "utf8_bom": fixture_bytes.startswith(b"\xef\xbb\xbf"),
+            "has_header_tag": bool(re.search(rb"<\s*header(?:\s|>)", fixture_bytes, re.IGNORECASE)),
+            "has_tail_tag": bool(re.search(rb"<\s*tail(?:\s|>)", fixture_bytes, re.IGNORECASE)),
+        }
+        print("SOURCE_FIXTURE_META " + json.dumps(fixture_meta, sort_keys=True, separators=(",", ":")))
     except BridgeError as exc:
         return emit_error("ERR_STAGE_5_FIXTURE_READ", exc.status)
     except Exception:
