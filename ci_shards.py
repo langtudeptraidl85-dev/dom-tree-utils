@@ -8,6 +8,18 @@ from playwright.sync_api import sync_playwright
 
 WORK = Path("/tmp/ci_work")
 MANIFEST = WORK / "manifest.json"
+STEP8_STAGE = "INITIALIZE"
+STEP8_SHARD = ""
+STEP8_DIAGNOSTIC_LINE = 0
+STEP8_DIAGNOSTIC_REASON = "UNCLASSIFIED"
+
+
+def _write_step8_summary(code):
+    summary = os.environ.get("GITHUB_STEP_SUMMARY", "")
+    if summary and re.fullmatch(r"STEP8_(?:PASS_[A-Z0-9_]{1,100}|FAIL_[A-Z0-9_]{1,100}_LINE_[0-9]{1,7})", code):
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write(code + "\\n")
+
 
 
 def configure_page(page):
@@ -84,19 +96,24 @@ def _safe_failure_code(error):
 
 
 def quiet_build(manifest):
+    global STEP8_STAGE, STEP8_DIAGNOSTIC_LINE, STEP8_DIAGNOSTIC_REASON
+    STEP8_STAGE = "LOAD_STATE"
     state = json.loads(Path(manifest["state_file"]).read_text(encoding="utf-8"))
     patch = Path(manifest["patch_file"])
     baseline = Path(manifest["baseline_file"])
     lookup_entries = manifest.get("data_files") or []
+    STEP8_STAGE = "VALIDATE_INPUTS"
     if not lookup_entries:
         raise RuntimeError("lookup")
     lookup = Path(lookup_entries[0]["local_path"])
     if not baseline.is_file() or not patch.is_file() or not lookup.is_file():
         raise RuntimeError("inputs")
+    STEP8_STAGE = "PATCH_PY_COMPILE"
     py_compile.compile(str(patch), doraise=True)
     print("PRIVATE_APP_TEST_PASS")
     outputs = [WORK / "Save_Editor_v7.4e.a.html", WORK / "Save_Editor_v7.4e.b.html"]
-    for output in outputs:
+    for output_index, output in enumerate(outputs):
+        STEP8_STAGE = "BUILD_A" if output_index == 0 else "BUILD_B"
         print("PRIVATE_APP_TEST_PASS")
         argv = [str(patch), "--input", str(baseline), "--lookup", str(lookup),
                 "--output", str(output), "--report", str(output.with_suffix(".audit.json"))]
@@ -109,11 +126,15 @@ def quiet_build(manifest):
             except SystemExit as error:
                 patch_line = _patch_trace_line(error, patch)
                 reason = _safe_failure_code(error)
+                STEP8_DIAGNOSTIC_LINE = patch_line
+                STEP8_DIAGNOSTIC_REASON = reason
                 print(f"ERR_PRIVATE_APP_TEST:PATCH_SOURCE_LINE_{patch_line}:{reason}")
                 raise
             except Exception as error:
                 patch_line = _patch_trace_line(error, patch)
                 reason = _safe_failure_code(error)
+                STEP8_DIAGNOSTIC_LINE = patch_line
+                STEP8_DIAGNOSTIC_REASON = reason
                 print(f"ERR_PRIVATE_APP_TEST:PATCH_SOURCE_LINE_{patch_line}:{reason}")
                 patterns = ("Vietnamese biography tab label","exact non-zoom viewport policy","hide raw technical disclosure wording","recordsFor faction item visibility","delegated record selection and ID-free list","restore record click flow without raw IDs","tab seven biography content","detail hint without raw IDs","portrait detail activation and reset scroll","catalog row name","catalog row label","catalog picker name","catalog picker description","catalog picker remove ID","personal state resolver","relationship resolver","auto field preview","new file mobile state reset","sanitize audit error IDs","record context fallback","avoid duplicate breadcrumb stack","related detail portrait state and reset scroll","clear file mobile reset","approved baseline pull guard touchmove","back button label","offline version label","document title: 0","document title: 2","document title","body close marker","Head close anchor mismatch","Approved baseline anchor mismatch","Function anchor mismatch","Missing body for function","Unbalanced function","Anchor count mismatch","Anchor mismatch","Missing style close","Unbalanced CSS block","Unbalanced style tag","Duplicate final responsive style marker","Duplicate V7.4e build marker","Approved baseline footer/main nesting differs","First script tag not found","resolveGeneralName anchor missing","addAutoVector anchor missing","Approved baseline media inventory mismatch","Responsive consolidation removed","Closing script tag missing","Main app closure anchor missing","Footer DOM anchor missing","Main DOM close missing","prepareExportV73 modified")
                 marker_count = next((index+1 for index, pattern in enumerate(patterns) if pattern in str(error)), 24)
@@ -124,14 +145,17 @@ def quiet_build(manifest):
             sys.argv = old_argv
         print("PRIVATE_APP_TEST_PASS")
     print("PRIVATE_APP_TEST_PASS")
+    STEP8_STAGE = "DETERMINISM"
     data = [p.read_bytes() for p in outputs]
     hashes = [hashlib.sha256(item).hexdigest() for item in data]
     if hashes[0] != hashes[1] or data[0] != data[1]:
         raise RuntimeError("determinism")
     print("PRIVATE_APP_TEST_PASS")
+    STEP8_STAGE = "HTML_SIZE"
     if len(data[0]) >= 4_200_000:
         raise RuntimeError("size")
     print("PRIVATE_APP_TEST_PASS")
+    STEP8_STAGE = "STATIC_GATES"
     html = data[0].decode("utf-8")
     action_marker = html.find("/* V7.4e action row")
     catch_marker = html.find("} catch(error) {", action_marker)
@@ -152,6 +176,7 @@ def quiet_build(manifest):
     if "Parser/Serializer nguyên khối" in html or "Tail hash được giữ nguyên" in html:
         raise RuntimeError("export_help_copy")
     print("PRIVATE_APP_TEST_PASS")
+    STEP8_STAGE = "JAVASCRIPT_SYNTAX"
     scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
     if not scripts:
         raise RuntimeError("scripts")
@@ -608,13 +633,18 @@ def landscape_test(browser, html, fixture):
         page.close()
 
 def main():
+    global STEP8_STAGE, STEP8_SHARD
+    STEP8_SHARD = sys.argv[1] if len(sys.argv)>1 else ""
+    STEP8_STAGE = "MANIFEST"
     if not MANIFEST.is_file():
         raise RuntimeError("manifest")
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    STEP8_STAGE = "STATIC_BUILD"
     html, fixture, state = quiet_build(manifest)
-    shard = sys.argv[1] if len(sys.argv)>1 else ""
+    shard = STEP8_SHARD
     if shard == "static-build":
         print("PRIVATE_APP_TEST_PASS")
+        _write_step8_summary("STEP8_PASS_STATIC_BUILD")
         return
     if shard not in {"mobile-portrait-core","mobile-portrait-slot","mobile-landscape-clean"}:
         raise RuntimeError("shard")
@@ -646,6 +676,12 @@ if __name__ == "__main__":
                 source_line = tb.tb_lineno
             tb = tb.tb_next
         error_type = type(error).__name__
+        if STEP8_SHARD == "static-build":
+            line = STEP8_DIAGNOSTIC_LINE or source_line
+            reason = STEP8_DIAGNOSTIC_REASON if STEP8_DIAGNOSTIC_LINE else _safe_failure_code(error)
+            reason = reason if re.fullmatch(r"[A-Z0-9_]{1,80}", reason) else "UNCLASSIFIED"
+            stage = STEP8_STAGE if re.fullmatch(r"[A-Z0-9_]{1,40}", STEP8_STAGE) else "UNKNOWN"
+            _write_step8_summary(f"STEP8_FAIL_{stage}_{reason}_LINE_{line}")
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}", error_type):
             error_type = "TestError"
         print(f"ERR_PRIVATE_APP_TEST:CI_SHARDS_LINE_{source_line}:{error_type}")
