@@ -1,6 +1,6 @@
 name: Verify Private HMBY Save Editor
 # Real private-source bridge; browser shards run Chromium and WebKit.
-# Resolve the branch tip once per job, then pin every private input to that commit.
+# Resolve the source branch HEAD once in static-build and pass that SHA to all browser jobs.
 # Bridge stdout is restricted to generic pass/fail markers.
 # Slot QA compares the full tail tag except for recalculated size.
 # Branch tip is resolved once through the commit lookup endpoint per job.
@@ -27,6 +27,8 @@ permissions:
 jobs:
   static-build:
     name: static-build
+    outputs:
+      source_head_sha: ${{ steps.bridge.outputs.source_head_sha }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -40,6 +42,7 @@ jobs:
       - name: Install private-test dependencies
         run: python -m pip install --disable-pip-version-check playwright
       - name: Resolve pinned private source and build twice
+        id: bridge
         env:
           SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
           SOURCE_REPOSITORY: ${{ secrets.SOURCE_REPOSITORY }}
@@ -54,6 +57,13 @@ jobs:
             exit 1
           fi
           cat /tmp/bridge.log
+          python - <<'PY'
+          import json, os
+          with open("/tmp/ci_work/manifest.json", encoding="utf-8") as stream:
+              source_head_sha = json.load(stream)["source_ref"]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+              stream.write("source_head_sha=" + source_head_sha + "\\n")
+          PY
           if ! python ci_shards.py static-build >/tmp/private-test.log 2>&1; then
             cat /tmp/private-test.log
             exit 1
@@ -65,6 +75,7 @@ jobs:
 
   browser-qa:
     name: ${{ matrix.name }}
+    needs: static-build
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -101,6 +112,7 @@ jobs:
           SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
           SOURCE_REPOSITORY: ${{ secrets.SOURCE_REPOSITORY }}
           SOURCE_REF: ${{ secrets.SOURCE_REF }}
+          SOURCE_HEAD_SHA: ${{ needs.static-build.outputs.source_head_sha }}
           SOURCE_STATE_PATH: ${{ secrets.SOURCE_STATE_PATH }}
           SOURCE_FIXTURE_PATH: ${{ secrets.SOURCE_FIXTURE_PATH }}
         run: |
