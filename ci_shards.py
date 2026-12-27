@@ -265,6 +265,7 @@ def app_runtime_diagnostic(page):
         bootName:boot?.name||'none',
         bootLine:lineMatch?Number(lineMatch[1]):0,
         toastTone:toast?.className||'missing',
+        reason:(toast?.getAttribute('data-v74e-reason')||document.querySelector('#status')?.getAttribute('data-v74e-reason')||'ERR_XML'),
         loaded:!!state?.loaded,
         exportDisabled:!!button?.disabled,
         toastExists:!!toast,
@@ -318,7 +319,8 @@ def load_save(page, fixture):
     except Exception:
         diagnostic=app_runtime_diagnostic(page)
         tone=diagnostic["toastTone"] if diagnostic["toastTone"] in {"good","bad","warn","missing"} else "other"
-        print(f"ERR_PRIVATE_APP_TEST:LOAD_TOAST:READY_{int(diagnostic['ready'])}:LOADED_{int(diagnostic['loaded'])}:TONE_{tone}")
+        reason=diagnostic["reason"] if diagnostic["reason"] in {"OK","ERR_XML","ERR_HEADER","ERR_TAIL_MISSING","ERR_TAIL_SIZE","ERR_TAIL_HASH","ERR_OPEN_CALL"} else "ERR_XML"
+        print(f"ERR_PRIVATE_APP_TEST:LOAD_TOAST:READY_{int(diagnostic['ready'])}:LOADED_{int(diagnostic['loaded'])}:TONE_{tone}:REASON_{reason}")
         raise
     assert page.locator("#v74e-toast.good").evaluate("(e)=>e.textContent.includes('Đã nạp thành công file')")
     print("PRIVATE_APP_TEST_PASS")
