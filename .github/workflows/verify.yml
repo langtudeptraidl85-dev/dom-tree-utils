@@ -15,6 +15,7 @@ name: Verify Private HMBY Save Editor
 # Slot metadata is read from the real header rather than a display counter.
 # Load-toast and confirm-reminder assertions avoid duplicate visibility checks.
 # Slot-copy confirmation dialogs are explicitly accepted in browser QA.
+# Landscape checks bound visible app containers rather than hidden scrollable descendants.
 on:
   push:
     branches: [main]
