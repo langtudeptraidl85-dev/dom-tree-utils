@@ -84,7 +84,11 @@ def core_test(browser, html, fixture):
     try:
         page.goto(html.as_uri(), wait_until="domcontentloaded")
         print("PRIVATE_APP_TEST_PASS")
+        assert page.locator("#exportButton").is_visible()
+        assert page.locator("#exportButton").is_enabled()
+        print("PRIVATE_APP_TEST_PASS")
         page.locator("#exportButton").click()
+        print("PRIVATE_APP_TEST_PASS")
         assert page.locator("#v74e-toast.bad").is_visible()
         print("PRIVATE_APP_TEST_PASS")
         page.locator("#v74e-confirm").click()
