@@ -24,6 +24,7 @@ name: Verify Private HMBY Save Editor
 # Landscape validation checks the visible workspace, not portrait-only detail UI.
 # Confirm-row diagnostics separate presence, visibility, and enabled state.
 # Browser contexts emulate mobile touch and viewport-meta behavior for both orientations.
+# Delegated export clicks resolve the actual button through composedPath.
 # Source/target slot sync reads the live select after original render updates.
 # No-save export is delegated at document level to survive baseline button replacement.
 on:
