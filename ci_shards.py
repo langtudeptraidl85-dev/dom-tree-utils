@@ -62,6 +62,11 @@ def quiet_build(manifest):
         raise RuntimeError("size")
     print("PRIVATE_APP_TEST_PASS")
     html = data[0].decode("utf-8")
+    action_marker = html.find("/* V7.4e action row")
+    catch_marker = html.find("} catch(error) {", action_marker)
+    if action_marker < 0 or catch_marker < action_marker:
+        raise RuntimeError("action_lexical_scope")
+    print("PRIVATE_APP_TEST_PASS")
     scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
     if not scripts:
         raise RuntimeError("scripts")
