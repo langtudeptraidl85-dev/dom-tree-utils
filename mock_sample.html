@@ -17,4 +17,12 @@
 <section class="action-row" aria-label="Actions"><button type="button" data-confirm disabled aria-disabled="true">Confirm changes</button><button type="button" data-export>Export copy</button></section>
 <nav class="tabs" aria-label="Sections"><button data-tab="overview" aria-selected="true">Overview</button><button data-tab="records" aria-selected="false">Records</button><button data-tab="settings" aria-selected="false">Settings</button></nav>
 <div data-exit-dialog hidden role="dialog" aria-label="Unsaved changes"><p>Unsaved draft changes</p><button data-exit-choice="save">Save changes</button><button data-exit-choice="discard">Discard changes</button><button data-exit-choice="continue">Continue editing</button></div>
+<div data-slot-dialog hidden role="dialog" aria-label="Choose destination slot">
+  <p>Source slot: <strong data-source-slot>1</strong></p>
+  <label for="destination-slot">Destination slot</label>
+  <select id="destination-slot" data-slot-select><option value="1">Slot 1</option><option value="2">Slot 2</option><option value="3">Slot 3</option><option value="4">Slot 4</option><option value="5">Slot 5</option><option value="6">Slot 6</option><option value="7">Slot 7</option><option value="8">Slot 8</option><option value="9">Slot 9</option><option value="10">Slot 10</option></select>
+  <p>File: <strong data-slot-filename>copy-1.xml</strong></p>
+  <button type="button" data-slot-cancel>Cancel</button>
+  <button type="button" data-slot-confirm>Export file</button>
+</div>
 </body></html>

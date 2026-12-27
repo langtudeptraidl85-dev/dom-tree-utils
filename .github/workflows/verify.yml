@@ -97,6 +97,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           from playwright.sync_api import sync_playwright
           target=Path("build/mock_sample.html").resolve().as_uri()
           with sync_playwright() as p:
@@ -135,7 +136,20 @@ jobs:
                   page.evaluate("""() => {const v=window.visualViewport;Object.defineProperty(v,'height',{configurable:true,value:window.innerHeight-250});window.DOMTreeUtils.syncKeyboard();}""")
                   assert page.locator("body").evaluate("(el)=>el.classList.contains('kb-open')")
                   assert page.locator(".action-row").is_hidden() and page.locator(".tabs").is_hidden()
-                  print("L5 "+label+" "+str(width)+"x"+str(height)+": PASS")
+                  page.evaluate("document.body.classList.remove('kb-open')")
+                  page.locator("[data-export]").click()
+                  assert page.locator("[data-slot-dialog]").is_visible()
+                  page.locator("[data-slot-select]").select_option("5")
+                  assert page.locator("[data-slot-filename]").inner_text()=="copy-5.xml"
+                  with page.expect_download() as download_info:
+                      page.locator("[data-slot-confirm]").click()
+                  download=download_info.value
+                  assert download.suggested_filename=="copy-5.xml",download.suggested_filename
+                  exported=Path(download.path()).read_text(encoding="utf-8")
+                  assert '<header index="5">' in exported,exported
+                  tail_size=re.search(r'<tail[^>]*\\bsize="(\\d+)"',exported)
+                  assert tail_size and int(tail_size.group(1))==len(exported.encode("utf-8"))
+                  print("L5 "+label+" "+str(width)+"x"+str(height)+" + destination slot 5 export: PASS")
                   page.close()
               browser.close()
           PY

@@ -30,6 +30,29 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
   var dialog = document.querySelector("[data-exit-dialog]");
   var source = document.querySelector("[data-bonus-source]");
   var bonus = document.querySelector("[data-bonus]");
+  var exportButton = document.querySelector("[data-export]");
+  var slotDialog = document.querySelector("[data-slot-dialog]");
+  var slotChoice = document.querySelector("[data-slot-select]");
+  var slotFilename = document.querySelector("[data-slot-filename]");
+  var sourceSlot = 1;
+  var fixtureXml = '<save><header index="1"></header><tail hash="fixture" size="00000000"/></save>';
+  function prepareSlotExport(slot) {
+    var index=Number(slot);
+    if(!Number.isInteger(index)||index<1||index>10) throw new Error("Destination slot must be 1–10");
+    var text=fixtureXml.replace(/(<header\\b[^>]*\\bindex=")\\d+(")/i,function(_m,a,b){return a+index+b;});
+    var byteLength=new TextEncoder().encode(text).length;
+    text=text.replace(/(<tail\\b[^>]*\\bsize=")[^"]+(")/i,function(_m,a,b){return a+String(byteLength).padStart(8,"0")+b;});
+    return {text:text,filename:"copy-"+index+".xml",bytes:byteLength};
+  }
+  function syncSlotPreview(){slotFilename.textContent="copy-"+slotChoice.value+".xml";}
+  exportButton.addEventListener("click",function(){slotChoice.value=String(sourceSlot);syncSlotPreview();slotDialog.hidden=false;});
+  slotChoice.addEventListener("change",syncSlotPreview);
+  slotDialog.querySelector("[data-slot-cancel]").addEventListener("click",function(){slotDialog.hidden=true;});
+  slotDialog.querySelector("[data-slot-confirm]").addEventListener("click",function(){
+    var prepared=prepareSlotExport(slotChoice.value),blob=new Blob([prepared.text],{type:"application/xml;charset=utf-8"});
+    var url=URL.createObjectURL(blob),anchor=document.createElement("a");anchor.href=url;anchor.download=prepared.filename;
+    document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);slotDialog.hidden=true;
+  });
   var draft = {};
   var activeTab = "overview";
   function syncConfirm() {
@@ -147,7 +170,11 @@ body{display:flex;flex-direction:column;touch-action:pan-y}
 .topbar div{display:none}
 main.layout{display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);gap:8px;flex:1 1 auto;min-height:0;overflow:hidden;padding:8px}
 [data-list],[data-detail]{min-width:0;min-height:0;background:white;border-radius:10px;padding:12px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
-[data-detail][hidden],[data-tab-panel][hidden],[data-exit-dialog][hidden]{display:none}
+[data-detail][hidden],[data-tab-panel][hidden],[data-exit-dialog][hidden],[data-slot-dialog][hidden]{display:none}
+[data-slot-dialog]{position:fixed;z-index:40;inset:22% 8%;padding:18px;border:1px solid #9aa8ba;border-radius:14px;background:white;box-shadow:0 8px 40px #0004}
+[data-slot-dialog] label{display:block;margin:12px 0 5px}
+[data-slot-dialog] select{width:100%;padding:8px}
+[data-slot-dialog] button{margin:8px 5px 0 0}
 .item{display:block;width:100%;text-align:left;margin:8px 0}
 button,input{font:inherit}
 button{padding:8px 10px;border:1px solid #cbd3df;border-radius:8px;background:white;cursor:pointer;touch-action:manipulation}
@@ -189,6 +216,8 @@ def validate(page):
         assert token in js,token
     assert page.count('data-confirm disabled')==1
     assert page.count('data-export')==1
+    for token in ('data-slot-dialog','data-slot-select','data-slot-confirm','prepareSlotExport','copy-'):
+        assert token in page,token
     assert page.index('class="action-row"')<page.index('class="tabs"')
     assert "DOM_TREE_UTILITIES_BEHAVIOR" in js
 def main():
