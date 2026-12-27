@@ -73,7 +73,7 @@ def load_save(page, fixture):
     })
     print("PRIVATE_APP_TEST_PASS")
     page.wait_for_function("""() => {
-      const e=document.querySelector('#status');
+      const e=document.querySelector('#v74e-toast.good');
       return !!e && e.textContent.includes('Đã nạp thành công file');
     }""", timeout=15000)
     print("PRIVATE_APP_TEST_PASS")
