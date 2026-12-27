@@ -97,7 +97,10 @@ def launch_with_retry(engine):
                 name=type(error).__name__
                 if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}",name):
                     name="BrowserError"
-                print(f"ERR_PRIVATE_APP_TEST:BROWSER_LAUNCH:{name}:{category}")
+                engine_name=getattr(engine,"name","unknown")
+                if engine_name not in {"chromium","webkit","firefox"}:
+                    engine_name="unknown"
+                print(f"ERR_PRIVATE_APP_TEST:BROWSER_LAUNCH:{engine_name}:{name}:{category}")
                 raise RuntimeError("browser_launch")
             time.sleep(2 * (attempt + 1))
 
@@ -299,13 +302,13 @@ def core_test(browser, html, fixture):
               const issues=window.__V74E_RAW_ID_SCAN__?.()||[];
               const categories=issues.map(item=>{
                 const value=String(item.value||'');
-                if(/(?:Mã|ID)\\s*#?\\s*\\d+/iu.test(value))return 'RAW_ID';
-                if(/(?:Phe|Thành|Tướng|Công nghệ|Vật phẩm)\\s*#\\s*\\d+/iu.test(value))return 'RAW_LABEL';
-                if(/<\\/?[A-Za-z][^>]*>/u.test(value))return 'MARKUP';
+                if(/(?:Mã|ID)\s*#?\s*\\d+/iu.test(value))return 'RAW_ID';
+                if(/(?:Phe|Thành|Tướng|Công nghệ|Vật phẩm)\s*#\s*\\d+/iu.test(value))return 'RAW_LABEL';
+                if(/<\/?[A-Za-z][^>]*>/u.test(value))return 'MARKUP';
                 if(/%[ds]/iu.test(value))return 'PLACEHOLDER';
-                if(/\\b0x[0-9a-f]+\\b/iu.test(value))return 'HEX';
+                if(/\b0x[0-9a-f]+\b/iu.test(value))return 'HEX';
                 if(/Chưa giải mã/u.test(value))return 'UNRESOLVED';
-                if(/[\\u3400-\\u4dbf\\u4e00-\\u9fff\\uf900-\\ufaff]/u.test(value))return 'CJK';
+                if(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/u.test(value))return 'CJK';
                 return 'OTHER';
               });
               return {count:issues.length,kinds:[...new Set(issues.map(item=>item.kind))],categories:[...new Set(categories)]};
