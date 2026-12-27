@@ -16,6 +16,7 @@ name: Verify Private HMBY Save Editor
 # Load-toast and confirm-reminder assertions avoid duplicate visibility checks.
 # Slot-copy confirmation dialogs are explicitly accepted in browser QA.
 # Landscape checks bound visible app containers rather than hidden scrollable descendants.
+# Confirmation QA waits for the scheduled yellow reminder and checks the tick duration.
 on:
   push:
     branches: [main]
