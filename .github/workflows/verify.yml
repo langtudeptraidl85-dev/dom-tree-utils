@@ -62,7 +62,7 @@ jobs:
           with open("/tmp/ci_work/manifest.json", encoding="utf-8") as stream:
               source_head_sha = json.load(stream)["source_ref"]
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
-              stream.write("source_head_sha=" + source_head_sha + "\\n")
+              stream.write("source_head_sha=" + source_head_sha + "\n")
           PY
           if ! python ci_shards.py static-build >/tmp/private-test.log 2>&1; then
             cat /tmp/private-test.log
