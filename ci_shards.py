@@ -331,7 +331,23 @@ def core_test(browser, html, fixture):
         for tab_index in range(7):
             tabs.nth(tab_index).click()
             page.wait_for_timeout(20)
-            assert page.evaluate("() => (window.__V74E_RAW_ID_SCAN__?.() || []).length") == 0
+            scan=page.evaluate("""() => {
+              const issues=window.__V74E_RAW_ID_SCAN__?.()||[];
+              const categories=[...new Set(issues.map(item=>item.category||'OTHER'))];
+              const contexts=issues.map(item=>{
+                const tag=String(item.tag||'na').toLowerCase();
+                const cls=String(item.className||'').split(/\\s+/)[0]||'none';
+                const kind=String(item.kind||'other');
+                const category=String(item.category||'OTHER');
+                return [tag,cls,kind,category].every(x=>/^[a-z0-9_-]{1,40}$/i.test(x))?tag+'.'+cls+'.'+kind+'.'+category:'other';
+              });
+              return {count:issues.length,categories,contexts};
+            }""")
+            if scan["count"]:
+                categories=",".join(sorted(str(x) for x in scan["categories"] if re.fullmatch(r"[A-Z_]{1,20}",str(x))))
+                contexts=",".join(sorted(set(scan["contexts"])))
+                print(f"ERR_PRIVATE_APP_TEST:DETAIL_RAW_SCAN:TAB_{tab_index}:COUNT_{int(scan['count'])}:CATEGORIES_{categories or 'other'}:CONTEXTS_{contexts or 'other'}")
+                raise AssertionError("detail_raw_scan")
             print("PRIVATE_APP_TEST_PASS")
         tabs.first.click()
         primary_heights = page.evaluate("""() => ['#v74e-confirm','#exportButton','#moduleGrid .module','#detailPanel .detail-tab'].map(s=>{const e=document.querySelector(s);return e?e.getBoundingClientRect().height:0;})""")
