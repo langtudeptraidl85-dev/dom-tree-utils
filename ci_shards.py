@@ -113,15 +113,51 @@ def stress_encoding_guard(page):
     print("PRIVATE_APP_TEST_PASS")
 
 
+def app_runtime_diagnostic(page):
+    return page.evaluate("""() => {
+      const toast=document.querySelector('#v74e-toast');
+      const button=document.querySelector('#exportButton');
+      const state=window.__HMBY_V7_QA__?.getState?.();
+      const boot=window.__HMBY_V7_BOOT_ERROR__;
+      return {
+        ready:window.__HMBY_V7_READY__===true,
+        bootName:boot?.name||'none',
+        toastTone:toast?.className||'missing',
+        loaded:!!state?.loaded,
+        exportDisabled:!!button?.disabled
+      };
+    }""")
+
+def assert_app_ready(page):
+    page.wait_for_function(
+        "() => window.__HMBY_V7_READY__===true || !!window.__HMBY_V7_BOOT_ERROR__",
+        timeout=10000
+    )
+    diagnostic=app_runtime_diagnostic(page)
+    if not diagnostic["ready"]:
+        boot=diagnostic["bootName"]
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}",boot):
+            boot="Unknown"
+        print(f"ERR_PRIVATE_APP_TEST:APP_BOOT:{boot}")
+        raise AssertionError("app_boot")
+    print("PRIVATE_APP_TEST_PASS")
+
 def load_save(page, fixture):
+    assert_app_ready(page)
     page.locator("#saveFileInput").set_input_files({
         "name": "tk_1.xml", "mimeType": "application/xml", "buffer": fixture
     })
     print("PRIVATE_APP_TEST_PASS")
-    page.wait_for_function("""() => {
-      const e=document.querySelector('#v74e-toast.good');
-      return !!e && e.textContent.includes('Đã nạp thành công file');
-    }""", timeout=15000)
+    try:
+        page.wait_for_function("""() => {
+          const e=document.querySelector('#v74e-toast.good');
+          return !!e && e.textContent.includes('Đã nạp thành công file');
+        }""", timeout=15000)
+    except Exception:
+        diagnostic=app_runtime_diagnostic(page)
+        tone=diagnostic["toastTone"] if diagnostic["toastTone"] in {"good","bad","warn","missing"} else "other"
+        print(f"ERR_PRIVATE_APP_TEST:LOAD_TOAST:READY_{int(diagnostic['ready'])}:LOADED_{int(diagnostic['loaded'])}:TONE_{tone}")
+        raise
     assert page.locator("#v74e-toast.good").evaluate("(e)=>e.textContent.includes('Đã nạp thành công file')")
     print("PRIVATE_APP_TEST_PASS")
 
@@ -130,6 +166,7 @@ def core_test(browser, html, fixture):
     try:
         assert goto_with_retry(page, html.as_uri()) < 5000
         print("PRIVATE_APP_TEST_PASS")
+        assert_app_ready(page)
         assert page.locator("#exportButton").is_visible()
         page.wait_for_function("() => {const b=document.querySelector('#exportButton');return !!b&&!b.disabled;}",timeout=3000)
         assert page.locator("#exportButton").is_enabled()
