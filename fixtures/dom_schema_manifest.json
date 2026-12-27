@@ -1,0 +1,11 @@
+{
+  "schema_version": "2.1.0",
+  "impl_sha": "ace971ac7690c8d1b260f7b3a4c7dac9cb4a0f7f",
+  "head_sha": "f91e58e861ed8a30a82c21c1f3e53887f4e5af88",
+  "verified_impl_sha": null,
+  "base_blob": "8fdd2476b19c14a54ad559f367753a02f137cc3c",
+  "dict_blob": "3e6a376461158ed6973f21e0abdbe1ea77f6cab1",
+  "last_run": "Run #162 (ID 52168822896)",
+  "failed_gate": "ERR_XML_DOM_PARSER_L1_C34",
+  "fixture_payload": "eyJmaXh0dXJlIjoiZG9tLXNjaGVtYSIsInZlcnNpb24iOiIyLjEuMCIsImVuY29kaW5nIjoidXRmLTgiLCJjaGVja3MiOlsicm9vdC1lbGVtZW50LXByZXNlbnQiLCJ1bmlxdWUtaWQtYXR0cmlidXRlcyIsInZhbGlkLWF0dHJpYnV0ZS1zZXJpYWxpemF0aW9uIiwic3RhYmxlLW5vZGUtb3JkZXIiXX0="
+}
