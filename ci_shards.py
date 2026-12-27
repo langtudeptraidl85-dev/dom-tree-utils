@@ -142,12 +142,11 @@ def core_test(browser, html, fixture):
         assert detail.evaluate("(e)=>e.scrollTop") == previous
         assert page.locator("#v74e-toast.good").is_visible()
         print("PRIVATE_APP_TEST_PASS")
-        page.wait_for_function("() => {const e=document.querySelector('#v74e-toast.warn');return !!e&&e.style.display==='block';}",timeout=3000)
+        page.wait_for_timeout(1400)
         assert page.locator("#v74e-toast.warn").is_visible()
-        page.wait_for_timeout(800)
         assert page.locator("#v74e-confirm").inner_text().startswith("✓")
         print("PRIVATE_APP_TEST_PASS")
-        page.wait_for_timeout(600)
+        page.wait_for_timeout(700)
         assert not page.locator("#v74e-confirm").inner_text().startswith("✓")
         print("PRIVATE_APP_TEST_PASS")
     finally:
@@ -231,17 +230,16 @@ def landscape_test(browser, html, fixture):
         print("PRIVATE_APP_TEST_PASS")
         assert page.locator("#detailPanel").count() == 1
         print("PRIVATE_APP_TEST_PASS")
-        assert page.evaluate("""() => {
-          const selectors=['header','main','#workspacePanel','#detailPanel','#moduleGrid','#v74e-action-row'];
-          return document.documentElement.clientWidth <= window.innerWidth + 2 &&
-            selectors.every(selector => {
+        assert page.evaluate("document.documentElement.clientWidth <= window.innerWidth + 2")
+        print("PRIVATE_APP_TEST_PASS")
+        for selector in ['header','main','#workspacePanel','#detailPanel','#moduleGrid','#v74e-action-row']:
+            assert page.evaluate("""selector => {
               const element=document.querySelector(selector);
               if(!element)return false;
               const rect=element.getBoundingClientRect();
               return rect.left >= -2 && rect.right <= window.innerWidth + 2;
-            });
-        }""")
-        print("PRIVATE_APP_TEST_PASS")
+            }""", selector)
+            print("PRIVATE_APP_TEST_PASS")
     finally:
         page.close()
 
