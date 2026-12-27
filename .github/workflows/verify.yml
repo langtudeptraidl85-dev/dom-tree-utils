@@ -1,4 +1,5 @@
 name: Verify Private HMBY Save Editor
+# Real private-source bridge; browser shards run Chromium and WebKit.
 on:
   push:
     branches: [main]
