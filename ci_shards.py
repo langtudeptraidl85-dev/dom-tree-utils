@@ -386,10 +386,10 @@ def core_test(browser, html, fixture):
         previous = detail.evaluate("(e)=>e.scrollTop")
         if previous <= 0:
             scroll_diag = detail.evaluate("""(e)=> {
-              const describe=n=>{const c=getComputedStyle(n);return {tag:n.tagName,cls:String(n.className||'').toString().split(/\\s+/).slice(0,2).join('.'),scrollHeight:n.scrollHeight,clientHeight:n.clientHeight,offsetHeight:n.offsetHeight,overflowY:c.overflowY,display:c.display,flexShrink:c.flexShrink,height:c.height,minHeight:c.minHeight};};
-              return {panel:describe(e),children:[...e.children].map(describe),nestedScrollers:[...e.querySelectorAll('*')].filter(n=>n.scrollHeight>n.clientHeight+1||['auto','scroll'].includes(getComputedStyle(n).overflowY)).slice(0,12).map(describe)};
+              const describe=n=>{const c=getComputedStyle(n);return {tag:n.tagName,cls:String(n.className||'').toString().split(/\\s+/).slice(0,2).join('.'),scrollTop:n.scrollTop,scrollHeight:n.scrollHeight,clientHeight:n.clientHeight,offsetHeight:n.offsetHeight,overflowY:c.overflowY,display:c.display,flexGrow:c.flexGrow,flexShrink:c.flexShrink,flexBasis:c.flexBasis,height:c.height,minHeight:c.minHeight,inlineHeight:n.style.height,inlineMaxHeight:n.style.maxHeight};};
+              return {bodyKbOpen:document.body.classList.contains('kb-open'),panel:describe(e),children:[...e.children].map(describe),nestedScrollers:[...e.querySelectorAll('*')].filter(n=>n.scrollHeight>n.clientHeight+1||['auto','scroll'].includes(getComputedStyle(n).overflowY)).slice(0,12).map(describe)};
             }""")
-            print("ERR_PRIVATE_APP_TEST:DETAIL_SCROLL_DIAG:"+json.dumps(scroll_diag,sort_keys=True))
+            print("ERR_PRIVATE_APP_TEST:DETAIL_SCROLL_DIAG:"+json.dumps({"previous":previous,**scroll_diag},sort_keys=True))
         assert previous > 0
         page.locator("#v74e-confirm").click()
         page.wait_for_timeout(80)
