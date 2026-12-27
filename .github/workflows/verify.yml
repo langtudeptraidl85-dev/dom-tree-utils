@@ -1,4 +1,4 @@
-name: Verify DOM Tree Utilities
+name: Verify Private HMBY Save Editor
 on:
   push:
     branches: [main]
@@ -6,16 +6,52 @@ on:
 permissions:
   contents: read
 jobs:
-  verify:
+  static-build:
+    name: static-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install private-test dependencies
+        run: python -m pip install --disable-pip-version-check playwright
+      - name: Resolve pinned private source and build twice
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+          SOURCE_REPOSITORY: ${{ secrets.SOURCE_REPOSITORY }}
+          SOURCE_REF: ${{ secrets.SOURCE_REF }}
+          SOURCE_STATE_PATH: ${{ secrets.SOURCE_STATE_PATH }}
+          SOURCE_FIXTURE_PATH: ${{ secrets.SOURCE_FIXTURE_PATH }}
+        run: |
+          set +x
+          python -m py_compile source_bridge.py ci_shards.py
+          if ! python source_bridge.py >/tmp/bridge.log 2>&1; then
+            echo "ERR_PRIVATE_APP_TEST"
+            exit 1
+          fi
+          if ! python ci_shards.py static-build >/tmp/private-test.log 2>&1; then
+            echo "ERR_PRIVATE_APP_TEST"
+            exit 1
+          fi
+          echo "SOURCE_BRIDGE_READY"
+          echo "PRIVATE_APP_TEST_PASS"
+      - name: Zero-Leak cleanup
+        if: always()
+        run: rm -rf /tmp/ci_work /tmp/bridge.log /tmp/private-test.log
+
+  browser-qa:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: static-build
-            shard: static-build
           - name: mobile-portrait-core
             shard: mobile-portrait-core
           - name: mobile-portrait-slot
@@ -30,19 +66,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Cache browser binaries
-        if: matrix.shard != 'static-build'
+      - name: Cache Chromium and WebKit
         id: browser-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('.github/workflows/verify.yml') }}
-          restore-keys: |
-            ${{ runner.os }}-playwright-
-      - name: Install test dependencies
-        run: python -m pip install --disable-pip-version-check tinycss2 playwright
-      - name: Read-only source bridge preflight
-        if: matrix.shard == 'static-build'
+          key: ${{ runner.os }}-playwright-private-v74e-${{ hashFiles('.github/workflows/verify.yml') }}
+      - name: Install private-test dependencies
+        run: python -m pip install --disable-pip-version-check playwright
+      - name: Install Chromium and WebKit
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: python -m playwright install --with-deps chromium webkit
+      - name: Resolve pinned private source and run real-app shard
         env:
           SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
           SOURCE_REPOSITORY: ${{ secrets.SOURCE_REPOSITORY }}
@@ -51,51 +86,17 @@ jobs:
           SOURCE_FIXTURE_PATH: ${{ secrets.SOURCE_FIXTURE_PATH }}
         run: |
           set +x
-          if [ -z "${SOURCE_TOKEN:-}" ] || [ -z "${SOURCE_REPOSITORY:-}" ] || [ -z "${SOURCE_REF:-}" ] || [ -z "${SOURCE_STATE_PATH:-}" ] || [ -z "${SOURCE_FIXTURE_PATH:-}" ]; then
-            echo "SOURCE_BRIDGE_SKIPPED: required secrets are not configured"
-          else
-            python -m py_compile source_bridge.py
-            python source_bridge.py
+          python -m py_compile source_bridge.py ci_shards.py
+          if ! python source_bridge.py >/tmp/bridge.log 2>&1; then
+            echo "ERR_PRIVATE_APP_TEST"
+            exit 1
           fi
-      - name: Build fixture and verify determinism
-        run: |
-          python -m py_compile patch_runner.py offline_validation.py ci_shards.py
-          python offline_validation.py
-          test "$(wc -c < build/mock_sample.html)" -lt 4200000
-          for file in build/script-*.js; do node --check "$file"; done
-      - name: Static CSS and source checks
-        if: matrix.shard == 'static-build'
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          from html.parser import HTMLParser
-          import tinycss2
-          class Styles(HTMLParser):
-              def __init__(self): super().__init__(); self.inside=False; self.parts=[]
-              def handle_starttag(self,tag,attrs):
-                  if tag=="style": self.inside=True
-              def handle_endtag(self,tag):
-                  if tag=="style": self.inside=False
-              def handle_data(self,data):
-                  if self.inside: self.parts.append(data)
-          parser=Styles();parser.feed(Path("build/mock_sample.html").read_text(encoding="utf-8"))
-          css="\n".join(parser.parts)
-          rules=tinycss2.parse_stylesheet(css,skip_whitespace=True,skip_comments=True)
-          errors=[rule for rule in rules if rule.type=="error"]
-          assert not errors,errors
-          assert "grid-template-columns:minmax(0,36fr)minmax(0,64fr)" in "".join(css.split())
-          print("[SHARD-1] PASS")
-          PY
-      - name: Install Chromium
-        if: matrix.shard != 'static-build' && steps.browser-cache.outputs.cache-hit != 'true'
-        run: python -m playwright install --with-deps chromium
-      - name: Run browser shard
-        if: matrix.shard != 'static-build'
-        run: python ci_shards.py "${{ matrix.shard }}"
-      - name: Upload failure screenshots
-        if: failure() && matrix.shard != 'static-build'
-        uses: actions/upload-artifact@v4
-        with:
-          name: failure-${{ matrix.shard }}-${{ github.run_id }}
-          path: artifacts/*.png
-          if-no-files-found: ignore
+          if ! python ci_shards.py "${{ matrix.shard }}" >/tmp/private-test.log 2>&1; then
+            echo "ERR_PRIVATE_APP_TEST"
+            exit 1
+          fi
+          echo "SOURCE_BRIDGE_READY"
+          echo "PRIVATE_APP_TEST_PASS"
+      - name: Zero-Leak cleanup
+        if: always()
+        run: rm -rf /tmp/ci_work /tmp/bridge.log /tmp/private-test.log
