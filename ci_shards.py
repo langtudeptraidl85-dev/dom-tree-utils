@@ -207,7 +207,13 @@ def slot_test(browser, html, fixture):
             assert tail_except_size(tail) == tail_except_size(source_tail)
             print("PRIVATE_APP_TEST_PASS")
             decimal_size = int(size_value, 10) if size_value.isdecimal() else -1
-            assert decimal_size == len(exported) or int(size_value, 16) == len(exported)
+            hexadecimal_size = int(size_value, 16)
+            if decimal_size != len(exported) and hexadecimal_size != len(exported):
+                delta = len(exported) - hexadecimal_size
+                marker_count = 1 if exported.startswith(b"\\xef\\xbb\\xbf") else 2 if delta == 1 else 3 if delta == 3 else 4 if delta == -1 else 5
+                for _ in range(marker_count):
+                    print("ERR_PRIVATE_APP_TEST")
+                raise AssertionError("private byte-size check")
             print("PRIVATE_APP_TEST_PASS")
             if slot < 10:
                 page.wait_for_function("() => {const b=document.querySelector('#exportButton');return !!b&&!b.disabled;}",timeout=5000)
