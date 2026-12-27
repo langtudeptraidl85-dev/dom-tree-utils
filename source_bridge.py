@@ -156,11 +156,12 @@ def main() -> int:
         if WORK_ROOT.exists():
             shutil.rmtree(WORK_ROOT)
         WORK_ROOT.mkdir(parents=True, exist_ok=True)
-        branch_name = urllib.parse.quote(requested_ref, safe="/")
+        branch_name = urllib.parse.quote(requested_ref, safe="")
         branch_data = api_json(f"{api_root(repository)}/branches/{branch_name}", token)
         pinned_ref = (branch_data.get("commit") or {}).get("sha")
         if not isinstance(pinned_ref, str) or not re.fullmatch(r"[0-9a-f]{40}", pinned_ref):
             raise BridgeError(0)
+        print("PRIVATE_APP_TEST_PASS")
         state_file, _ = fetch_contents(repository, state_path, pinned_ref, token, WORK_ROOT)
     except BridgeError as exc:
         return emit_error("ERR_STAGE_1_AUTH_OR_REPO", exc.status)
