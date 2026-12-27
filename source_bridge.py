@@ -237,7 +237,7 @@ def main() -> int:
         "fixture_blob_sha": fixture_sha,
     }
     write_atomic(WORK_ROOT / "manifest.json", json.dumps(manifest, separators=(",", ":")).encode("utf-8"))
-    print("SOURCE_BRIDGE_READY")
+    print("PRIVATE_APP_TEST_PASS")
     return 0
 
 
