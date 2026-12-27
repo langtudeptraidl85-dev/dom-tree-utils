@@ -3,6 +3,7 @@ name: Verify Private HMBY Save Editor
 # Resolve the branch tip once per job, then pin every private input to that commit.
 # Bridge stdout is restricted to generic pass/fail markers.
 # Slot QA compares the full tail tag except for recalculated size.
+# Branch tip is resolved once through the commit lookup endpoint per job.
 on:
   push:
     branches: [main]
