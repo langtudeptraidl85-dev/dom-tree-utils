@@ -58,6 +58,7 @@ def _safe_failure_code(error):
                 ("STOP: auxiliary faction mapping gap", "LOOKUP_FACTION_GAP"),
                 ("STOP: technology mapping gap", "LOOKUP_TECH_GAP"),
                 ("STOP: equipment mapping gap", "LOOKUP_EQUIPMENT_GAP"),
+                ("STOP: scroll preservation gate missing", "SCROLL_PRESERVATION_GATE_MISMATCH"),
                 ("STOP: patch is not idempotent", "NON_IDEMPOTENT_BUILD"),
                 ("STOP: approved baseline anchor mismatch", "BASELINE_ANCHOR_MISMATCH"),
             )
