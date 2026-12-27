@@ -222,6 +222,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
+    except BaseException:
         print("ERR_PRIVATE_APP_TEST")
         raise SystemExit(1)
