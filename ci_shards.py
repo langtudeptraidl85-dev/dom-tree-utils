@@ -82,8 +82,13 @@ def core_test(browser, html, fixture):
         page.goto(html.as_uri(), wait_until="domcontentloaded")
         page.locator("#exportButton").click()
         assert page.locator("#v74e-toast.bad").is_visible()
+        page.locator("#v74e-confirm").click()
+        assert page.locator("#v74e-toast.bad").is_visible()
+        print("PRIVATE_APP_TEST_PASS")
         load_save(page, fixture)
+        print("PRIVATE_APP_TEST_PASS")
         assert page.locator("#v74e-toast.good").is_visible()
+        print("PRIVATE_APP_TEST_PASS")
         def snapshot():
             return page.evaluate("""() => ['#countMain','#countBytes','#countSlot','#recordList','#detailPanel']
               .map(s => {const e=document.querySelector(s);return e ? (s==='#recordList'||s==='#detailPanel'?e.innerText:e.textContent) : null;})""")
@@ -102,8 +107,10 @@ def core_test(browser, html, fixture):
             page.locator("#saveFileInput").set_input_files({"name":name,"mimeType":"application/xml","buffer":payload})
             page.wait_for_function("(needle)=>document.querySelector('#v74e-toast.bad')?.textContent.includes(needle)",reason,timeout=5000)
             assert snapshot() == before
+        print("PRIVATE_APP_TEST_PASS")
         page.locator("#v74e-confirm").click()
         assert page.locator("#v74e-toast.warn").is_visible()
+        print("PRIVATE_APP_TEST_PASS")
         page.locator('#moduleGrid [data-module="generals"]').click()
         page.locator("#recordList .record").first.click()
         inputs = page.locator("#detailPanel input")
@@ -119,6 +126,7 @@ def core_test(browser, html, fixture):
                 changed = True
                 break
         assert changed
+        print("PRIVATE_APP_TEST_PASS")
         page.wait_for_function("() => document.querySelector('#v74e-confirm')?.textContent.includes('thay đổi')",timeout=5000)
         detail = page.locator("#detailPanel")
         detail.evaluate("(e)=>{e.style.overflowY='auto';e.style.height='240px';e.style.maxHeight='240px';e.scrollTop=e.scrollHeight}")
@@ -129,6 +137,7 @@ def core_test(browser, html, fixture):
         assert page.locator("#v74e-confirm").inner_text().startswith("✓ Đã xác nhận")
         assert detail.evaluate("(e)=>e.scrollTop") == previous
         assert page.locator("#v74e-toast.good").is_visible()
+        print("PRIVATE_APP_TEST_PASS")
         page.wait_for_timeout(700)
         assert page.locator("#v74e-toast.warn").is_visible()
         page.wait_for_timeout(1400)
@@ -141,6 +150,7 @@ def slot_test(browser, html, fixture):
     try:
         page.goto(html.as_uri(), wait_until="domcontentloaded")
         load_save(page, fixture)
+        print("PRIVATE_APP_TEST_PASS")
         source_slot = page.locator("#countSlot").inner_text().strip()
         assert page.locator("#targetSlot").input_value() == source_slot
         source_text = fixture.decode("utf-8")
@@ -157,6 +167,7 @@ def slot_test(browser, html, fixture):
         page.locator("#exportButton").click()
         assert page.locator("#v74e-slot-dialog").is_visible()
         assert page.locator("#v74e-slot-source").inner_text().strip() == source_slot
+        print("PRIVATE_APP_TEST_PASS")
         for slot in range(1,11):
             page.locator("#v74e-slot-choice").select_option(str(slot))
             assert page.locator("#v74e-slot-filename").inner_text() == f"tk_{slot}.xml"
@@ -177,6 +188,7 @@ def slot_test(browser, html, fixture):
             assert tail_except_size(tail) == tail_except_size(source_tail)
             decimal_size = int(size_value, 10) if size_value.isdecimal() else -1
             assert decimal_size == len(exported) or int(size_value, 16) == len(exported)
+            print("PRIVATE_APP_TEST_PASS")
             page.locator("#exportButton").click()
     finally:
         page.close()
@@ -186,6 +198,7 @@ def landscape_test(browser, html, fixture):
     try:
         page.goto(html.as_uri(), wait_until="domcontentloaded")
         load_save(page, fixture)
+        print("PRIVATE_APP_TEST_PASS")
         assert page.locator("#detailPanel").count() == 1
         assert page.locator("#v74e-toast.good").is_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")
