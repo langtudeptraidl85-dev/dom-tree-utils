@@ -86,6 +86,15 @@ def launch_with_retry(engine):
 
 
 def goto_with_retry(page, url):
+    def zero_leak_page_error(error):
+        stack = str(getattr(error, "stack", "") or "")
+        match = re.search(r":(\\d+):(\\d+)", stack)
+        line = int(match.group(1)) if match else 0
+        name = type(error).__name__
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}", name):
+            name = "PageError"
+        print(f"ERR_PRIVATE_APP_TEST:PAGE_ERROR:{name}:LINE_{line}")
+    page.on("pageerror", zero_leak_page_error)
     for attempt in range(3):
         started = time.perf_counter()
         try:
@@ -131,7 +140,9 @@ def app_runtime_diagnostic(page):
         toastExists:!!toast,
         actionRow:!!document.querySelector('#v74e-action-row'),
         confirmButton:!!document.querySelector('#v74e-confirm'),
-        rawScan:typeof window.__V74E_RAW_ID_SCAN__==='function'
+        rawScan:typeof window.__V74E_RAW_ID_SCAN__==='function',
+        moduleNav:!!document.querySelector('#moduleGrid'),
+        exportExists:!!button
       };
     }""")
 
