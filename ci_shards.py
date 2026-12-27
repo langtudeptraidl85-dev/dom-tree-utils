@@ -18,7 +18,7 @@ def _write_step8_summary(code):
     summary = os.environ.get("GITHUB_STEP_SUMMARY", "")
     if summary and re.fullmatch(r"STEP8_(?:PASS_[A-Z0-9_]{1,100}|FAIL_[A-Z0-9_]{1,100}_LINE_[0-9]{1,7})", code):
         with open(summary, "a", encoding="utf-8") as handle:
-            handle.write(code + "\\n")
+            handle.write(code + "\n")
 
 
 
@@ -681,7 +681,9 @@ if __name__ == "__main__":
             reason = STEP8_DIAGNOSTIC_REASON if STEP8_DIAGNOSTIC_LINE else _safe_failure_code(error)
             reason = reason if re.fullmatch(r"[A-Z0-9_]{1,80}", reason) else "UNCLASSIFIED"
             stage = STEP8_STAGE if re.fullmatch(r"[A-Z0-9_]{1,40}", STEP8_STAGE) else "UNKNOWN"
-            _write_step8_summary(f"STEP8_FAIL_{stage}_{reason}_LINE_{line}")
+            summary_code = f"STEP8_FAIL_{stage}_{reason}_LINE_{line}"
+            _write_step8_summary(summary_code)
+            print(f"ERR_PRIVATE_APP_TEST:{summary_code}")
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}", error_type):
             error_type = "TestError"
         print(f"ERR_PRIVATE_APP_TEST:CI_SHARDS_LINE_{source_line}:{error_type}")
