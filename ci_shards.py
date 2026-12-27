@@ -142,10 +142,12 @@ def core_test(browser, html, fixture):
         assert detail.evaluate("(e)=>e.scrollTop") == previous
         assert page.locator("#v74e-toast.good").is_visible()
         print("PRIVATE_APP_TEST_PASS")
-        page.wait_for_timeout(800)
+        page.wait_for_function("() => {const e=document.querySelector('#v74e-toast.warn');return !!e&&e.style.display==='block';}",timeout=3000)
         assert page.locator("#v74e-toast.warn").is_visible()
+        page.wait_for_timeout(800)
+        assert page.locator("#v74e-confirm").inner_text().startswith("✓")
         print("PRIVATE_APP_TEST_PASS")
-        page.wait_for_timeout(1300)
+        page.wait_for_timeout(600)
         assert not page.locator("#v74e-confirm").inner_text().startswith("✓")
         print("PRIVATE_APP_TEST_PASS")
     finally:
