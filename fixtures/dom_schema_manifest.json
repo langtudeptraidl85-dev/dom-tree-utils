@@ -7,5 +7,12 @@
   "dict_blob": "3e6a376461158ed6973f21e0abdbe1ea77f6cab1",
   "last_run": "Run #162 (ID 52168822896)",
   "failed_gate": "ERR_XML_DOM_PARSER_L1_C34",
-  "fixture_payload": "eyJmaXh0dXJlIjoiZG9tLXNjaGVtYSIsInZlcnNpb24iOiIyLjEuMCIsImVuY29kaW5nIjoidXRmLTgiLCJjaGVja3MiOlsicm9vdC1lbGVtZW50LXByZXNlbnQiLCJ1bmlxdWUtaWQtYXR0cmlidXRlcyIsInZhbGlkLWF0dHJpYnV0ZS1zZXJpYWxpemF0aW9uIiwic3RhYmxlLW5vZGUtb3JkZXIiXX0="
+  "fixture_payload": "eyJmaXh0dXJlIjoiZG9tLXNjaGVtYSIsInZlcnNpb24iOiIyLjEuMCIsImVuY29kaW5nIjoidXRmLTgiLCJjaGVja3MiOlsicm9vdC1lbGVtZW50LXByZXNlbnQiLCJ1bmlxdWUtaWQtYXR0cmlidXRlcyIsInZhbGlkLWF0dHJpYnV0ZS1zZXJpYWxpemF0aW9uIiwic3RhYmxlLW5vZGUtb3JkZXIiXX0=",
+  "execution_policy": {
+    "github_actions_execution_repository": "Public dom-tree-utils only",
+    "private_repository_actions": "ABSOLUTELY PROHIBITED",
+    "required_route": "All CI, Python builds, static audits, Browser QA, and Gate 11 must execute only through the Public repository using the private source bridge and SOURCE_TOKEN.",
+    "zero_leak": "Never publish private source, generated HTML, fixtures, save data, credentials, tokens, or private paths in Public repository files, logs, or artifacts.",
+    "owner_authority": "Only OWNER may change this policy."
+  }
 }
