@@ -1,5 +1,6 @@
 name: Verify Private HMBY Save Editor
 # Real private-source bridge; browser shards run Chromium and WebKit.
+# Resolve the branch tip once per job, then pin every private input to that commit.
 on:
   push:
     branches: [main]
