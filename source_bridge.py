@@ -157,8 +157,8 @@ def main() -> int:
         if WORK_ROOT.exists():
             shutil.rmtree(WORK_ROOT)
         WORK_ROOT.mkdir(parents=True, exist_ok=True)
-        ref_name = urllib.parse.quote(requested_ref, safe="")
-        ref_data = api_json(f"{api_root(repository)}/git/ref/heads/{ref_name}", token)
+        ref_name = urllib.parse.quote("heads/" + requested_ref, safe="/")
+        ref_data = api_json(f"{api_root(repository)}/git/ref/{ref_name}", token)
         ref_object = ref_data.get("object", {})
         pinned_ref = ref_object.get("sha")
         if ref_object.get("type") != "commit" or not isinstance(pinned_ref, str) or not re.fullmatch(r"[0-9a-f]{40}", pinned_ref):
@@ -190,8 +190,11 @@ def main() -> int:
         data_files = [safe_repo_path(path) for path in data_files]
         patch_file, patch_sha = fetch_contents(repository, active_patch, pinned_ref, token, WORK_ROOT)
         fetched_data = []
+        expected_lookup = (state.get("lookup") or {}).get("blob_sha")
         for path in data_files:
             local_path, blob_sha = fetch_contents(repository, path, pinned_ref, token, WORK_ROOT)
+            if path.endswith("master-lookup-v74d.json") and blob_sha != expected_lookup:
+                raise BridgeError(0)
             fetched_data.append({"local_path": str(local_path), "blob_sha": blob_sha})
     except BridgeError as exc:
         return emit_error("ERR_STAGE_3_PATCH_OR_LOOKUP", exc.status)
