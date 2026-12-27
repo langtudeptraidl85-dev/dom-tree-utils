@@ -6,6 +6,7 @@ name: Verify Private HMBY Save Editor
 # Branch tip is resolved once through the commit lookup endpoint per job.
 # Patch compilation and each independent build emit generic pass markers.
 # Build failures are classified only by repeated generic error markers.
+# No exception text or private file data is emitted.
 on:
   push:
     branches: [main]
