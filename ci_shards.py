@@ -384,6 +384,12 @@ def core_test(browser, html, fixture):
         detail = page.locator("#detailPanel")
         detail.evaluate("(e)=>{e.style.overflowY='auto';e.style.height='240px';e.style.maxHeight='240px';e.scrollTop=e.scrollHeight}")
         previous = detail.evaluate("(e)=>e.scrollTop")
+        if previous <= 0:
+            scroll_diag = detail.evaluate("""(e)=> {
+              const describe=n=>{const c=getComputedStyle(n);return {tag:n.tagName,cls:String(n.className||'').toString().split(/\\s+/).slice(0,2).join('.'),scrollHeight:n.scrollHeight,clientHeight:n.clientHeight,offsetHeight:n.offsetHeight,overflowY:c.overflowY,display:c.display,flexShrink:c.flexShrink,height:c.height,minHeight:c.minHeight};};
+              return {panel:describe(e),children:[...e.children].map(describe),nestedScrollers:[...e.querySelectorAll('*')].filter(n=>n.scrollHeight>n.clientHeight+1||['auto','scroll'].includes(getComputedStyle(n).overflowY)).slice(0,12).map(describe)};
+            }""")
+            print("ERR_PRIVATE_APP_TEST:DETAIL_SCROLL_DIAG:"+json.dumps(scroll_diag,sort_keys=True))
         assert previous > 0
         page.locator("#v74e-confirm").click()
         page.wait_for_timeout(80)
