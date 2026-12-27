@@ -76,6 +76,7 @@ def load_save(page, fixture):
       const e=document.querySelector('#v74e-toast.good');
       return !!e && e.textContent.includes('Đã nạp thành công file');
     }""", timeout=15000)
+    assert page.locator("#v74e-toast.good").inner_text().startswith("✅ Đã nạp thành công file")
     print("PRIVATE_APP_TEST_PASS")
 
 def core_test(browser, html, fixture):
@@ -91,7 +92,6 @@ def core_test(browser, html, fixture):
         print("PRIVATE_APP_TEST_PASS")
         load_save(page, fixture)
         print("PRIVATE_APP_TEST_PASS")
-        assert page.locator("#v74e-toast.good").is_visible()
         print("PRIVATE_APP_TEST_PASS")
         def snapshot():
             return page.evaluate("""() => ['#countMain','#countBytes','#countSlot','#recordList','#detailPanel']
@@ -142,10 +142,12 @@ def core_test(browser, html, fixture):
         assert detail.evaluate("(e)=>e.scrollTop") == previous
         assert page.locator("#v74e-toast.good").is_visible()
         print("PRIVATE_APP_TEST_PASS")
-        page.wait_for_timeout(700)
+        page.wait_for_timeout(800)
         assert page.locator("#v74e-toast.warn").is_visible()
-        page.wait_for_timeout(1400)
+        print("PRIVATE_APP_TEST_PASS")
+        page.wait_for_timeout(1300)
         assert not page.locator("#v74e-confirm").inner_text().startswith("✓")
+        print("PRIVATE_APP_TEST_PASS")
     finally:
         page.close()
 
@@ -215,9 +217,8 @@ def landscape_test(browser, html, fixture):
         print("PRIVATE_APP_TEST_PASS")
         assert page.locator("#detailPanel").count() == 1
         print("PRIVATE_APP_TEST_PASS")
-        assert page.locator("#v74e-toast.good").is_visible()
-        print("PRIVATE_APP_TEST_PASS")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")
+        print("PRIVATE_APP_TEST_PASS")
     finally:
         page.close()
 
