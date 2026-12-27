@@ -409,7 +409,10 @@ def core_test(browser, html, fixture):
             print(f"ERR_PRIVATE_APP_TEST:CONFIRM_HANDLER:EXISTS_{int(confirm_diag['exists'])}:CONFIRMED_{int(confirm_diag['confirmed'])}:MODIFIED_{int(confirm_diag['modified'])}:DISABLED_{int(confirm_diag['disabled'])}:LABEL_{confirm_diag['label']}")
             raise AssertionError("confirm_handler")
         assert page.locator("#v74e-confirm").inner_text().startswith("✓ Đã xác nhận")
-        assert detail.evaluate("(e)=>e.scrollTop") == previous
+        after_confirm_scroll = detail.evaluate("""(e)=>({scrollTop:e.scrollTop,scrollHeight:e.scrollHeight,clientHeight:e.clientHeight,overflowY:getComputedStyle(e).overflowY,bodyKbOpen:document.body.classList.contains('kb-open'),activeTag:document.activeElement?.tagName||'none',activeId:document.activeElement?.id||'none'})""")
+        if after_confirm_scroll["scrollTop"] != previous:
+            print("ERR_PRIVATE_APP_TEST:POST_CONFIRM_SCROLL_DIAG:"+json.dumps({"previous":previous,**after_confirm_scroll},sort_keys=True))
+        assert after_confirm_scroll["scrollTop"] == previous
         assert page.locator("#v74e-toast.good").is_visible()
         print("PRIVATE_APP_TEST_PASS")
         page.wait_for_timeout(1400)
