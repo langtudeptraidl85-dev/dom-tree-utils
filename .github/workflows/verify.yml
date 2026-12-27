@@ -41,6 +41,22 @@ jobs:
             ${{ runner.os }}-playwright-
       - name: Install test dependencies
         run: python -m pip install --disable-pip-version-check tinycss2 playwright
+      - name: Read-only source bridge preflight
+        if: matrix.shard == 'static-build'
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+          SOURCE_REPOSITORY: ${{ secrets.SOURCE_REPOSITORY }}
+          SOURCE_REF: ${{ secrets.SOURCE_REF }}
+          SOURCE_STATE_PATH: ${{ secrets.SOURCE_STATE_PATH }}
+          SOURCE_FIXTURE_PATH: ${{ secrets.SOURCE_FIXTURE_PATH }}
+        run: |
+          set +x
+          if [ -z "${SOURCE_TOKEN:-}" ] || [ -z "${SOURCE_REPOSITORY:-}" ] || [ -z "${SOURCE_REF:-}" ] || [ -z "${SOURCE_STATE_PATH:-}" ] || [ -z "${SOURCE_FIXTURE_PATH:-}" ]; then
+            echo "SOURCE_BRIDGE_SKIPPED: required secrets are not configured"
+          else
+            python -m py_compile source_bridge.py
+            python source_bridge.py
+          fi
       - name: Build fixture and verify determinism
         run: |
           python -m py_compile patch_runner.py offline_validation.py ci_shards.py
