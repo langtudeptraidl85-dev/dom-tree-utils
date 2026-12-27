@@ -66,6 +66,8 @@ def quiet_build(manifest):
     catch_marker = html.find("} catch(error) {", action_marker)
     if action_marker < 0 or catch_marker < action_marker:
         raise RuntimeError("action_lexical_scope")
+    if "category:classify(" not in html:
+        raise RuntimeError("raw_scan_category_gate")
     print("PRIVATE_APP_TEST_PASS")
     scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
     if not scripts:
