@@ -41,7 +41,7 @@ jobs:
             echo "ERR_PRIVATE_APP_TEST"
             exit 1
           fi
-          echo "SOURCE_BRIDGE_READY"
+          echo "PRIVATE_APP_TEST_PASS"
           echo "PRIVATE_APP_TEST_PASS"
       - name: Zero-Leak cleanup
         if: always()
@@ -98,7 +98,7 @@ jobs:
             echo "ERR_PRIVATE_APP_TEST"
             exit 1
           fi
-          echo "SOURCE_BRIDGE_READY"
+          echo "PRIVATE_APP_TEST_PASS"
           echo "PRIVATE_APP_TEST_PASS"
       - name: Zero-Leak cleanup
         if: always()
