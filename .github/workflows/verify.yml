@@ -111,11 +111,22 @@ jobs:
         if: steps.guard.outputs.ci_enabled == 'true' && steps.guard.outputs.dedupe_skip != 'true'
         run: |
           set +x
-          python -m py_compile ci_shards.py
+          if ! python -m py_compile ci_shards.py >/tmp/step8-compile.log 2>&1; then
+            compile_line="$(grep -Eo 'line [0-9]+' /tmp/step8-compile.log | head -n 1 | grep -Eo '[0-9]+' || true)"
+            printf 'STEP8_FAIL_CI_SHARDS_PY_COMPILE_LINE_%s\n' "${compile_line:-0}" >> "$GITHUB_STEP_SUMMARY"
+            cat /tmp/step8-compile.log
+            exit 1
+          fi
+          printf 'STEP8_PASS_CI_SHARDS_PY_COMPILE\n' >> "$GITHUB_STEP_SUMMARY"
           if ! python ci_shards.py static-build >/tmp/private-test.log 2>&1; then
+            if ! grep -q '^STEP8_FAIL_' "$GITHUB_STEP_SUMMARY"; then
+              ci_line="$(grep -Eo 'CI_SHARDS_LINE_[0-9]+' /tmp/private-test.log | tail -n 1 | grep -Eo '[0-9]+' || true)"
+              printf 'STEP8_FAIL_STATIC_BUILD_UNCLASSIFIED_LINE_%s\n' "${ci_line:-0}" >> "$GITHUB_STEP_SUMMARY"
+            fi
             cat /tmp/private-test.log
             exit 1
           fi
+          printf 'STEP8_PASS_STATIC_BUILD_WRAPPER\n' >> "$GITHUB_STEP_SUMMARY"
           cat /tmp/private-test.log
       - name: Zero-Leak cleanup
         if: always()
