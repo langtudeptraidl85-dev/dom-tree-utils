@@ -98,10 +98,12 @@ def goto_with_retry(page, url):
         else if(message.includes('Assignment to constant'))kind='CONST_ASSIGNMENT';
         const stack=String(event.error?.stack||'');
         const stackMatches=[...stack.matchAll(/:(\\d+):(\\d+)/g)];
+        const missing=message.match(/([A-Za-z_$][\\w$]*) is not defined/);
         window.__HMBY_QA_RUNTIME_ERRORS__.push({
           name:event.error?.name||'Error',
           line:stackMatches.length?Number(stackMatches[0][1]):(Number(event.lineno)||0),
-          kind
+          kind,
+          symbol:missing?missing[1]:'none'
         });
       });
     })();""")
@@ -193,7 +195,8 @@ def assert_app_ready(page):
             f"SCAN_{int(diagnostic['rawScan'])}:"
             f"RUNTIME_{diagnostic['runtimeError']['kind'] if diagnostic['runtimeError'] else 'NONE'}:"
             f"LINE_{int(diagnostic['runtimeError']['line']) if diagnostic['runtimeError'] else 0}:"
-            f"MODULE_{int(diagnostic['moduleNav'])}:EXPORT_{int(diagnostic['exportExists'])}"
+            f"MODULE_{int(diagnostic['moduleNav'])}:EXPORT_{int(diagnostic['exportExists'])}:"
+            f"SYMBOL_{diagnostic['runtimeError']['symbol'] if diagnostic['runtimeError'] else 'none'}"
         )
         raise AssertionError("patch_not_active")
     print("PRIVATE_APP_TEST_PASS")
