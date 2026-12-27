@@ -88,3 +88,10 @@ Private correction commit: `d364e92e72d195b124cc11d31b2ed2fecbe447bc`. The stati
 Run #141 still showed `previous=722` and `scrollTop=0` after confirm despite action-row pointerdown suppression. Direct baseline inspection found its original document-level focusout listener schedules a 160ms callback that invokes `syncKeyboardState()`, independently of the V7.4e focusout timers. That viewport reflow can occur after the confirm click and reset the detail panel's position.
 
 Private fix commit: `546519b0aabe2d53a0d5c370ed5a4413185db02a`. The V7.4e wrapper now snapshots detailPanel.scrollTop around the original syncKeyboardState call and restores it across two animation frames after the viewport/body keyboard state update. Original function behavior is retained; assertions remain unchanged.
+
+
+## Follow-up stale baseline focusin callback
+
+Run #142 still showed the panel scroll reset after confirm. Baseline source inspection found a separate 180ms focusin callback that calls `event.target.scrollIntoView()` and `scrollFocusedInputAboveKeyboard()` after checking only `isConnected`; it can therefore run after the captured input has already blurred.
+
+Private fix commit: `8794a762a928484db1f72f661feb5ad86885f3e2`. The delayed callback now returns unless `document.activeElement === event.target`, preventing stale scroll of a blurred field. A static gate checks the guard; all scroll assertions remain unchanged.
