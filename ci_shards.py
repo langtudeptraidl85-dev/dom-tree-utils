@@ -249,6 +249,12 @@ def slot_test(browser, html, fixture):
         assert source_hash
         def tail_except_size(tag):
             return re.sub(r'\bsize\s*=\s*(["\']).*?\1', 'size="<SIZE>"', tag, flags=re.I)
+        def normalize_roundtrip(value):
+            value = re.sub(r'(<header\b[^>]*?\bindex\s*=\s*)(["\']).*?\2',
+                           lambda m: m.group(1)+m.group(2)+"<INDEX>"+m.group(2), value, count=1, flags=re.I)
+            value = re.sub(r'(<tail\b[^>]*?\bsize\s*=\s*)(["\']).*?\2',
+                           lambda m: m.group(1)+m.group(2)+"<SIZE>"+m.group(2), value, count=1, flags=re.I)
+            return value
         print("PRIVATE_APP_TEST_PASS")
         page.locator("#exportButton").click()
         page.locator("#v74e-slot-dialog").wait_for(state="visible", timeout=5000)
@@ -267,6 +273,7 @@ def slot_test(browser, html, fixture):
             print("PRIVATE_APP_TEST_PASS")
             exported = Path(download.path()).read_bytes()
             text = exported.decode("utf-8")
+            assert normalize_roundtrip(text) == normalize_roundtrip(source_text)
             header = re.search(r'<header\b[^>]*>', text, re.I)
             assert header and attr(header.group(0), "index") == str(slot)
             print("PRIVATE_APP_TEST_PASS")
