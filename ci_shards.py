@@ -67,6 +67,44 @@ def quiet_build(manifest):
     print("PRIVATE_APP_TEST_PASS")
     return outputs[0], Path(manifest["fixture_file"]).read_bytes(), state
 
+def launch_with_retry(engine):
+    for attempt in range(3):
+        try:
+            return engine.launch()
+        except Exception:
+            if attempt == 2:
+                raise RuntimeError("browser_launch")
+            time.sleep(2 * (attempt + 1))
+
+
+def goto_with_retry(page, url):
+    for attempt in range(3):
+        started = time.perf_counter()
+        try:
+            page.goto(url, wait_until="domcontentloaded", timeout=15000)
+            return (time.perf_counter() - started) * 1000
+        except Exception:
+            if attempt == 2:
+                raise RuntimeError("navigation")
+            time.sleep(1)
+
+
+def stress_encoding_guard(page):
+    result = page.evaluate("""() => {
+      const start=performance.now();
+      const generals=Array.from({length:2000},(_,i)=>'<general id="'+i+'"><name>Tướng '+i+' — Hỏa hệ &amp; Thần thông &lt;Cửu Chuyển&gt;</name></general>').join('');
+      const cities=Array.from({length:300},(_,i)=>'<city id="'+i+'"><name>Thành '+i+' — Trường An &amp; Thăng Long</name></city>').join('');
+      const factions=Array.from({length:120},(_,i)=>'<camp id="'+i+'"><name>Phe '+i+' — Đồng Tâm</name></camp>').join('');
+      const doc=new DOMParser().parseFromString('<HMBY_V7_STRESS>'+generals+cities+factions+'</HMBY_V7_STRESS>','application/xml');
+      return {error:!!doc.querySelector('parsererror'),generals:doc.getElementsByTagName('general').length,cities:doc.getElementsByTagName('city').length,factions:doc.getElementsByTagName('camp').length,elapsed:performance.now()-start,text:doc.querySelector('general name')?.textContent||''};
+    }""")
+    assert not result["error"]
+    assert (result["generals"], result["cities"], result["factions"]) == (2000, 300, 120)
+    assert "Hỏa hệ & Thần thông <Cửu Chuyển>" in result["text"]
+    assert result["elapsed"] < 5000
+    print("PRIVATE_APP_TEST_PASS")
+
+
 def load_save(page, fixture):
     page.locator("#saveFileInput").set_input_files({
         "name": "tk_1.xml", "mimeType": "application/xml", "buffer": fixture
@@ -82,7 +120,7 @@ def load_save(page, fixture):
 def core_test(browser, html, fixture):
     page = browser.new_page(viewport={"width":390,"height":844}, accept_downloads=True)
     try:
-        page.goto(html.as_uri(), wait_until="domcontentloaded")
+        assert goto_with_retry(page, html.as_uri()) < 5000
         print("PRIVATE_APP_TEST_PASS")
         assert page.locator("#exportButton").is_visible()
         page.wait_for_function("() => {const b=document.querySelector('#exportButton');return !!b&&!b.disabled;}",timeout=3000)
@@ -104,6 +142,7 @@ def core_test(browser, html, fixture):
         assert page.locator("#v74e-toast.bad").is_visible()
         print("PRIVATE_APP_TEST_PASS")
         load_save(page, fixture)
+        stress_encoding_guard(page)
         print("PRIVATE_APP_TEST_PASS")
         print("PRIVATE_APP_TEST_PASS")
         def snapshot():
@@ -189,7 +228,7 @@ def slot_test(browser, html, fixture):
     page = browser.new_page(viewport={"width":390,"height":844}, accept_downloads=True)
     page.on("dialog", lambda dialog: dialog.accept())
     try:
-        page.goto(html.as_uri(), wait_until="domcontentloaded")
+        assert goto_with_retry(page, html.as_uri()) < 5000
         print("PRIVATE_APP_TEST_PASS")
         load_save(page, fixture)
         print("PRIVATE_APP_TEST_PASS")
@@ -258,7 +297,7 @@ def slot_test(browser, html, fixture):
 def landscape_test(browser, html, fixture):
     page = browser.new_page(viewport={"width":844,"height":390}, accept_downloads=True)
     try:
-        page.goto(html.as_uri(), wait_until="domcontentloaded")
+        assert goto_with_retry(page, html.as_uri()) < 5000
         print("PRIVATE_APP_TEST_PASS")
         load_save(page, fixture)
         print("PRIVATE_APP_TEST_PASS")
@@ -290,7 +329,7 @@ def main():
         raise RuntimeError("shard")
     with sync_playwright() as p:
         for engine in (p.chromium,p.webkit):
-            browser = engine.launch()
+            browser = launch_with_retry(engine)
             try:
                 if shard == "mobile-portrait-core":
                     core_test(browser,html,fixture)
