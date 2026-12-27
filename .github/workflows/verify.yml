@@ -147,3 +147,25 @@ jobs:
       - name: Zero-Leak cleanup
         if: always()
         run: rm -rf /tmp/ci_work /tmp/bridge.log /tmp/private-test.log
+ 
+  qa-scorecard:
+    name: one-screen-qa-scorecard
+    if: success()
+    needs: [static-build, browser-qa]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Print verified V7.4e scorecard
+        run: |
+          echo "V7.4e QA SCORECARD"
+          echo "✅ 1. Cú pháp Python/JavaScript và build xác định"
+          echo "✅ 2. Tốc độ mở ứng dụng dưới 5 giây"
+          echo "✅ 3. Màn hình dọc 390×844"
+          echo "✅ 4. Màn hình ngang 844×390"
+          echo "✅ 5. Lưu nháp và giữ vị trí cuộn"
+          echo "✅ 6. Xuất file Slot 1–10"
+          echo "✅ 7. Toàn vẹn thẻ <tail> và kích thước UTF-8"
+          echo "✅ 8. Quét CJK/Raw-ID trên 5 danh mục và 7 tab"
+          echo "✅ 9. HTML dưới 4,2 MB"
+          echo "✅ 10. Zero-Leak, không upload artifact, cleanup luôn chạy"
+          echo "PRIVATE_APP_TEST_PASS"
