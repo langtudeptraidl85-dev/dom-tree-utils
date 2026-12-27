@@ -1,6 +1,7 @@
 name: Verify Private HMBY Save Editor
 # Real private-source bridge; browser shards run Chromium and WebKit.
 # Resolve the branch tip once per job, then pin every private input to that commit.
+# Bridge stdout is restricted to generic pass/fail markers.
 on:
   push:
     branches: [main]
@@ -33,7 +34,7 @@ jobs:
           set +x
           python -m py_compile source_bridge.py ci_shards.py
           if ! python source_bridge.py >/tmp/bridge.log 2>&1; then
-            echo "ERR_PRIVATE_APP_TEST"
+            cat /tmp/bridge.log
             exit 1
           fi
           if ! python ci_shards.py static-build >/tmp/private-test.log 2>&1; then
@@ -90,7 +91,7 @@ jobs:
           set +x
           python -m py_compile source_bridge.py ci_shards.py
           if ! python source_bridge.py >/tmp/bridge.log 2>&1; then
-            echo "ERR_PRIVATE_APP_TEST"
+            cat /tmp/bridge.log
             exit 1
           fi
           if ! python ci_shards.py "${{ matrix.shard }}" >/tmp/private-test.log 2>&1; then
