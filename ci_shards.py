@@ -72,6 +72,8 @@ def quiet_build(manifest):
         raise RuntimeError("raw_name_filter_gate")
     if "sanitizeReadOnlyFallbacks" not in html:
         raise RuntimeError("readonly_sanitizer_gate")
+    if "window.__V74E_RAW_ID_SCAN__=()=>{sanitizeReadOnlyFallbacks()" not in html:
+        raise RuntimeError("raw_scan_sanitizer_wrapper")
     if "Hồ sơ tướng được tổng hợp từ dữ liệu đã xác minh." not in html:
         raise RuntimeError("module_hint_copy")
     if "Chỉ những trường dữ liệu đã xác minh mới được phép chỉnh sửa." not in html:
