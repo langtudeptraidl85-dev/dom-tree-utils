@@ -58,3 +58,7 @@ _Last updated: 2026-12-28_
 - **Cập nhật vĩnh viễn:** mỗi mốc phiên bản, SHA, CI PASS/FAIL, quy tắc hoặc chuyển giai đoạn, Điều Phối chủ động ra lệnh cập nhật; Thực Thi ghi đè đồng thời `CONTEXT_SNAPSHOT.md` và `snapshot.txt` trên `main`. Gắn `[skip ci]` nếu chưa muốn chạy CI.
 - OWNER giữ quyền quyết định/phê duyệt cuối; không tự mở rộng quyền.
 - Báo cáo theo bảng **Hạng mục | % | Trạng thái chi tiết**; không polling CI.
+
+
+## V7.4e Verify activation note — 2026-12-28
+- Public static-only Run #5 (`52189136171`) completed SUCCESS for implementation `a603dcb7fbf00873c297ecfe6378c38a609ca463`; full Verify authorized by OWNER. No private source, fixture, HTML, or token data is included here.
