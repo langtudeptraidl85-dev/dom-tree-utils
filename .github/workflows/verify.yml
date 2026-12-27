@@ -18,6 +18,7 @@ name: Verify Private HMBY Save Editor
 # Landscape checks bound visible app containers rather than hidden scrollable descendants.
 # Confirmation QA checks the tick at 1.4s and reset after 2.1s.
 # Landscape bounds are isolated per visible container.
+# Source/target slot sync reads the live select after original render updates.
 on:
   push:
     branches: [main]
