@@ -12,6 +12,7 @@ name: Verify Private HMBY Save Editor
 # Browser assertions emit generic progress markers only.
 # Export remains reachable while no save is loaded so its warning can be tested.
 # Load completion is asserted against the actual green toast.
+# Slot metadata is read from the real header rather than a display counter.
 on:
   push:
     branches: [main]
