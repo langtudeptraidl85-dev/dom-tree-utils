@@ -14,7 +14,12 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
       .toLowerCase().replace(/\s+/g, "");
   }
   function hasDraft(draft) { return Object.keys(draft).length > 0; }
-  function validInteger(value, maximum) {\n    if (String(value == null ? "" : value).trim() === "") return false;\n    var number = Number(value);\n    return Number.isSafeInteger(number) && number >= 0 && number <= maximum;\n  }\n  function extractBonus(text) {
+  function validInteger(value, maximum) {
+    if (String(value == null ? "" : value).trim() === "") return false;
+    var number = Number(value);
+    return Number.isSafeInteger(number) && number >= 0 && number <= maximum;
+  }
+  function extractBonus(text) {
     var match = String(text).match(/Bonus:\s*(\d+)\s*points/i);
     return match ? Number(match[1]) : 0;
   }
@@ -184,7 +189,7 @@ button{padding:8px 10px;border:1px solid #cbd3df;border-radius:8px;background:wh
 .field-group{border-top:1px solid #e3e8ef;padding:10px 0}
 .field-group label{display:block;margin:8px 0}
 input{width:100%;padding:9px;border:1px solid #cbd3df;border-radius:7px}
-input.invalid{border:2px solid #b91c1c}\ninput.invalid{border:2px solid #b91c1c}
+input.invalid{border:2px solid #b91c1c}
 .action-row{position:fixed;z-index:20;left:0;right:0;bottom:42px;height:38px;display:flex;gap:8px;padding:3px 8px;background:#eef1f6}
 .action-row button{position:static;flex:1;min-width:0;min-height:32px;padding:4px 8px}
 .action-row [data-confirm].has-changes{background:#9a3412;color:white}
