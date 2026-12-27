@@ -61,20 +61,30 @@ def core_test(browser, html, fixture):
     page = browser.new_page(viewport={"width":390,"height":844}, accept_downloads=True)
     try:
         page.goto(html.as_uri(), wait_until="domcontentloaded")
+        page.locator("#exportButton").click()
+        assert page.locator("#v74e-toast.bad").is_visible()
         load_save(page, fixture)
         assert page.locator("#v74e-toast.good").is_visible()
-        before = page.evaluate("""() => ['#countMain','#countBytes','#countSlot','#recordList','#detailPanel']
-          .map(s => {const e=document.querySelector(s);return e ? (s==='#recordList'||s==='#detailPanel'?e.innerText:e.textContent) : null;})""")
-        page.locator("#saveFileInput").set_input_files({
-            "name":"invalid.json","mimeType":"application/json","buffer":b'{"not":"save"}'
-        })
-        page.wait_for_function("() => document.querySelector('#v74e-toast.bad')?.textContent.includes('JSON')",timeout=5000)
-        after = page.evaluate("""() => ['#countMain','#countBytes','#countSlot','#recordList','#detailPanel']
-          .map(s => {const e=document.querySelector(s);return e ? (s==='#recordList'||s==='#detailPanel'?e.innerText:e.textContent) : null;})""")
-        assert before == after
+        def snapshot():
+            return page.evaluate("""() => ['#countMain','#countBytes','#countSlot','#recordList','#detailPanel']
+              .map(s => {const e=document.querySelector(s);return e ? (s==='#recordList'||s==='#detailPanel'?e.innerText:e.textContent) : null;})""")
+        before = snapshot()
+        invalid_cases = [
+            ("empty.xml", b"", "Tệp rỗng"),
+            ("invalid.json", b'{"not":"save"}', "JSON"),
+            ("malformed.xml", b'<header index="1"><tail size="1" hash="x"/>', "Cú pháp XML"),
+            ("missing-header.xml", b'<other/><tail size="1" hash="x"/>', "Thiếu thẻ <header>"),
+            ("bad-index.xml", b'<header index="11"/><tail size="1" hash="x"/>', "header@index"),
+            ("missing-tail.xml", b'<header index="1"/>', "Thiếu thẻ <tail>"),
+            ("bad-size.xml", b'<header index="1"/><tail size="0" hash="x"/>', "tail@size"),
+            ("bad-hash.xml", b'<header index="1"/><tail size="1" hash=""/>', "tail@hash"),
+        ]
+        for name, payload, reason in invalid_cases:
+            page.locator("#saveFileInput").set_input_files({"name":name,"mimeType":"application/xml","buffer":payload})
+            page.wait_for_function("(needle)=>document.querySelector('#v74e-toast.bad')?.textContent.includes(needle)",reason,timeout=5000)
+            assert snapshot() == before
         page.locator("#v74e-confirm").click()
         assert page.locator("#v74e-toast.warn").is_visible()
-        # Exercise one real editable numeric field when the fixture exposes one.
         page.locator('#moduleGrid [data-module="generals"]').click()
         page.locator("#recordList .record").first.click()
         inputs = page.locator("#detailPanel input")
@@ -89,18 +99,21 @@ def core_test(browser, html, fixture):
                 item.press("Tab")
                 changed = True
                 break
-        if changed:
-            page.wait_for_function("() => document.querySelector('#v74e-confirm')?.textContent.includes('thay đổi')",timeout=5000)
-            detail = page.locator("#detailPanel")
-            detail.evaluate("(e)=>{e.style.overflowY='auto';e.style.maxHeight='360px';e.scrollTop=120}")
-            previous = detail.evaluate("(e)=>e.scrollTop")
-            page.locator("#v74e-confirm").click()
-            assert page.locator("#v74e-confirm").inner_text().startswith("✓ Đã xác nhận")
-            assert detail.evaluate("(e)=>e.scrollTop") == previous
-            page.wait_for_timeout(750)
-            assert page.locator("#v74e-toast.warn").is_visible()
-            page.wait_for_timeout(1400)
-            assert not page.locator("#v74e-confirm").inner_text().startswith("✓")
+        assert changed
+        page.wait_for_function("() => document.querySelector('#v74e-confirm')?.textContent.includes('thay đổi')",timeout=5000)
+        detail = page.locator("#detailPanel")
+        detail.evaluate("(e)=>{e.style.overflowY='auto';e.style.height='240px';e.style.maxHeight='240px';e.scrollTop=e.scrollHeight}")
+        previous = detail.evaluate("(e)=>e.scrollTop")
+        assert previous > 0
+        page.locator("#v74e-confirm").click()
+        page.wait_for_timeout(80)
+        assert page.locator("#v74e-confirm").inner_text().startswith("✓ Đã xác nhận")
+        assert detail.evaluate("(e)=>e.scrollTop") == previous
+        assert page.locator("#v74e-toast.good").is_visible()
+        page.wait_for_timeout(700)
+        assert page.locator("#v74e-toast.warn").is_visible()
+        page.wait_for_timeout(1400)
+        assert not page.locator("#v74e-confirm").inner_text().startswith("✓")
     finally:
         page.close()
 
@@ -110,6 +123,18 @@ def slot_test(browser, html, fixture):
         page.goto(html.as_uri(), wait_until="domcontentloaded")
         load_save(page, fixture)
         source_slot = page.locator("#countSlot").inner_text().strip()
+        assert page.locator("#targetSlot").input_value() == source_slot
+        source_text = fixture.decode("utf-8")
+        source_tail_match = re.search(r'<tail\b[^>]*>', source_text, re.I)
+        assert source_tail_match
+        source_tail = source_tail_match.group(0)
+        def attr(tag, name):
+            match = re.search(r'\b'+name+r'\s*=\s*(["\'])(.*?)\1', tag, re.I)
+            return match.group(2) if match else None
+        source_hash = attr(source_tail, "hash")
+        assert source_hash
+        def tail_except_size(tag):
+            return re.sub(r'\bsize\s*=\s*(["\']).*?\1', 'size="<SIZE>"', tag, flags=re.I)
         page.locator("#exportButton").click()
         assert page.locator("#v74e-slot-dialog").is_visible()
         assert page.locator("#v74e-slot-source").inner_text().strip() == source_slot
@@ -120,12 +145,18 @@ def slot_test(browser, html, fixture):
                 page.locator("[data-slot-confirm]").click()
             download = info.value
             assert download.suggested_filename == f"tk_{slot}.xml"
-            exported_path = download.path()
-            exported = Path(exported_path).read_bytes()
+            exported = Path(download.path()).read_bytes()
             text = exported.decode("utf-8")
-            assert re.search(r'<header\b[^>]*\bindex=["\']'+str(slot)+r'["\']',text,re.I)
-            assert re.search(r'<tail\b[^>]*\bsize=["\'][0-9a-f]+["\'][^>]*\bhash=["\'][^"\']+["\']',text,re.I)
-            assert len(exported) > 0
+            header = re.search(r'<header\b[^>]*>', text, re.I)
+            assert header and attr(header.group(0), "index") == str(slot)
+            tail_match = re.search(r'<tail\b[^>]*>', text, re.I)
+            assert tail_match
+            tail = tail_match.group(0)
+            size_value, hash_value = attr(tail, "size"), attr(tail, "hash")
+            assert size_value and re.fullmatch(r'[0-9a-f]+', size_value, re.I)
+            assert hash_value == source_hash
+            assert tail_except_size(tail) == tail_except_size(source_tail)
+            assert int(size_value, 10) == len(exported) or int(size_value, 16) == len(exported)
             page.locator("#exportButton").click()
     finally:
         page.close()
