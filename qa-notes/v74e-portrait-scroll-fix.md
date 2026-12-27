@@ -53,3 +53,10 @@ Private fix commit: `dd7add769c26ecc49dbb2c32e507d9c3f015204a`. Focusout restora
 Run #135 diagnostic showed `#detailPanel` itself is the scroll container (`overflowY:auto`, `scrollHeight=1374`, `clientHeight=651`); `.editor-fields` remained `overflowY:visible`. The nonzero-scroll assertion failed because a pending focusout restoration timer could restore the earlier focus-entry snapshot after a later intentional scroll.
 
 Private fix commit: `c0dff4d5767440ae032a480ebe61b474685928f2`. The pending keyboard-dismissal snapshot now tracks subsequent detail-panel scroll events, so the delayed restore uses the latest intended position. The 180/320ms restore remains gated by `body.kb-open`; timers are cancelled on refocus, confirm and clear-file. The scroll assertions remain unchanged.
+
+
+## Follow-up action-row focusout exclusion
+
+Run #137's post-confirm diagnostic showed `previous=722`, `scrollTop=0`, `scrollHeight=1373`, `clientHeight=651`, `overflowY=auto`, `bodyKbOpen=false`, and active element `#v74e-confirm`. The panel was scrollable; focus transition to the fixed action row was still allowing a stale focusout snapshot to reset it.
+
+Private fix commit: `12ff8bca103503f2ac3ccf901a38a119d838105c`. Focusout events whose related target is inside `#v74e-action-row` now cancel pending restoration, clear the old focus-entry snapshot, and return. The confirm handler also clears that snapshot before capturing the current scrollTop. Assertions remain unchanged.
