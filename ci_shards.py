@@ -652,4 +652,4 @@ if __name__ == "__main__":
         raise SystemExit(1)
 
 
-# Run #157 activation: verify normalized preflight guard token inventory and indexed diagnostics.
+# Run #158 activation: verify BOM-safe validation, probe-only bare-ampersand normalization, cross-engine parser coordinates, and three-beat Confirm scroll restoration.
