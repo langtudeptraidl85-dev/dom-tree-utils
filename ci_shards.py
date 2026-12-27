@@ -2,6 +2,7 @@
 """Private HMBY V7.4e browser shards. Never print save content or private identifiers."""
 
 from __future__ import annotations
+import contextlib, hashlib, io, json, os, py_compile, re, runpy, subprocess, sys, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
