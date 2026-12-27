@@ -387,6 +387,21 @@ def core_test(browser, html, fixture):
         assert previous > 0
         page.locator("#v74e-confirm").click()
         page.wait_for_timeout(80)
+        confirm_diag=page.evaluate("""() => {
+          const button=document.querySelector('#v74e-confirm');
+          const text=String(button?.textContent||'');
+          const state=window.__HMBY_V7_QA__?.getState?.();
+          return {
+            exists:!!button,
+            confirmed:window.__V74E_CONFIRMED__===true,
+            modified:!!state?.modified,
+            disabled:!!button?.disabled,
+            label:text.startsWith('✓')?'checked':text.includes('thay đổi')?'pending':'default'
+          };
+        }""")
+        if not confirm_diag["confirmed"] or confirm_diag["label"]!="checked":
+            print(f"ERR_PRIVATE_APP_TEST:CONFIRM_HANDLER:EXISTS_{int(confirm_diag['exists'])}:CONFIRMED_{int(confirm_diag['confirmed'])}:MODIFIED_{int(confirm_diag['modified'])}:DISABLED_{int(confirm_diag['disabled'])}:LABEL_{confirm_diag['label']}")
+            raise AssertionError("confirm_handler")
         assert page.locator("#v74e-confirm").inner_text().startswith("✓ Đã xác nhận")
         assert detail.evaluate("(e)=>e.scrollTop") == previous
         assert page.locator("#v74e-toast.good").is_visible()
