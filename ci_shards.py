@@ -70,6 +70,8 @@ def quiet_build(manifest):
         raise RuntimeError("raw_scan_category_gate")
     if "const rawFallback=" not in html or "const hasRawFallback=" not in html:
         raise RuntimeError("raw_name_filter_gate")
+    if "sanitizeReadOnlyFallbacks" not in html:
+        raise RuntimeError("readonly_sanitizer_gate")
     if "Hồ sơ tướng được tổng hợp từ dữ liệu đã xác minh." not in html:
         raise RuntimeError("module_hint_copy")
     if "Chỉ những trường dữ liệu đã xác minh mới được phép chỉnh sửa." not in html:
