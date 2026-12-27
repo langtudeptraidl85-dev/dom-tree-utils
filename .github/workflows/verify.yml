@@ -9,6 +9,7 @@ name: Verify Private HMBY Save Editor
 # No exception text or private file data is emitted.
 # Specific static-anchor failures map to counts of the same generic error code.
 # Preflight uses the same non-mutating XML sanitizer as the existing parser.
+# Browser assertions emit generic progress markers only.
 on:
   push:
     branches: [main]
