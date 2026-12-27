@@ -8,6 +8,7 @@ name: Verify Private HMBY Save Editor
 # Build failures are classified only by repeated generic error markers.
 # No exception text or private file data is emitted.
 # Specific static-anchor failures map to counts of the same generic error code.
+# Title-anchor count diagnostics distinguish absent from duplicate text.
 on:
   push:
     branches: [main]
