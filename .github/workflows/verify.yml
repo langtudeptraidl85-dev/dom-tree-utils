@@ -4,6 +4,7 @@ name: Verify Private HMBY Save Editor
 # Bridge stdout is restricted to generic pass/fail markers.
 # Slot QA compares the full tail tag except for recalculated size.
 # Branch tip is resolved once through the commit lookup endpoint per job.
+# Patch compilation and each independent build emit generic pass markers.
 on:
   push:
     branches: [main]
