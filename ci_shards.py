@@ -276,7 +276,7 @@ def core_test(browser, html, fixture):
         ]
         for name, payload, reason in invalid_cases:
             page.locator("#saveFileInput").set_input_files({"name":name,"mimeType":"application/xml","buffer":payload})
-            page.wait_for_function("(needle)=>document.querySelector('#v74e-toast.bad')?.textContent.includes(needle)",reason,timeout=5000)
+            page.locator("#v74e-toast.bad").filter(has_text=reason).wait_for(state="visible",timeout=5000)
             assert snapshot() == before
             print("PRIVATE_APP_TEST_PASS")
         for module in ("generals","cities","factions","technology","treasures"):
