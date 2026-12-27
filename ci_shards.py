@@ -312,7 +312,8 @@ def core_test(browser, html, fixture):
                   const tag=String(item.tag||'na').toLowerCase();
                   const cls=String(item.className||'').split(/\\s+/)[0]||'none';
                   const kind=String(item.kind||'other');
-                  return [tag,cls,kind].every(x=>/^[a-z0-9_-]{1,40}$/i.test(x))?tag+'.'+cls+'.'+kind:'other';
+                  const category=String(item.category||'OTHER');
+                  return [tag,cls,kind,category].every(x=>/^[a-z0-9_-]{1,40}$/i.test(x))?tag+'.'+cls+'.'+kind+'.'+category:'other';
                 })""")
                 context_text=",".join(sorted(set(contexts)))
                 print(f"ERR_PRIVATE_APP_TEST:RAW_SCAN:{module}:COUNT_{int(scan['count'])}:KINDS_{kinds or 'other'}:CATEGORIES_{categories or 'other'}:CONTEXTS_{context_text or 'other'}")
