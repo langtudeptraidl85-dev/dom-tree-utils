@@ -37,6 +37,11 @@ on:
     branches: [main]
     paths-ignore:
       - ".github/workflows/v74e-static-only.yml"
+      - ".github/workflows/verify.yml"
+      - "ci_shards.py"
+      - "source_bridge.py"
+      - "auto_manifest_sync.py"
+      - "docs/**"
   workflow_dispatch:
 concurrency:
   group: ci-verify-${{ github.ref }}

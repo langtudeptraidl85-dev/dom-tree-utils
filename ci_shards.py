@@ -189,29 +189,26 @@ def quiet_build(manifest):
             # Emit only sanitized Node diagnostics; never print source lines or snippets.
             diagnostic = checked.stderr.decode("utf-8", errors="replace").splitlines()
             error_name = "SyntaxError"
-            error_message = "JavaScript syntax check failed"
             error_line = 0
             error_column = 0
             for diagnostic_line in diagnostic:
-                match = re.search(r"\b(SyntaxError|ReferenceError|TypeError|Error):\s*(.*)$", diagnostic_line)
+                match = re.match(r"^\s*(SyntaxError|ReferenceError|TypeError|Error):", diagnostic_line)
                 if match:
                     error_name = match.group(1)
-                    message = re.sub(r"""(['"]).*?\1""", "<redacted>", match.group(2))
-                    error_message = re.sub(r"[^A-Za-z0-9 .,;:_-]", "", message)[:120] or error_message
                     break
-            for diagnostic_line in diagnostic:
-                match = re.search(r":(\d+)(?::(\d+))?$", diagnostic_line.strip())
+            for index, diagnostic_line in enumerate(diagnostic):
+                match = re.search(r"inline-\d+\.js:(\d+)(?::(\d+))?$", diagnostic_line.strip())
                 if match:
                     error_line = int(match.group(1))
                     if match.group(2):
                         error_column = int(match.group(2))
+                    else:
+                        for caret_line in diagnostic[index + 1:index + 4]:
+                            if "^" in caret_line:
+                                error_column = caret_line.index("^") + 1
+                                break
                     break
-            if not error_column:
-                for diagnostic_line in diagnostic:
-                    if diagnostic_line.lstrip().startswith("^"):
-                        error_column = len(diagnostic_line) - len(diagnostic_line.lstrip()) + 1
-                        break
-            print("JS_SYNTAX_DIAG name=" + error_name + " message=" + error_message +
+            print("JS_SYNTAX_DIAG name=" + error_name +
                   " location=" + str(error_line) + ":" + str(error_column), flush=True)
             raise RuntimeError("javascript")
     print("PRIVATE_APP_TEST_PASS")

@@ -7,6 +7,8 @@ on:
       - main
     paths:
       - ".github/workflows/v74e-static-only.yml"
+      - "ci_shards.py"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -48,42 +50,29 @@ jobs:
           set +x
           python -m py_compile source_bridge.py ci_shards.py
           python source_bridge.py
+      - name: Enforce Private run mode and diagnostic patch pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("/tmp/ci_work/manifest.json").read_text(encoding="utf-8"))
+          state = json.loads(Path(manifest["state_file"]).read_text(encoding="utf-8"))
+          if state.get("run_mode") != "static-only-diagnostic":
+              print("STATIC_ONLY_MODE_MISMATCH")
+              raise SystemExit(1)
+          if state.get("diagnostic_patch_blob_sha") != manifest.get("patch_blob_sha"):
+              print("STATIC_ONLY_PATCH_PIN_MISMATCH")
+              raise SystemExit(1)
+          print("STATIC_ONLY_MODE_CONFIRMED")
+          PY
       - name: Run Python build and all static self-audit guards only
         shell: bash
         run: |
           set -euo pipefail
           python ci_shards.py static-build
-          python - <<'PY'
-          import hashlib, json
-          from pathlib import Path
-          root = Path("/tmp/ci_work")
-          html = root / "Save_Editor_v7.4e.a.html"
-          report = root / "Save_Editor_v7.4e.a.audit.json"
-          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-          state = json.loads(Path(manifest["state_file"]).read_text(encoding="utf-8"))
-          data = html.read_bytes()
-          git_blob = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\\0" + data).hexdigest()
-          report_data = json.loads(report.read_text(encoding="utf-8"))
-          print("STATIC_ONLY_RESULT PASS")
-          print("IMPL_SHA " + str(state.get("impl_sha", "")))
-          print("PATCH_BLOB_SHA " + str(manifest.get("patch_blob_sha", "")))
-          print("OUTPUT_HTML_GIT_BLOB_SHA1 " + git_blob)
-          print("OUTPUT_HTML_SHA256 " + hashlib.sha256(data).hexdigest())
-          print("OUTPUT_HTML_BYTES " + str(len(data)))
-          print("OUTPUT_HTML_PATH tools/save-editor/Save_Editor_v7.4e.html")
-          print("SELF_AUDIT_FIELDS " + json.dumps({
-              key: report_data.get(key) for key in (
-                  "under_4_2MB", "prepareExportV73_unchanged", "utf8_no_bom",
-                  "idempotent", "responsive_breakpoints", "raw_id_detector",
-                  "script_count", "python_runner_syntax", "node_check",
-                  "javascriptcore_check", "logic_qa", "browser_qa",
-                  "iphone_safari", "in_game_save_acceptance"
-              )
-          }, sort_keys=True))
-          for item in report_data.get("steps", []):
-              if isinstance(item, list) and len(item) >= 2:
-                  print("STATIC_GUARD " + str(item[0]) + " " + str(item[1]))
-          PY
+          echo "STATIC_ONLY_DIAGNOSTIC_BUILD_COMPLETE"
       - name: Zero-Leak cleanup
         if: always()
         run: rm -rf /tmp/ci_work
