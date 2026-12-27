@@ -25,3 +25,10 @@ This note records the source-level diagnosis and patch only. Build, idempotence,
 The first post-fix workflow attempt reached the new source gate but stopped because the CSS rule selector included leading indentation and the gate used an untrimmed `startsWith` check. The runtime CSS correction was not implicated. The private patch gate now trims each CSS line before matching; this follow-up changes no generated CSS behavior. The next workflow run must still execute against the latest private implementation SHA and establish the full browser result.
 
 Private gate-only commit: `0bfd023425000799edda8bb624920c575756344c`.
+
+
+## Follow-up confirmation-state race
+
+Run #131 used private source SHA `0bfd023425000799edda8bb624920c575756344c`. The portrait detail panel passed the nonzero `scrollTop` assertion, then the core shard exposed a separate confirm-label race: the document-level click listener scheduled `syncAction()` after the confirm handler and replaced the green check with the pending label. The scroll assertion remains unchanged.
+
+Private fix commit: `7777e916df91c8ff2a2436ca9f6769eba9279a61`. The action row now preserves a green confirmed state for two seconds and resets it after the interval or when clearing the file. The next full run must validate this exact source SHA.
