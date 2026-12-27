@@ -40,7 +40,7 @@ JS = r"""/* DOM_TREE_UTILITIES_BEHAVIOR */
   var slotChoice = document.querySelector("[data-slot-select]");
   var slotFilename = document.querySelector("[data-slot-filename]");
   var sourceSlot = 1;
-  var fixtureXml = '<save><header index="1"></header><payload>Independent sample</payload><tail hash="fixture" size="00000000"/></save>';
+  var fixtureXml = '<save><header index="1"></header><payload>Independent résumé Ω</payload><tail hash="fixture" size="00000000"/></save>';
   function prepareSlotExport(slot) {
     var index=Number(slot);
     if(!Number.isInteger(index)||index<1||index>10) throw new Error("Destination slot must be 1–10");
