@@ -8,7 +8,6 @@ on:
       - main
     paths:
       - ".github/workflows/v74e-static-only.yml"
-      - "ci_shards.py"
   workflow_dispatch:
 
 permissions:
@@ -20,6 +19,8 @@ concurrency:
 
 jobs:
   python-build-static-self-audit:
+    # Do not run a second build on the same push that activates Full Verify.
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[full-verify-activation]')
     name: Python build + static self-audit (no browser)
     runs-on: ubuntu-latest
     timeout-minutes: 10
