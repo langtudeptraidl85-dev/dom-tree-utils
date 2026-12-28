@@ -373,7 +373,9 @@ def load_save(page, fixture):
         reason_value=diagnostic["reason"]
         coordinate_match=re.fullmatch(r"ERR_XML_DOM_PARSER_L([1-9][0-9]{0,6})_C([1-9][0-9]{0,6})",reason_value) if isinstance(reason_value,str) else None
         coordinate_reason=coordinate_match is not None
-        reason=reason_value if reason_value in {"OK","ERR_XML","ERR_XML_EMPTY","ERR_XML_JSON_HTML","ERR_XML_ENVELOPE","ERR_XML_DOM_PARSER","ERR_XML_UNBALANCED","ERR_HEADER","ERR_TAIL_MISSING","ERR_TAIL_SIZE","ERR_TAIL_HASH","ERR_OPEN_CALL"} or coordinate_reason else "ERR_XML"
+        preflight_match=re.fullmatch(r"ERR_PREFLIGHT_[A-Z0-9_]{1,40}",reason_value) if isinstance(reason_value,str) else None
+        preflight_reason=preflight_match is not None
+        reason=reason_value if reason_value in {"OK","ERR_XML","ERR_XML_EMPTY","ERR_XML_JSON_HTML","ERR_XML_ENVELOPE","ERR_XML_DOM_PARSER","ERR_XML_DOM_PARSER_NO_POS","ERR_XML_UNBALANCED","ERR_HEADER","ERR_TAIL_MISSING","ERR_TAIL_SIZE","ERR_TAIL_HASH","ERR_OPEN_CALL","ERR_XML_NO_HEADER","ERR_XML_HEADER_INDEX","ERR_XML_NO_TAIL","ERR_XML_TAIL_SIZE","ERR_XML_TAIL_HASH"} or coordinate_reason or preflight_reason else "ERR_XML"
         print(f"ERR_PRIVATE_APP_TEST:LOAD_TOAST:READY_{int(diagnostic['ready'])}:LOADED_{int(diagnostic['loaded'])}:TONE_{tone}:REASON_{reason}")
         raise
     assert page.locator("#v74e-toast.good").evaluate("(e)=>e.textContent.includes('Đã nạp thành công file')")

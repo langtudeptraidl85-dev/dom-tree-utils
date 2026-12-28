@@ -62,3 +62,5 @@ _Last updated: 2026-12-28_
 
 ## V7.4e Verify activation note — 2026-12-28
 - Public static-only Run #5 (`52189136171`) completed SUCCESS for implementation `a603dcb7fbf00873c297ecfe6378c38a609ca463`; full Verify authorized by OWNER. No private source, fixture, HTML, or token data is included here.
+
+- Parser diagnostics: the public QA runner preserves bounded DOMParser line/column codes, NO_POS, and allowlisted ERR_PREFLIGHT_* enums; logs remain metadata-only and never include XML/parser text.
