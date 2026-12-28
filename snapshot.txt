@@ -64,4 +64,4 @@ _Last updated: 2026-12-28_
 - Public static-only Run #5 (`52189136171`) completed SUCCESS for implementation `a603dcb7fbf00873c297ecfe6378c38a609ca463`; full Verify authorized by OWNER. No private source, fixture, HTML, or token data is included here.
 
 - Parser diagnostics: the public QA runner preserves bounded DOMParser line/column codes, NO_POS, and allowlisted ERR_PREFLIGHT_* enums; logs remain metadata-only and never include XML/parser text.
-- Syntax correction: missing closing quote in the parser-diagnostic allowlist was repaired; Python 3.12 compile passed in Run #167. Current implementation `782bdb086afdf99eceaffb5cda71259f6756d33b`; static guard aligned with BOM-normalized `validationText`. Full Verify remains pending.
+- JS SyntaxError 980:654 root cause fixed: partial setV74eReason replacement duplicated `const value`; the entire line is now replaced atomically. Current implementation `c8ad2bbaefdc07720ee739802e902e7c9ce96d70`; affected baseline + parser/preflight/action injection passed V8 syntax validation. Full generated build and browser QA pending. Gate 11 Run #168 successfully recorded the FAIL result; `verified_impl_sha` remains null.
