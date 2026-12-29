@@ -207,9 +207,10 @@ jobs:
                                          cwd=str(root_tmp), stdout=subprocess.PIPE,
                                          stderr=subprocess.PIPE, text=True, check=False)
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
-                      diagnostic_lines = [line.strip() for line in (check.stderr + "\n" + check.stdout).splitlines() if line.strip()]
-                      safe_detail = ascii(diagnostic_lines[-1]) if diagnostic_lines else "NO_DIAGNOSTIC"
-                      safe_detail = re.sub(r"[^A-Za-z0-9 _.,:/()&+\-]", "?", safe_detail)[:900]
+                      diagnostic_text = check.stderr + "\n" + check.stdout
+                      code_match = re.search(r"ERR_[A-Z0-9_]{1,64}", diagnostic_text)
+                      safe_code = code_match.group(0) if code_match else "ERR_DIAGNOSTIC_UNAVAILABLE"
+                      print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code)
                       print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_detail)
                       raise SystemExit(1)
                   try:
