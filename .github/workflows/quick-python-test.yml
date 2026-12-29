@@ -210,7 +210,7 @@ jobs:
                       tokens.append("OPENFILE_CONFIRM_NOT_AFTER_MOBILE_RESET")
                   rollback_ok = ("recordV74eLoadError(reason,'open-file');" in fn
                                  and "throw error;" in fn
-                                 and not re.search(r"catch\(error\\)\\{state\\.file=null", fn))
+                                 and not re.search(r"catch\(error\)\{state\.file=null", fn))
                   tokens.append("OPENFILE_ROLLBACK_PRESERVED" if rollback_ok else "OPENFILE_ROLLBACK_GUARD_INVALID")
                   return {"signature_count":signature_count,
                           "preflight_parameter":"PRESENT_AND_USED" if "OPENFILE_PREFLIGHT_PARAMETER_PRESENT_AND_USED" in tokens else "INVALID",
