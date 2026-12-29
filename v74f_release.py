@@ -20,15 +20,15 @@ import urllib.request
 from pathlib import Path
 
 API = "https://api.github.com"
-OWNER = "langtudeptraidl85-dev"
-PRIVATE_REPO = "HMBY-Vietnamese-Translation"
-PRIVATE_BRANCH = "feat/save-editor-vi"
+OWNER = ""
+PRIVATE_REPO = ""
+PRIVATE_BRANCH = ""
 PUBLIC_REPO = "langtudeptraidl85-dev/dom-tree-utils"
-STATE_PATH = "tools/save-editor/state.json"
-BASELINE_PATH = "tools/save-editor/Save_Editor_v7.4.html"
-FROZEN_BUILDER_PATH = "tools/save-editor/scripts/patch_v74e.py"
-LOOKUP_PATH = "tools/save-editor/data/master-lookup-v74d.json"
-PATCH_PATH = "tools/save-editor/scripts/patch_v74f.py"
+STATE_PATH = ""
+BASELINE_PATH = ""
+FROZEN_BUILDER_PATH = ""
+LOOKUP_PATH = ""
+PATCH_PATH = ""
 FROZEN_BUILDER_BLOB = "311054286e1bef7b14dc4680afdeefb2f49e48f4"
 EXPECTED_BASELINE_BLOB = "8fdd2476b19c14a54ad559f367753a02f137cc3c"
 EXPECTED_LOOKUP_BLOB = "3e6a376461158ed6973f21e0abdbe1ea77f6cab1"
@@ -96,9 +96,9 @@ def git_blob_sha(data: bytes) -> str:
     return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
 
 
-def verify_zero_leak(data: bytes, secrets: tuple[str, ...]) -> None:
-    markers = (b"HMBY-Vietnamese-Translation", b"tools/save-editor/", b"/home/runner/",
-               b"v74f-release-", b"SOURCE_TOKEN", b"GITHUB_TOKEN", b".gh_token")
+def verify_zero_leak(data: bytes, secrets: tuple[str, ...], private_markers: tuple[str, ...]) -> None:
+    markers = tuple(value.encode("utf-8") for value in private_markers if value) + (
+        b"/home/runner/", b"v74f-release-", b"SOURCE_TOKEN", b"GITHUB_TOKEN", b".gh_token")
     patterns = (rb"gh[pousr]_[A-Za-z0-9_]{20,}", rb"github_pat_[A-Za-z0-9_]{20,}",
                 rb"Bearer\s+[A-Za-z0-9._~+/-]{20,}")
     if any(marker in data for marker in markers):
@@ -287,8 +287,27 @@ def publish_release(html_path: Path, digest: str, size: int, release_token: str,
 
 
 def main() -> int:
+    global OWNER, PRIVATE_REPO, PRIVATE_BRANCH, STATE_PATH, BASELINE_PATH
+    global FROZEN_BUILDER_PATH, LOOKUP_PATH, PATCH_PATH
     source_token = token("SOURCE_TOKEN")
     release_token = token("GITHUB_TOKEN")
+    OWNER = os.environ.get("SOURCE_OWNER", "").strip()
+    PRIVATE_REPO = os.environ.get("SOURCE_REPO", "").strip()
+    PRIVATE_BRANCH = os.environ.get("SOURCE_BRANCH", "").strip()
+    STATE_PATH = os.environ.get("SOURCE_STATE_PATH", "").strip()
+    PATCH_PATH = os.environ.get("SOURCE_PATCH_PATH", "").strip()
+    BASELINE_PATH = os.environ.get("SOURCE_BASELINE_PATH", "").strip()
+    FROZEN_BUILDER_PATH = os.environ.get("SOURCE_FROZEN_BUILDER_PATH", "").strip()
+    LOOKUP_PATH = os.environ.get("SOURCE_LOOKUP_PATH", "").strip()
+    if not all((OWNER, PRIVATE_REPO, PRIVATE_BRANCH, STATE_PATH, PATCH_PATH,
+                BASELINE_PATH, FROZEN_BUILDER_PATH, LOOKUP_PATH)):
+        raise SafeFailure("SOURCE_CONFIGURATION_MISSING")
+    if (not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", OWNER)
+            or not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", PRIVATE_REPO)
+            or not re.fullmatch(r"[A-Za-z0-9_./-]{1,160}", PRIVATE_BRANCH)
+            or any(path.startswith("/") or "\\" in path or ".." in path.split("/")
+                   for path in (STATE_PATH, PATCH_PATH, BASELINE_PATH, FROZEN_BUILDER_PATH, LOOKUP_PATH))):
+        raise SafeFailure("SOURCE_CONFIGURATION_INVALID")
     run_id = os.environ.get("GITHUB_RUN_ID", "manual")
     temp = Path(tempfile.mkdtemp(prefix="v74f-release-"))
     try:
@@ -374,7 +393,9 @@ def main() -> int:
                 or report.get("deterministic_sha256_match") is not True
                 or report.get("output_emitted") is not True):
             raise SafeFailure("BUILT_HTML_EXPECTED_SHA_SIZE_OR_DETERMINISM_MISMATCH")
-        verify_zero_leak(data, (source_token, release_token))
+        verify_zero_leak(data, (source_token, release_token),
+                         (OWNER, PRIVATE_REPO, PRIVATE_BRANCH, STATE_PATH, PATCH_PATH,
+                          BASELINE_PATH, FROZEN_BUILDER_PATH, LOOKUP_PATH))
         print("ZERO_LEAK_SCAN PASS")
         print("EXPECTED_ARTIFACT_SHA256_AND_BYTES PASS")
 
