@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: v74f-webkit-qa
@@ -270,7 +271,7 @@ jobs:
                               parser.feed(path.read_text(encoding="utf-8"))
                               parser.close()
                               rendered = "".join(parser.parts)
-                              return rendered[:4000] if rendered else "DOM_HEADER_NAV_EMPTY"
+                              return rendered if rendered else "DOM_HEADER_NAV_EMPTY"
                           except Exception:
                               return "DOM_HEADER_NAV_PARSE_FAILED"
                       safe_detail = safe_header_nav_detail(intermediate_path)
@@ -371,6 +372,24 @@ jobs:
           path: ${{ runner.temp }}/v74f-quick-zero-leak.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish latest Gate 2 report to fixed GitHub Issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          report="${{ runner.temp }}/v74f-quick-zero-leak.json"
+          if [ ! -s "$report" ]; then
+            printf '%s\n' '{"gate":"GATE2","status":"REPORT_UNAVAILABLE","diagnostic_code":"GATE2_REPORT_NOT_EMITTED","header_nav":"GATE2_DOM_UNAVAILABLE"}' > "$report"
+          fi
+          title='[Zero-Leak Diagnostic] Latest Gate 2 Report'
+          issue="$(gh issue list --state all --limit 100 --json number,title --jq '.[] | select(.title == "[Zero-Leak Diagnostic] Latest Gate 2 Report") | .number' | head -n 1)"
+          if [ -z "$issue" ]; then
+            gh issue create --title "$title" --body-file "$report"
+          else
+            gh issue edit "$issue" --body-file "$report"
+          fi
 
       - name: Remove private temporary files
         if: always()
