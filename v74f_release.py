@@ -158,7 +158,7 @@ def serve_and_smoke(html_path: Path, browser_name: str) -> None:
                 page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
                 def capture_pageerror(error):
                     stack = str(getattr(error, "stack", ""))
-                    match = re.search(r":([0-9]{1,7}):([0-9]{1,7})(?:\\)?(?:\\n|$)", stack)
+                    match = re.search(r":([0-9]{1,7}):([0-9]{1,7})", stack)
                     if match:
                         errors.append("PAGEERROR_" + str(getattr(error, "name", "ERROR"))[:16]
                                       + "_LINE_" + match.group(1) + "_COL_" + match.group(2))
