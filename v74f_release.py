@@ -158,6 +158,11 @@ def serve_and_smoke(html_path: Path, browser_name: str) -> None:
                 page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
                 def capture_pageerror(error):
                     stack = str(getattr(error, "stack", ""))
+                    message_text = str(getattr(error, "message", ""))
+                    symbol = re.match(r"^([A-Za-z_$][A-Za-z0-9_$]{0,60}) is not defined$", message_text)
+                    if symbol:
+                        errors.append("PAGEERROR_UNDEFINED_SYMBOL_" + symbol.group(1))
+                        return
                     match = re.search(r":([0-9]{1,7}):([0-9]{1,7})", stack)
                     if match:
                         errors.append("PAGEERROR_" + str(getattr(error, "name", "ERROR"))[:16]
