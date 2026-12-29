@@ -1,4 +1,4 @@
-name: V7.4f Private Build + Safari WebKit QA (Frozen Base)
+name: V7.4f Private Build + Safari WebKit QA (Frozen V7.4e Chain)
 
 on:
   push:
