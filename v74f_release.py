@@ -304,8 +304,17 @@ def main() -> int:
         common = [sys.executable, str(patch_path), "--input", str(baseline_path),
                   "--lookup", str(lookup_path), "--output", str(output)]
         checked = subprocess.run(common[:2] + ["--check"] + common[2:] + ["--report", str(check_report)],
-                                 cwd=str(root), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                                 cwd=str(root), capture_output=True, text=True, check=False)
         if checked.returncode != 0 or output.exists() or not check_report.is_file():
+            diagnostic = (checked.stderr or "") + "\\n" + (checked.stdout or "")
+            failed_guards = re.search(r"PATCH_GUARDS failed:\\s*([^\\r\\n]+)", diagnostic)
+            if failed_guards:
+                safe_names = re.sub(r"[^A-Za-z0-9_, -]", "", failed_guards.group(1))[:240]
+                print("V74F_CHECK_FAILED_GUARDS " + safe_names)
+            elif "PATCH_GUARD" in diagnostic:
+                print("V74F_CHECK_PATCH_GUARD")
+            else:
+                print("V74F_CHECK_NO_AUDIT_REPORT")
             raise SafeFailure("PATCH_CHECK_FAILED")
 
         print("V74F_STAGE_BUILD")
