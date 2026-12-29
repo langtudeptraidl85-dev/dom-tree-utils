@@ -190,31 +190,31 @@ jobs:
                                                    "--report", str(check_report)],
                                          cwd=str(root_tmp), stdout=subprocess.PIPE,
                                          stderr=subprocess.PIPE, text=True, check=False)
-          if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
-              diagnostic = check.stderr + "\\n" + check.stdout
-              match = re.search(r"PATCH_GUARDS failed: ([^\\r\\n]{1,2000})", diagnostic)
-              if match:
-                  safe_names = re.sub(r"[^A-Za-z0-9 _.,:/()&+\\-]", "?", match.group(1))[:900]
-                  print("GATE2_GUARDS_FAIL " + safe_names)
-              else:
-                  print("GATE2_CHECK_EXIT_" + str(check.returncode))
-              raise SystemExit(1)
-          try:
-              audit = json.loads(check_report.read_text(encoding="utf-8"))
-              guards = audit.get("guards")
-              if not isinstance(guards, dict) or len(guards) != 63 or not all(value is True for value in guards.values()):
-                  failed = [str(name) for name, value in guards.items() if value is not True] if isinstance(guards, dict) else ["REPORT_GUARDS_INVALID"]
-                  print("GATE2_GUARDS_FAIL " + re.sub(r"[^A-Za-z0-9 _.,:/()&+\\-]", "?", ", ".join(failed))[:900])
-                  raise SystemExit(1)
-              if audit.get("output_emitted") is not False:
-                  print("GATE2_CHECK_EMITTED_OUTPUT")
-                  raise SystemExit(1)
-          except SystemExit:
-              raise
-          except Exception:
-              print("GATE2_REPORT_INVALID")
-              raise SystemExit(1)
-          print("GATE 2 PATCH_GUARDS_63 PASS")
+                  if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
+                      diagnostic = check.stderr + "\n" + check.stdout
+                      match = re.search(r"PATCH_GUARDS failed: ([^\r\n]{1,2000})", diagnostic)
+                      if match:
+                          safe_names = re.sub(r"[^A-Za-z0-9 _.,:/()&+\-]", "?", match.group(1))[:900]
+                          print("GATE2_GUARDS_FAIL " + safe_names)
+                      else:
+                          print("GATE2_CHECK_EXIT_" + str(check.returncode))
+                      raise SystemExit(1)
+                  try:
+                      audit = json.loads(check_report.read_text(encoding="utf-8"))
+                      guards = audit.get("guards")
+                      if not isinstance(guards, dict) or len(guards) != 63 or not all(value is True for value in guards.values()):
+                          failed = [str(name) for name, value in guards.items() if value is not True] if isinstance(guards, dict) else ["REPORT_GUARDS_INVALID"]
+                          print("GATE2_GUARDS_FAIL " + re.sub(r"[^A-Za-z0-9 _.,:/()&+\-]", "?", ", ".join(failed))[:900])
+                          raise SystemExit(1)
+                      if audit.get("output_emitted") is not False:
+                          print("GATE2_CHECK_EMITTED_OUTPUT")
+                          raise SystemExit(1)
+                  except SystemExit:
+                      raise
+                  except Exception:
+                      print("GATE2_REPORT_INVALID")
+                      raise SystemExit(1)
+                  print("GATE 2 PATCH_GUARDS_63 PASS")
 
                   outputs = []
                   for index in (1, 2):
