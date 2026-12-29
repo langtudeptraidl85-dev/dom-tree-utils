@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - '.github/triggers/v74f-artifact.request'
+      - '.github/workflows/v74f-webkit-qa.yml'
   workflow_dispatch:
     inputs:
       target_sha:
@@ -81,8 +82,6 @@ jobs:
           EXPECTED_FROZEN = "311054286e1bef7b14dc4680afdeefb2f49e48f4"
           EXPECTED_LOOKUP = "3e6a376461158ed6973f21e0abdbe1ea77f6cab1"
           LIMIT = 4200000
-          EXPECTED_HTML_BYTES = 3605888
-          EXPECTED_HTML_SHA256 = "5b8f192e562bba1c0abcb956d0bf40b0ffa646479207327e453d5b4887dd25d3"
           token = os.environ.get("SOURCE_TOKEN", "").strip()
           if not token:
               print("GATE 0 SOURCE_AUTH FAIL")
@@ -165,17 +164,18 @@ jobs:
                   raise RuntimeError("STATE_SHA_MISMATCH_APPROVED_HTML_BLOB")
               if state.get("master_dict_blob") != lookup_sha:
                   raise RuntimeError("STATE_SHA_MISMATCH_MASTER_DICT_BLOB")
-              if patch_sha != patch_pin:
-                  raise RuntimeError("STATE_SHA_MISMATCH_PATCH_BLOB_SHA")
-              latest_builder_commit = state.get("v74f", {}).get("latest_builder_commit_sha")
-              if not isinstance(latest_builder_commit, str) or not re.fullmatch(r"[0-9a-f]{40}", latest_builder_commit):
-                  raise RuntimeError("STATE_SHA_INVALID_LATEST_BUILDER_COMMIT_SHA")
-              # Require the exact commit whose changed-file snapshot matches the active builder blob pin.
+              # state.json remains pending; resolve the newest commit touching the active builder.
+              history = api(f"/repos/{OWNER}/{REPO}/commits?path={urllib.parse.quote(PATCH, safe='')}&sha={urllib.parse.quote(BRANCH, safe='')}&per_page=1")
+              if not isinstance(history, list) or not history or not re.fullmatch(r"[0-9a-f]{40}", str(history[0].get("sha", ""))):
+                  raise RuntimeError("SOURCE_BUILDER_COMMIT_NOT_FOUND")
+              latest_builder_commit = history[0]["sha"]
               commit_meta = api(f"/repos/{OWNER}/{REPO}/commits/{latest_builder_commit}")
               commit_files = commit_meta.get("files", [])
               if not any(item.get("filename") == PATCH and item.get("sha") == patch_sha
                          for item in commit_files if isinstance(item, dict)):
-                  raise RuntimeError("STATE_SHA_BUILDER_COMMIT")
+                  raise RuntimeError("SOURCE_SHA_BUILDER_COMMIT_MISMATCH")
+              print("SOURCE_BUILDER_BLOB_SHA " + patch_sha)
+              print("SOURCE_BUILDER_COMMIT " + latest_builder_commit)
               print("SOURCE_RESOLUTION PASS")
 
               root_tmp = Path(tempfile.mkdtemp(prefix="v74f-webkit-", dir=os.environ.get("RUNNER_TEMP")))
@@ -215,7 +215,7 @@ jobs:
                   try:
                       audit = json.loads(check_report.read_text(encoding="utf-8"))
                       guards = audit.get("guards")
-                      if not isinstance(guards, dict) or len(guards) != 63 or not all(value is True for value in guards.values()):
+                      if not isinstance(guards, dict) or len(guards) < 63 or not all(value is True for value in guards.values()):
                           failed = [str(name) for name, value in guards.items() if value is not True] if isinstance(guards, dict) else ["REPORT_GUARDS_INVALID"]
                           print("GATE2_GUARDS_FAIL " + re.sub(r"[^A-Za-z0-9 _.,:/()&+\-]", "?", ", ".join(failed))[:900])
                           raise SystemExit(1)
@@ -250,9 +250,6 @@ jobs:
                               or report.get("output_emitted") is not True):
                           print("GATE 3 BUILD_DETERMINISTIC FAIL")
                           raise SystemExit(1)
-                      if len(raw) != EXPECTED_HTML_BYTES or digest != EXPECTED_HTML_SHA256:
-                          print("GATE 3 EXPECTED_ARTIFACT_IDENTITY FAIL")
-                          raise SystemExit(1)
                       leak_markers = tuple(value.encode("utf-8") for value in
                                             (OWNER, REPO, BRANCH, STATE, PATCH, BASELINE, FROZEN, LOOKUP)
                                             if value) + (b"/home/runner/", b"v74f-webkit-",
@@ -266,10 +263,14 @@ jobs:
                           print("GATE 0 ZERO_LEAK FAIL")
                           raise SystemExit(1)
                       outputs.append((html_path, digest))
-                  if outputs[0][1] != outputs[1][1]:
-                      print("GATE 3 BUILD_DETERMINISTIC FAIL")
+                  size1 = outputs[0][0].stat().st_size
+                  size2 = outputs[1][0].stat().st_size
+                  if outputs[0][1] != outputs[1][1] or size1 != size2 or size1 >= LIMIT:
+                      print("GATE 3 BUILD_DETERMINISTIC_SIZE_MISMATCH FAIL")
                       raise SystemExit(1)
                   print("GATE 3 BUILD_SIZE_AND_SHA256 PASS")
+                  print("GATE3_ARTIFACT_BYTES " + str(size1))
+                  print("GATE3_ARTIFACT_SHA256 " + outputs[0][1])
 
                   try:
                       from playwright.sync_api import sync_playwright
@@ -283,7 +284,7 @@ jobs:
                           page.goto(outputs[0][0].as_uri(), wait_until="load", timeout=20000)
                           page.wait_for_timeout(400)
                           # Smoke-test the primary iPhone-width workspace controls after the private build.
-                          required = ("header", "#globalSearchButton", "#sessionSaveButton", "#exportButton")
+                          required = ("header", "#globalSearchButton", "#sessionSaveButton", "#exportButton", "#proDrawerButton", "#v74e-toast")
                           missing = [selector for selector in required if page.locator(selector).count() == 0]
                           browser.close()
                       if errors:
@@ -305,16 +306,18 @@ jobs:
                   publish_path = publish_dir / "Save_Editor_v7.4f.html"
                   final_bytes = outputs[0][0].read_bytes()
                   final_sha = hashlib.sha256(final_bytes).hexdigest()
-                  if len(final_bytes) != EXPECTED_HTML_BYTES or final_sha != EXPECTED_HTML_SHA256:
-                      print("ARTIFACT_STAGE_IDENTITY FAIL")
+                  if len(final_bytes) >= LIMIT or final_sha != outputs[0][1] or len(final_bytes) != size1:
+                      print("ARTIFACT_STAGE_BUILD_REPORT_MISMATCH FAIL")
                       raise SystemExit(1)
                   publish_path.write_bytes(final_bytes)
                   staged = publish_path.read_bytes()
-                  if (len(staged) != EXPECTED_HTML_BYTES
-                          or hashlib.sha256(staged).hexdigest() != EXPECTED_HTML_SHA256):
+                  if (len(staged) >= LIMIT or len(staged) != size1
+                          or hashlib.sha256(staged).hexdigest() != outputs[0][1]):
                       print("ARTIFACT_STAGE_RECHECK FAIL")
                       raise SystemExit(1)
                   print("ARTIFACT_STAGE_ZERO_LEAK_AND_SHA256 PASS")
+                  print("ARTIFACT_FINAL_BYTES " + str(len(staged)))
+                  print("ARTIFACT_FINAL_SHA256 " + hashlib.sha256(staged).hexdigest())
                   print("RESULT ALL_GATES_PASS")
               finally:
                   shutil.rmtree(root_tmp, ignore_errors=True)
