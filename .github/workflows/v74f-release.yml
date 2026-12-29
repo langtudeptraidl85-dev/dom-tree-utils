@@ -67,6 +67,14 @@ jobs:
       - name: Fetch private source, build, test, and publish only on full PASS
         env:
           SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+          SOURCE_OWNER: ${{ vars.SOURCE_OWNER }}
+          SOURCE_REPO: ${{ vars.SOURCE_REPO }}
+          SOURCE_BRANCH: ${{ vars.SOURCE_BRANCH }}
+          SOURCE_STATE_PATH: ${{ vars.SOURCE_STATE_PATH }}
+          SOURCE_PATCH_PATH: ${{ vars.SOURCE_PATCH_PATH }}
+          SOURCE_BASELINE_PATH: ${{ vars.SOURCE_BASELINE_PATH }}
+          SOURCE_FROZEN_BUILDER_PATH: ${{ vars.SOURCE_FROZEN_BUILDER_PATH }}
+          SOURCE_LOOKUP_PATH: ${{ vars.SOURCE_LOOKUP_PATH }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
