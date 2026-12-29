@@ -54,6 +54,7 @@ jobs:
           set -euo pipefail
           set +x
           python - <<'PY'
+          # Python compiles the complete heredoc before executing any source-resolution or build stage.
           import base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
           from pathlib import Path
 
