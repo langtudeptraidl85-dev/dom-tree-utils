@@ -312,7 +312,9 @@ def main() -> int:
                 safe_names = re.sub(r"[^A-Za-z0-9_, -]", "", failed_guards.group(1))[:240]
                 print("V74F_CHECK_FAILED_GUARDS " + safe_names)
             elif "PATCH_GUARD" in diagnostic:
-                print("V74F_CHECK_PATCH_GUARD")
+                guard_match = re.search(r"PATCH_GUARD ([^\\r\\n]+)", diagnostic)
+                safe_guard = re.sub(r"[^A-Za-z0-9_ ,:.-]", "", guard_match.group(1))[:200] if guard_match else "UNKNOWN"
+                print("V74F_CHECK_GUARD " + safe_guard)
             else:
                 print("V74F_CHECK_NO_AUDIT_REPORT")
             raise SafeFailure("PATCH_CHECK_FAILED")
