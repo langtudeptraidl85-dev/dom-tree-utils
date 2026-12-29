@@ -305,7 +305,9 @@ jobs:
                       raise SystemExit(1)
                   print("GATE 2 PATCH_GUARDS_63 PASS")
                   safe_report = {"gate":"GATE2","status":"PASS","guards":len(guards),
-                                 "v74e_intermediate_rebuilt":True,"zero_leak":"PASS"}
+                                 "v74e_intermediate_rebuilt":True,"zero_leak":"PASS",
+                                 "diagnostic_code":"NONE","anchor_count":None,
+                                 "header_nav":"GATE2_DOM_NOT_REQUIRED_ON_PASS"}
                   (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
                       json.dumps(safe_report, ensure_ascii=True, separators=(",",":")) + "\\n",
                       encoding="utf-8")
