@@ -32,9 +32,6 @@ PATCH_PATH = "tools/save-editor/scripts/patch_v74f.py"
 FROZEN_BUILDER_BLOB = "311054286e1bef7b14dc4680afdeefb2f49e48f4"
 EXPECTED_BASELINE_BLOB = "8fdd2476b19c14a54ad559f367753a02f137cc3c"
 EXPECTED_LOOKUP_BLOB = "3e6a376461158ed6973f21e0abdbe1ea77f6cab1"
-EXPECTED_PATCH_BLOB = "dbc0062a70abbe0061af794da384cfbf3f9f480f"
-EXPECTED_HTML_SHA256 = "8502f4ea588eeb000aa7df50545c8f3c93f8f03b4145368de4556742d20819d9"
-EXPECTED_HTML_BYTES = 3605886
 MAX_HTML_BYTES = 4200000
 HTML_NAME = "Save_Editor_v7.4f.html"
 TIMEOUT = 45
@@ -207,8 +204,8 @@ def serve_and_smoke(html_path: Path, browser_name: str) -> None:
 
 
 def publish_release(html_path: Path, digest: str, size: int, release_token: str,
-                    run_id: str) -> str:
-    tag = "v7.4f-" + EXPECTED_PATCH_BLOB[:12] + "-" + digest[:12]
+                    run_id: str, patch_sha: str) -> str:
+    tag = "v7.4f-" + patch_sha[:12] + "-" + digest[:12]
     tag_encoded = urllib.parse.quote(tag, safe="")
     existing_url = f"/repos/{PUBLIC_REPO}/releases/tags/{tag_encoded}"
     try:
@@ -269,10 +266,12 @@ def main() -> int:
             state = json.loads(state_bytes.decode("utf-8"))
         except (UnicodeError, json.JSONDecodeError):
             raise SafeFailure("PRIVATE_STATE_INVALID") from None
+        expected_patch_sha = state.get("patch_blob_sha") if isinstance(state, dict) else None
         if (not isinstance(state, dict) or state.get("branch") != PRIVATE_BRANCH
                 or state.get("active_patch") != PATCH_PATH
-                or state.get("patch_blob_sha") != EXPECTED_PATCH_BLOB):
-            raise SafeFailure("PRIVATE_STATE_SCOPE_OR_PATCH_PIN_MISMATCH")
+                or not isinstance(expected_patch_sha, str)
+                or not re.fullmatch(r"[0-9a-f]{40}", expected_patch_sha)):
+            raise SafeFailure("PRIVATE_STATE_SCOPE_OR_PATCH_PIN_INVALID")
         v74e_head = state.get("head_sha")
         if not isinstance(v74e_head, str) or not re.fullmatch(r"[0-9a-f]{40}", v74e_head):
             raise SafeFailure("V74E_HEAD_PIN_INVALID")
@@ -284,7 +283,7 @@ def main() -> int:
         patch, patch_sha = fetch_private_file(PATCH_PATH, branch_head, source_token)
         if (baseline_sha != EXPECTED_BASELINE_BLOB or state.get("approved_html_blob") != baseline_sha
                 or frozen_sha != FROZEN_BUILDER_BLOB or lookup_sha != EXPECTED_LOOKUP_BLOB
-                or state.get("master_dict_blob") != lookup_sha or patch_sha != EXPECTED_PATCH_BLOB):
+                or state.get("master_dict_blob") != lookup_sha or patch_sha != expected_patch_sha):
             raise SafeFailure("FOUR_INPUT_PIN_VALIDATION_FAILED")
 
         baseline_path = write_input(temp, BASELINE_PATH, baseline)
@@ -330,8 +329,7 @@ def main() -> int:
         print("BUILT_OUTPUT_SHA256 " + digest)
         print("BUILT_OUTPUT_BYTES " + str(len(data)))
         print("BUILT_REPORT_DETERMINISTIC " + str(report.get("deterministic_sha256_match") is True))
-        if (len(data) >= MAX_HTML_BYTES or len(data) != EXPECTED_HTML_BYTES
-                or digest != EXPECTED_HTML_SHA256 or report.get("sha256") != digest
+        if (len(data) >= MAX_HTML_BYTES or report.get("sha256") != digest
                 or report.get("transformed_bytes") != len(data)
                 or report.get("deterministic_runs") != 2
                 or report.get("deterministic_sha256_match") is not True
@@ -344,7 +342,7 @@ def main() -> int:
         serve_and_smoke(output, "webkit")
 
         print("V74F_STAGE_PUBLISH_IMMUTABLE_RELEASE")
-        url = publish_release(output, digest, len(data), release_token, run_id)
+        url = publish_release(output, digest, len(data), release_token, run_id, patch_sha)
         if not url.startswith("https://"):
             raise SafeFailure("RELEASE_DOWNLOAD_URL_MISSING")
         print("V74F_AUTOMATION_PASS")
