@@ -1,0 +1,65 @@
+name: V7.4f Build, Chromium + WebKit QA, Public Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/v74f-release.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: v74f-release
+  cancel-in-progress: false
+
+jobs:
+  build-test-release:
+    name: Build, browser smoke QA, immutable release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout public automation only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install pinned Playwright and Chromium/WebKit
+        env:
+          PIP_DISABLE_PIP_VERSION_CHECK: "1"
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          python -m pip install playwright==1.66.1
+          python -m playwright install --with-deps chromium webkit
+
+      - name: Fetch private source, build, test, and publish only on full PASS
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          set +x
+          python -m py_compile v74f_release.py
+          python v74f_release.py
+
+      - name: Zero-Leak temporary cleanup
+        if: always()
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          find "$TMPDIR" -maxdepth 1 -type d -name 'v74f-release-*' -exec rm -rf -- {} +
