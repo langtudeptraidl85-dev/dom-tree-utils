@@ -279,6 +279,11 @@ jobs:
                       safe_code = code_match.group(0) if code_match else "ERR_DIAGNOSTIC_UNAVAILABLE"
                       print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code)
                       print("GATE2_DOM " + safe_detail)
+                      safe_report = {"gate":"GATE2","status":"FAIL","exit_code":check.returncode,
+                                     "diagnostic_code":safe_code,"header_nav":safe_detail}
+                      (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
+                          json.dumps(safe_report, ensure_ascii=True, separators=(",",":")) + "\\n",
+                          encoding="utf-8")
                       raise SystemExit(1)
                   try:
                       audit = json.loads(check_report.read_text(encoding="utf-8"))
@@ -296,6 +301,11 @@ jobs:
                       print("GATE2_REPORT_INVALID")
                       raise SystemExit(1)
                   print("GATE 2 PATCH_GUARDS_63 PASS")
+                  safe_report = {"gate":"GATE2","status":"PASS","guards":len(guards),
+                                 "v74e_intermediate_rebuilt":True,"zero_leak":"PASS"}
+                  (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
+                      json.dumps(safe_report, ensure_ascii=True, separators=(",",":")) + "\\n",
+                      encoding="utf-8")
 
                   outputs = []
                   for index in (1, 2):
@@ -353,18 +363,18 @@ jobs:
               raise SystemExit(1)
           PY
 
-      - name: Publish verified immutable HTML artifact
-        if: success()
+      - name: Publish sanitized Zero-Leak diagnostic report
+        if: always() && hashFiles('${{ runner.temp }}/v74f-quick-zero-leak.json') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: Save_Editor_v7.4f-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/v74f-publish/Save_Editor_v7.4f.html
+          name: v74f-quick-zero-leak-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v74f-quick-zero-leak.json
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 30
 
-      - name: Remove all private temporary files
+      - name: Remove private temporary files
         if: always()
         run: |
           set -euo pipefail
           find "${{ runner.temp }}" -maxdepth 1 -type d -name 'v74f-webkit-*' -exec rm -rf -- {} +
-          rm -rf -- "${{ runner.temp }}/v74f-publish"
+          rm -f -- "${{ runner.temp }}/v74f-quick-zero-leak.json"
