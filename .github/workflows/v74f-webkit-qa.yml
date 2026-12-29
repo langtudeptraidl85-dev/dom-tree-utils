@@ -103,7 +103,7 @@ jobs:
                   data = base64.b64decode("".join(blob.get("content", "").split()), validate=True)
               except Exception:
                   raise RuntimeError("SOURCE_BLOB_BASE64_INVALID_" + field) from None
-              git_sha = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\\0" + data).hexdigest()
+              git_sha = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
               if git_sha != expected_git_sha:
                   raise RuntimeError("SOURCE_BLOB_SHA_MISMATCH_" + field)
               return data, git_sha
