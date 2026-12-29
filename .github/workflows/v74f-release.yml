@@ -4,6 +4,7 @@ name: V7.4f Build, Chromium + WebKit QA, Public Release
 # Browser exception diagnostics expose only line/column, never exception text or page content.
 # Undefined-symbol diagnostics are limited to a single identifier; no exception text is logged.
 # Builder pin advanced after correcting helper scope; exact output SHA remains enforced.
+# Emit only generated output digest/size before the immutable release gate.
 
 on:
   push:
