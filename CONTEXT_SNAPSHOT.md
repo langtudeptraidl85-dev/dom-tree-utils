@@ -58,3 +58,10 @@ _Last updated: 2026-12-28_
 - **Cập nhật vĩnh viễn:** mỗi mốc phiên bản, SHA, CI PASS/FAIL, quy tắc hoặc chuyển giai đoạn, Điều Phối chủ động ra lệnh cập nhật; Thực Thi ghi đè đồng thời `CONTEXT_SNAPSHOT.md` và `snapshot.txt` trên `main`. Gắn `[skip ci]` nếu chưa muốn chạy CI.
 - OWNER giữ quyền quyết định/phê duyệt cuối; không tự mở rộng quyền.
 - Báo cáo theo bảng **Hạng mục | % | Trạng thái chi tiết**; không polling CI.
+- **Nhắc nhở bộ nhớ/tiếp nối:** trước khi bắt đầu phiên mới, đọc snapshot này và kiểm tra trạng thái thực tế từ nguồn repo được OWNER chỉ định; không dựa riêng vào tóm tắt hội thoại hoặc SHA cũ.
+- Ưu tiên hiện tại: tập trung hoàn thiện kiến trúc dữ liệu và giao diện theo nguồn chuẩn đã xác minh; tạm dừng đầu việc phụ cho đến khi OWNER đổi chỉ thị.
+- Phân lớp dữ liệu đúng cấu trúc nguồn (mục chính → mục con); mọi trường phải có ánh xạ nguồn, kiểu dữ liệu và trạng thái đọc/ghi. Trường chưa rõ schema chỉ tra cứu, không tự tạo quyền ghi.
+- Giữ nguyên thuật ngữ chuẩn từ nguồn ngôn ngữ gốc; chỉ sửa nhãn giao diện khi có bằng chứng đối chiếu. Không tự ý đổi thuật ngữ đã được OWNER chốt.
+- Không suy diễn kết quả kiểm thử: ghi rõ đúng revision/blob đã chạy, từng cổng kiểm tra và mức QA thực tế; PASS của revision cũ không áp dụng cho revision mới.
+- Mọi thay đổi phải bảo toàn dữ liệu gốc và có thể truy vết; tuân thủ quy tắc commit/CI do OWNER đặt ra, không tự kích hoạt CI hoặc mở khóa build.
+- Giao tiếp ngắn gọn, theo từng bước, tối ưu thao tác trên iPhone; nêu rõ tiến độ, bằng chứng, giới hạn và bước kế tiếp. OWNER giữ quyền phê duyệt cuối cùng.
