@@ -191,13 +191,10 @@ jobs:
                                          cwd=str(root_tmp), stdout=subprocess.PIPE,
                                          stderr=subprocess.PIPE, text=True, check=False)
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
-                      diagnostic = check.stderr + "\n" + check.stdout
-                      match = re.search(r"PATCH_GUARDS failed: ([^\r\n]{1,2000})", diagnostic)
-                      if match:
-                          safe_names = re.sub(r"[^A-Za-z0-9 _.,:/()&+\-]", "?", match.group(1))[:900]
-                          print("GATE2_GUARDS_FAIL " + safe_names)
-                      else:
-                          print("GATE2_CHECK_EXIT_" + str(check.returncode))
+                      diagnostic_lines = [line.strip() for line in (check.stderr + "\n" + check.stdout).splitlines() if line.strip()]
+                      safe_detail = diagnostic_lines[-1] if diagnostic_lines else "NO_DIAGNOSTIC"
+                      safe_detail = re.sub(r"[^A-Za-z0-9 _.,:/()&+\-]", "?", safe_detail)[:900]
+                      print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_detail)
                       raise SystemExit(1)
                   try:
                       audit = json.loads(check_report.read_text(encoding="utf-8"))
