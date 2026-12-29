@@ -364,7 +364,7 @@ jobs:
           PY
 
       - name: Publish sanitized Zero-Leak diagnostic report
-        if: always() && hashFiles('${{ runner.temp }}/v74f-quick-zero-leak.json') != ''
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: v74f-quick-zero-leak-${{ github.run_id }}-${{ github.run_attempt }}
