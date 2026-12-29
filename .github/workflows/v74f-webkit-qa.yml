@@ -248,14 +248,15 @@ jobs:
                       with sync_playwright() as p:
                           browser = p.webkit.launch()
                           page = browser.new_page(viewport={"width":390,"height":844}, device_scale_factor=1)
-                          page.on("pageerror", lambda _error: errors.append(1))
+                          page.on("pageerror", lambda error: errors.append(str(error)))
                           page.goto(outputs[0][0].as_uri(), wait_until="load", timeout=20000)
                           page.wait_for_timeout(400)
                           required = ("header", "#globalSearchButton", "#sessionSaveButton", "#exportButton")
                           missing = [selector for selector in required if page.locator(selector).count() == 0]
                           browser.close()
                       if errors:
-                          print("GATE4_PAGEERROR_COUNT_" + str(len(errors)))
+                          safe_page_error = re.sub(r"[^A-Za-z0-9 _.,:/()&+\-]", "?", errors[0])[:320]
+                          print("GATE4_PAGEERROR_COUNT_" + str(len(errors)) + "_" + safe_page_error)
                           raise RuntimeError("WEBKIT_PAGEERROR")
                       if missing:
                           print("GATE4_MISSING_SELECTORS_" + ",".join(missing))
