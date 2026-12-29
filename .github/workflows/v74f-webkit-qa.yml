@@ -248,8 +248,8 @@ jobs:
                       with sync_playwright() as p:
                           browser = p.webkit.launch()
                           page = browser.new_page(viewport={"width":390,"height":844}, device_scale_factor=1)
-                      # Capture only bounded exception text; never log page content or loaded save data.
-                      page.on("pageerror", lambda error: errors.append(str(error)))
+                          # Capture only bounded exception text; never log page content or loaded save data.
+                          page.on("pageerror", lambda error: errors.append(str(error)))
                           page.goto(outputs[0][0].as_uri(), wait_until="load", timeout=20000)
                           page.wait_for_timeout(400)
                           required = ("header", "#globalSearchButton", "#sessionSaveButton", "#exportButton")
