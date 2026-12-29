@@ -6,6 +6,7 @@ name: V7.4f Build, Chromium + WebKit QA, Public Release
 # Builder pin advanced after correcting helper scope; exact output SHA remains enforced.
 # Emit only generated output digest/size before the immutable release gate.
 # Corrected output SHA reflects the bootstrap-scope runtime fix; byte ceiling is unchanged.
+# Syntax diagnostics report only the unexpected token class, never source lines or text.
 
 on:
   push:
