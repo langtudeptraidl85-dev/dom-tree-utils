@@ -244,6 +244,7 @@ jobs:
                   try:
                       from playwright.sync_api import sync_playwright
                       errors = []
+                      missing = []
                       with sync_playwright() as p:
                           browser = p.webkit.launch()
                           page = browser.new_page(viewport={"width":390,"height":844}, device_scale_factor=1)
@@ -251,12 +252,19 @@ jobs:
                           page.goto(outputs[0][0].as_uri(), wait_until="load", timeout=20000)
                           page.wait_for_timeout(400)
                           required = ("header", "#globalSearchButton", "#sessionSaveButton", "#exportButton")
-                          valid_ui = all(page.locator(selector).count() > 0 for selector in required)
+                          missing = [selector for selector in required if page.locator(selector).count() == 0]
                           browser.close()
-                      if errors or not valid_ui:
-                          raise RuntimeError("WEBKIT_RUNTIME_CHECK_FAILED")
-                  except Exception:
+                      if errors:
+                          print("GATE4_PAGEERROR_COUNT_" + str(len(errors)))
+                          raise RuntimeError("WEBKIT_PAGEERROR")
+                      if missing:
+                          print("GATE4_MISSING_SELECTORS_" + ",".join(missing))
+                          raise RuntimeError("WEBKIT_REQUIRED_UI_MISSING")
+                  except Exception as exc:
+                      safe_error = re.sub(r"[^A-Za-z0-9 _.,:/()&+\-]", "?", str(exc))[:240]
+                      print("GATE4_RUNTIME_ERROR_" + type(exc).__name__ + "_" + safe_error)
                       print("GATE 4 SAFARI_WEBKIT FAIL")
+                      raise SystemExit(1)
                       raise SystemExit(1)
                   print("GATE 4 SAFARI_WEBKIT PASS")
                   print("RESULT ALL_GATES_PASS")
