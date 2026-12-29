@@ -1,0 +1,370 @@
+name: V7.4f Quick Python + Zero-Leak Preflight
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: "Optional exact source commit SHA; leave blank for configured source branch HEAD"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v74f-webkit-qa
+  cancel-in-progress: false
+
+jobs:
+  private-build-and-webkit:
+    name: Four isolated gates + exact-SHA artifact publisher
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout public runner only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch private source and execute four gates in runner temp only
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+          SOURCE_OWNER: ${{ vars.SOURCE_OWNER }}
+          SOURCE_REPO: ${{ vars.SOURCE_REPO }}
+          SOURCE_BRANCH: ${{ vars.SOURCE_BRANCH }}
+          SOURCE_STATE_PATH: ${{ vars.SOURCE_STATE_PATH }}
+          SOURCE_PATCH_PATH: ${{ vars.SOURCE_PATCH_PATH }}
+          SOURCE_BASELINE_PATH: ${{ vars.SOURCE_BASELINE_PATH }}
+          SOURCE_FROZEN_BUILDER_PATH: ${{ vars.SOURCE_FROZEN_BUILDER_PATH }}
+          SOURCE_LOOKUP_PATH: ${{ vars.SOURCE_LOOKUP_PATH }}
+          TARGET_SHA: ${{ inputs.target_sha }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          python - <<'PY'
+          import base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
+          from pathlib import Path
+
+          OWNER = os.environ.get("SOURCE_OWNER", "").strip()
+          REPO = os.environ.get("SOURCE_REPO", "").strip()
+          BRANCH = os.environ.get("SOURCE_BRANCH", "").strip()
+          STATE = os.environ.get("SOURCE_STATE_PATH", "").strip()
+          PATCH = os.environ.get("SOURCE_PATCH_PATH", "").strip()
+          BASELINE = os.environ.get("SOURCE_BASELINE_PATH", "").strip()
+          FROZEN = os.environ.get("SOURCE_FROZEN_BUILDER_PATH", "").strip()
+          LOOKUP = os.environ.get("SOURCE_LOOKUP_PATH", "").strip()
+          if not all((OWNER, REPO, BRANCH, STATE, PATCH, BASELINE, FROZEN, LOOKUP)):
+              print("GATE 0 SOURCE_CONFIG FAIL")
+              raise SystemExit(1)
+          EXPECTED_BASELINE = "8fdd2476b19c14a54ad559f367753a02f137cc3c"
+          EXPECTED_FROZEN = "311054286e1bef7b14dc4680afdeefb2f49e48f4"
+          EXPECTED_LOOKUP = "3e6a376461158ed6973f21e0abdbe1ea77f6cab1"
+          LIMIT = 4200000
+          token = os.environ.get("SOURCE_TOKEN", "").strip()
+          if not token:
+              print("GATE 0 SOURCE_AUTH FAIL")
+              raise SystemExit(1)
+
+          def api(path):
+              req = urllib.request.Request(
+                  "https://api.github.com" + path,
+                  headers={"Authorization": "Bearer " + token,
+                           "Accept": "application/vnd.github+json",
+                           "X-GitHub-Api-Version": "2022-11-28",
+                           "User-Agent": "private-v74f-webkit-qa"})
+              try:
+                  with urllib.request.urlopen(req, timeout=40) as response:
+                      raw = response.read(12_000_001)
+              except Exception:
+                  raise RuntimeError("SOURCE_FETCH_FAILED") from None
+              if len(raw) > 12_000_000:
+                  raise RuntimeError("SOURCE_RESPONSE_TOO_LARGE")
+              try:
+                  return json.loads(raw.decode("utf-8"))
+              except Exception:
+                  raise RuntimeError("SOURCE_RESPONSE_INVALID") from None
+
+          def blob_bytes(path, ref, field):
+              enc = urllib.parse.quote(path, safe="/")
+              obj = api(f"/repos/{OWNER}/{REPO}/contents/{enc}?ref={urllib.parse.quote(ref, safe='')}")
+              if obj.get("type") != "file" or not isinstance(obj.get("sha"), str):
+                  raise RuntimeError("SOURCE_FILE_METADATA_INVALID_" + field)
+              expected_git_sha = obj["sha"]
+              # Git Blobs API supports files larger than the Contents API's inline-content limit.
+              blob = api(f"/repos/{OWNER}/{REPO}/git/blobs/{expected_git_sha}")
+              if blob.get("sha") != expected_git_sha or blob.get("encoding") != "base64":
+                  raise RuntimeError("SOURCE_BLOB_METADATA_MISMATCH_" + field)
+              try:
+                  data = base64.b64decode("".join(blob.get("content", "").split()), validate=True)
+              except Exception:
+                  raise RuntimeError("SOURCE_BLOB_BASE64_INVALID_" + field) from None
+              git_sha = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+              if git_sha != expected_git_sha:
+                  raise RuntimeError("SOURCE_BLOB_SHA_MISMATCH_" + field)
+              return data, git_sha
+
+          try:
+              requested = os.environ.get("TARGET_SHA", "").strip()
+              if requested:
+                  if not re.fullmatch(r"[0-9a-fA-F]{40}", requested):
+                      raise RuntimeError("TARGET_SHA_INVALID")
+                  target = requested.lower()
+                  api(f"/repos/{OWNER}/{REPO}/commits/{target}")
+              else:
+                  branch = api(f"/repos/{OWNER}/{REPO}/branches/{urllib.parse.quote(BRANCH, safe='')}")
+                  target = branch.get("commit", {}).get("sha", "")
+                  if not re.fullmatch(r"[0-9a-f]{40}", target):
+                      raise RuntimeError("BRANCH_HEAD_INVALID")
+              state_data, state_blob = blob_bytes(STATE, target, "STATE_JSON")
+              state = json.loads(state_data.decode("utf-8"))
+              patch_pin = state.get("patch_blob_sha")
+              if (state.get("branch") != BRANCH or state.get("active_patch") != PATCH
+                      or not isinstance(patch_pin, str) or not re.fullmatch(r"[0-9a-f]{40}", patch_pin)
+                      or state.get("verified_impl_sha") != "pending"
+                      or state.get("head_sha") != "fc7e424a91cd24796719f0aa6951a0bf916c1f5b"):
+                  raise RuntimeError("STATE_POLICY_OR_PIN_INVALID")
+              if state.get("v74f", {}).get("patch_blob_sha") != patch_pin:
+                  raise RuntimeError("STATE_SHA_MISMATCH_V74F_PATCH_BLOB_SHA")
+              if state.get("lookup", {}).get("blob_sha") != state.get("master_dict_blob"):
+                  raise RuntimeError("STATE_SHA_MISMATCH_LOOKUP_BLOB_SHA")
+
+              baseline, baseline_sha = blob_bytes(BASELINE, state["head_sha"], "BASELINE_HTML")
+              frozen, frozen_sha = blob_bytes(FROZEN, state["head_sha"], "FROZEN_BUILDER")
+              lookup, lookup_sha = blob_bytes(LOOKUP, state["head_sha"], "MASTER_LOOKUP")
+              patch, patch_sha = blob_bytes(PATCH, target, "PATCH_V74F")
+              if baseline_sha != EXPECTED_BASELINE:
+                  raise RuntimeError("WORKFLOW_SHA_MISMATCH_EXPECTED_BASELINE")
+              if frozen_sha != EXPECTED_FROZEN:
+                  raise RuntimeError("WORKFLOW_SHA_MISMATCH_EXPECTED_FROZEN_BUILDER")
+              if lookup_sha != EXPECTED_LOOKUP:
+                  raise RuntimeError("WORKFLOW_SHA_MISMATCH_EXPECTED_MASTER_LOOKUP")
+              if state.get("approved_html_blob") != baseline_sha:
+                  raise RuntimeError("STATE_SHA_MISMATCH_APPROVED_HTML_BLOB")
+              if state.get("master_dict_blob") != lookup_sha:
+                  raise RuntimeError("STATE_SHA_MISMATCH_MASTER_DICT_BLOB")
+              # state.json remains pending; resolve the newest commit touching the active builder.
+              history = api(f"/repos/{OWNER}/{REPO}/commits?path={urllib.parse.quote(PATCH, safe='')}&sha={urllib.parse.quote(BRANCH, safe='')}&per_page=1")
+              if not isinstance(history, list) or not history or not re.fullmatch(r"[0-9a-f]{40}", str(history[0].get("sha", ""))):
+                  raise RuntimeError("SOURCE_BUILDER_COMMIT_NOT_FOUND")
+              latest_builder_commit = history[0]["sha"]
+              commit_meta = api(f"/repos/{OWNER}/{REPO}/commits/{latest_builder_commit}")
+              commit_files = commit_meta.get("files", [])
+              if not any(item.get("filename") == PATCH and item.get("sha") == patch_sha
+                         for item in commit_files if isinstance(item, dict)):
+                  raise RuntimeError("SOURCE_SHA_BUILDER_COMMIT_MISMATCH")
+              print("SOURCE_BUILDER_BLOB_SHA " + patch_sha)
+              print("SOURCE_BUILDER_COMMIT " + latest_builder_commit)
+              print("SOURCE_RESOLUTION PASS")
+
+              root_tmp = Path(tempfile.mkdtemp(prefix="v74f-webkit-", dir=os.environ.get("RUNNER_TEMP")))
+              try:
+                  patch_path = root_tmp / PATCH
+                  baseline_path = root_tmp / BASELINE
+                  frozen_path = root_tmp / FROZEN
+                  lookup_path = root_tmp / LOOKUP
+                  for p, data in ((patch_path, patch), (baseline_path, baseline),
+                                  (frozen_path, frozen), (lookup_path, lookup)):
+                      p.parent.mkdir(parents=True, exist_ok=True)
+                      p.write_bytes(data)
+                  if patch_path.parents[3] != root_tmp:
+                      raise RuntimeError("TEMP_TREE_DEPTH_INVALID")
+
+                  # Recreate the exact frozen V7.4e intermediate from the three SHA-pinned inputs.
+                  intermediate_path = root_tmp / "v74e-intermediate.html"
+                  intermediate_report = root_tmp / "v74e-intermediate.json"
+                  frozen_result = subprocess.run(
+                      [sys.executable, str(frozen_path), "--input", str(baseline_path),
+                       "--lookup", str(lookup_path), "--output", str(intermediate_path),
+                       "--report", str(intermediate_report)],
+                      cwd=str(root_tmp), stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL, check=False)
+                  if (frozen_result.returncode != 0 or not intermediate_path.is_file()
+                          or not intermediate_report.is_file()):
+                      print("GATE2_V74E_INTERMEDIATE_REBUILD_FAIL")
+                      raise SystemExit(1)
+                  print("GATE2_V74E_INTERMEDIATE_REBUILD_PASS")
+
+                  try:
+                      subprocess.run([sys.executable, "-m", "py_compile", str(patch_path)],
+                                     check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                  except Exception:
+                      print("GATE 1 PY_COMPILE FAIL")
+                      raise SystemExit(1)
+                  print("GATE 1 PY_COMPILE PASS")
+
+                  common = [sys.executable, str(patch_path), "--input", str(baseline_path),
+                            "--lookup", str(lookup_path)]
+                  check_report = root_tmp / "check-report.json"
+                  check = subprocess.run(common + ["--check", "--output", str(root_tmp / "check-only.html"),
+                                                   "--report", str(check_report)],
+                                         cwd=str(root_tmp), stdout=subprocess.PIPE,
+                                         stderr=subprocess.PIPE, text=True, check=False)
+                  if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
+                      # Parse only header/nav structure from the independently rebuilt V7.4e HTML.
+                      # Text, comments, scripts, styles and non-allowlisted attributes never enter logs.
+                      from html.parser import HTMLParser
+                      class HeaderNavAudit(HTMLParser):
+                          ALLOWED = re.compile(r"[^A-Za-z0-9 _-]")
+                          VOID = {"area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"}
+                          def __init__(self):
+                              super().__init__(convert_charrefs=True)
+                              self.stack = []
+                              self.active = False
+                              self.suppressed = 0
+                              self.parts = []
+                          def handle_starttag(self, tag, attrs):
+                              tag = tag.lower()
+                              parent_active = self.active
+                              if tag in ("header", "nav") and not parent_active and self.suppressed == 0:
+                                  self.active = True
+                              emitted = self.active and self.suppressed == 0
+                              if tag in ("script", "style"):
+                                  if self.active:
+                                      self.suppressed += 1
+                                  emitted = False
+                              if emitted:
+                                  safe_attrs = []
+                                  for key, value in attrs:
+                                      if key in ("id", "class") and value:
+                                          safe = self.ALLOWED.sub("", value)[:120]
+                                          if safe:
+                                              safe_attrs.append(key + '="' + safe + '"')
+                                  self.parts.append("<" + tag + ((" " + " ".join(safe_attrs)) if safe_attrs else "") + ">")
+                              if tag not in self.VOID:
+                                  self.stack.append((tag, emitted, tag in ("script","style") and self.active))
+                          def handle_startendtag(self, tag, attrs):
+                              self.handle_starttag(tag, attrs)
+                              if tag.lower() not in self.VOID:
+                                  self.handle_endtag(tag)
+                          def handle_endtag(self, tag):
+                              tag = tag.lower()
+                              match = next((i for i in range(len(self.stack)-1, -1, -1) if self.stack[i][0] == tag), None)
+                              if match is None:
+                                  return
+                              popped = self.stack[match:]
+                              del self.stack[match:]
+                              for name, emitted, is_suppressed in reversed(popped):
+                                  if emitted and self.suppressed == 0:
+                                      self.parts.append("</" + name + ">")
+                                  if is_suppressed and self.suppressed:
+                                      self.suppressed -= 1
+                              self.active = any(name in ("header","nav") for name, _, _ in self.stack)
+                          def handle_data(self, data):
+                              pass
+                          def handle_comment(self, data):
+                              pass
+                      def safe_header_nav_detail(path):
+                          try:
+                              parser = HeaderNavAudit()
+                              parser.feed(path.read_text(encoding="utf-8"))
+                              parser.close()
+                              rendered = "".join(parser.parts)
+                              return rendered[:4000] if rendered else "DOM_HEADER_NAV_EMPTY"
+                          except Exception:
+                              return "DOM_HEADER_NAV_PARSE_FAILED"
+                      safe_detail = safe_header_nav_detail(intermediate_path)
+                      diagnostic_text = check.stderr + "\\n" + check.stdout
+                      code_match = re.search(r"ERR_[A-Z0-9_]{1,64}", diagnostic_text)
+                      safe_code = code_match.group(0) if code_match else "ERR_DIAGNOSTIC_UNAVAILABLE"
+                      print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code)
+                      print("GATE2_DOM " + safe_detail)
+                      raise SystemExit(1)
+                  try:
+                      audit = json.loads(check_report.read_text(encoding="utf-8"))
+                      guards = audit.get("guards")
+                      if not isinstance(guards, dict) or len(guards) < 63 or not all(value is True for value in guards.values()):
+                          failed = [str(name) for name, value in guards.items() if value is not True] if isinstance(guards, dict) else ["REPORT_GUARDS_INVALID"]
+                          print("GATE2_GUARDS_FAIL " + re.sub(r"[^A-Za-z0-9 _.,:/()&+\-]", "?", ", ".join(failed))[:900])
+                          raise SystemExit(1)
+                      if audit.get("output_emitted") is not False:
+                          print("GATE2_CHECK_EMITTED_OUTPUT")
+                          raise SystemExit(1)
+                  except SystemExit:
+                      raise
+                  except Exception:
+                      print("GATE2_REPORT_INVALID")
+                      raise SystemExit(1)
+                  print("GATE 2 PATCH_GUARDS_63 PASS")
+
+                  outputs = []
+                  for index in (1, 2):
+                      html_path = root_tmp / f"build-{index}.html"
+                      report_path = root_tmp / f"build-{index}.json"
+                      result = subprocess.run(common + ["--build", "--output", str(html_path),
+                                                        "--report", str(report_path)],
+                                              cwd=str(root_tmp), stdout=subprocess.DEVNULL,
+                                              stderr=subprocess.DEVNULL, check=False)
+                      if result.returncode != 0 or not html_path.is_file() or not report_path.is_file():
+                          print("GATE 3 BUILD_DETERMINISTIC FAIL")
+                          raise SystemExit(1)
+                      raw = html_path.read_bytes()
+                      report = json.loads(report_path.read_text(encoding="utf-8"))
+                      digest = hashlib.sha256(raw).hexdigest()
+                      if (len(raw) >= LIMIT or report.get("sha256") != digest
+                              or report.get("transformed_bytes") != len(raw)
+                              or report.get("deterministic_runs") != 2
+                              or report.get("deterministic_sha256_match") is not True
+                              or report.get("output_emitted") is not True):
+                          print("GATE 3 BUILD_DETERMINISTIC FAIL")
+                          raise SystemExit(1)
+                      leak_markers = tuple(value.encode("utf-8") for value in
+                                            (OWNER, REPO, BRANCH, STATE, PATCH, BASELINE, FROZEN, LOOKUP)
+                                            if value) + (b"/home/runner/", b"v74f-webkit-",
+                                                         b"SOURCE_TOKEN", b"GITHUB_TOKEN")
+                      token_patterns = (rb"gh[pousr]_[A-Za-z0-9_]{20,}",
+                                        rb"github_pat_[A-Za-z0-9_]{20,}",
+                                        rb"Bearer\s+[A-Za-z0-9._~+/-]{20,}")
+                      if (any(marker in raw for marker in leak_markers)
+                              or any(re.search(pattern, raw, re.IGNORECASE) for pattern in token_patterns)
+                              or token.encode("utf-8") in raw):
+                          print("GATE 0 ZERO_LEAK FAIL")
+                          raise SystemExit(1)
+                      outputs.append((html_path, digest))
+                  size1 = outputs[0][0].stat().st_size
+                  size2 = outputs[1][0].stat().st_size
+                  if outputs[0][1] != outputs[1][1] or size1 != size2 or size1 >= LIMIT:
+                      print("GATE 3 BUILD_DETERMINISTIC_SIZE_MISMATCH FAIL")
+                      raise SystemExit(1)
+                  print("GATE 3 BUILD_SIZE_AND_SHA256 PASS")
+                  print("GATE3_ARTIFACT_BYTES " + str(size1))
+                  print("GATE3_ARTIFACT_SHA256 " + outputs[0][1])
+
+                  print("GATE 4 SAFARI_WEBKIT SKIPPED_BY_QUICK_WORKFLOW")
+                  print("RESULT QUICK_PYTHON_AND_ZERO_LEAK_PREFLIGHT_PASS")
+
+              finally:
+                  shutil.rmtree(root_tmp, ignore_errors=True)
+          except SystemExit:
+              raise
+          except Exception as exc:
+              code = str(exc) if re.fullmatch(r"[A-Z0-9_]{1,96}", str(exc)) else "SAFE_FAILURE"
+              print("PREFLIGHT FAIL " + code)
+              raise SystemExit(1)
+          PY
+
+      - name: Publish verified immutable HTML artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Save_Editor_v7.4f-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v74f-publish/Save_Editor_v7.4f.html
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Remove all private temporary files
+        if: always()
+        run: |
+          set -euo pipefail
+          find "${{ runner.temp }}" -maxdepth 1 -type d -name 'v74f-webkit-*' -exec rm -rf -- {} +
+          rm -rf -- "${{ runner.temp }}/v74f-publish"
