@@ -155,6 +155,7 @@ jobs:
               latest_builder_commit = state.get("v74f", {}).get("latest_builder_commit_sha")
               if not isinstance(latest_builder_commit, str) or not re.fullmatch(r"[0-9a-f]{40}", latest_builder_commit):
                   raise RuntimeError("STATE_SHA_INVALID_LATEST_BUILDER_COMMIT_SHA")
+              # Require the exact commit whose changed-file snapshot matches the active builder blob pin.
               commit_meta = api(f"/repos/{OWNER}/{REPO}/commits/{latest_builder_commit}")
               commit_files = commit_meta.get("files", [])
               if not any(item.get("filename") == PATCH and item.get("sha") == patch_sha
