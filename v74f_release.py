@@ -33,6 +33,10 @@ FROZEN_BUILDER_BLOB = "311054286e1bef7b14dc4680afdeefb2f49e48f4"
 EXPECTED_BASELINE_BLOB = "8fdd2476b19c14a54ad559f367753a02f137cc3c"
 EXPECTED_LOOKUP_BLOB = "3e6a376461158ed6973f21e0abdbe1ea77f6cab1"
 MAX_HTML_BYTES = 4200000
+EXPECTED_HTML_BYTES = 3605888
+EXPECTED_HTML_SHA256 = "5b8f192e562bba1c0abcb956d0bf40b0ffa646479207327e453d5b4887dd25d3"
+EXPECTED_PATCH_BLOB = "8121ea81c5dd976d0cc704991270c39d5b5cb229"
+EXPECTED_V74E_HEAD = "fc7e424a91cd24796719f0aa6951a0bf916c1f5b"
 HTML_NAME = "Save_Editor_v7.4f.html"
 TIMEOUT = 45
 
@@ -90,6 +94,34 @@ def api_json(method: str, path: str, bearer: str, payload: dict | None = None) -
 
 def git_blob_sha(data: bytes) -> str:
     return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+
+
+def verify_zero_leak(data: bytes, secrets: tuple[str, ...]) -> None:
+    markers = (b"HMBY-Vietnamese-Translation", b"tools/save-editor/", b"/home/runner/",
+               b"v74f-release-", b"SOURCE_TOKEN", b"GITHUB_TOKEN", b".gh_token")
+    patterns = (rb"gh[pousr]_[A-Za-z0-9_]{20,}", rb"github_pat_[A-Za-z0-9_]{20,}",
+                rb"Bearer\\s+[A-Za-z0-9._~+/-]{20,}")
+    if any(marker in data for marker in markers):
+        raise SafeFailure("ZERO_LEAK_PRIVATE_MARKER")
+    if any(re.search(pattern, data, re.IGNORECASE) for pattern in patterns):
+        raise SafeFailure("ZERO_LEAK_TOKEN_PATTERN")
+    for secret in secrets:
+        if secret and secret.encode("utf-8") in data:
+            raise SafeFailure("ZERO_LEAK_SECRET_MATCH")
+
+
+def verify_public_download(url: str, digest: str, size: int) -> None:
+    if not url.startswith("https://"):
+        raise SafeFailure("PUBLIC_ASSET_URL_INVALID")
+    request = urllib.request.Request(url, headers={"Cache-Control": "no-cache",
+                                                   "User-Agent": "v74f-public-asset-verifier"})
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            payload = response.read(size + 1)
+    except Exception:
+        raise SafeFailure("PUBLIC_ASSET_DOWNLOAD_FAILED") from None
+    if len(payload) != size or hashlib.sha256(payload).hexdigest() != digest:
+        raise SafeFailure("PUBLIC_ASSET_SHA256_OR_SIZE_MISMATCH")
 
 
 def fetch_private_file(path: str, ref: str, source_token: str) -> tuple[bytes, str]:
@@ -220,7 +252,9 @@ def publish_release(html_path: Path, digest: str, size: int, release_token: str,
         matches = [a for a in assets if a.get("name") == HTML_NAME and a.get("size") == size]
         if len(matches) != 1:
             raise SafeFailure("IMMUTABLE_RELEASE_EXISTS_WITHOUT_EXPECTED_ASSET")
-        return str(matches[0].get("browser_download_url", ""))
+        existing_url = str(matches[0].get("browser_download_url", ""))
+        verify_public_download(existing_url, digest, size)
+        return existing_url
 
     release = api_json("POST", f"/repos/{PUBLIC_REPO}/releases", release_token, {
         "tag_name": tag,
@@ -247,7 +281,9 @@ def publish_release(html_path: Path, digest: str, size: int, release_token: str,
         raise SafeFailure("RELEASE_ASSET_RESPONSE_INVALID") from None
     if not isinstance(asset, dict) or asset.get("name") != HTML_NAME or asset.get("size") != size:
         raise SafeFailure("RELEASE_ASSET_VERIFY_FAILED")
-    return str(asset.get("browser_download_url", ""))
+    download_url = str(asset.get("browser_download_url", ""))
+    verify_public_download(download_url, digest, size)
+    return download_url
 
 
 def main() -> int:
@@ -269,8 +305,10 @@ def main() -> int:
         expected_patch_sha = state.get("patch_blob_sha") if isinstance(state, dict) else None
         if (not isinstance(state, dict) or state.get("branch") != PRIVATE_BRANCH
                 or state.get("active_patch") != PATCH_PATH
-                or not isinstance(expected_patch_sha, str)
-                or not re.fullmatch(r"[0-9a-f]{40}", expected_patch_sha)):
+                or expected_patch_sha != EXPECTED_PATCH_BLOB
+                or state.get("head_sha") != EXPECTED_V74E_HEAD
+                or state.get("verified_impl_sha") != "pending"
+                or state.get("v74f", {}).get("patch_blob_sha") != EXPECTED_PATCH_BLOB):
             raise SafeFailure("PRIVATE_STATE_SCOPE_OR_PATCH_PIN_INVALID")
         v74e_head = state.get("head_sha")
         if not isinstance(v74e_head, str) or not re.fullmatch(r"[0-9a-f]{40}", v74e_head):
@@ -329,12 +367,16 @@ def main() -> int:
         print("BUILT_OUTPUT_SHA256 " + digest)
         print("BUILT_OUTPUT_BYTES " + str(len(data)))
         print("BUILT_REPORT_DETERMINISTIC " + str(report.get("deterministic_sha256_match") is True))
-        if (len(data) >= MAX_HTML_BYTES or report.get("sha256") != digest
+        if (len(data) != EXPECTED_HTML_BYTES or digest != EXPECTED_HTML_SHA256
+                or len(data) >= MAX_HTML_BYTES or report.get("sha256") != digest
                 or report.get("transformed_bytes") != len(data)
                 or report.get("deterministic_runs") != 2
                 or report.get("deterministic_sha256_match") is not True
                 or report.get("output_emitted") is not True):
-            raise SafeFailure("BUILT_HTML_HASH_SIZE_OR_DETERMINISM_MISMATCH")
+            raise SafeFailure("BUILT_HTML_EXPECTED_SHA_SIZE_OR_DETERMINISM_MISMATCH")
+        verify_zero_leak(data, (source_token, release_token))
+        print("ZERO_LEAK_SCAN PASS")
+        print("EXPECTED_ARTIFACT_SHA256_AND_BYTES PASS")
 
         print("V74F_STAGE_PLAYWRIGHT_CHROMIUM")
         serve_and_smoke(output, "chromium")
