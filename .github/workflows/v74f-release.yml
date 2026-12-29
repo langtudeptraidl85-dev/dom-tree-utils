@@ -9,6 +9,7 @@ name: V7.4f Build, Chromium + WebKit QA, Public Release
 # Syntax diagnostics report only the unexpected token class, never source lines or text.
 # Syntax classifier is Python-compiled before any private source fetch.
 # Syntax diagnostics are reduced to a bounded character allowlist before public logging.
+# Outer-scope DOM lookup preserves baseline inner scope while making helpers safe.
 
 on:
   push:
