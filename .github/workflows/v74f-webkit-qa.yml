@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   private-build-and-webkit:
-    name: Four isolated gates (no artifacts, no release)
+    name: Four isolated gates + exact-SHA artifact publisher
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -68,6 +68,8 @@ jobs:
           EXPECTED_FROZEN = "311054286e1bef7b14dc4680afdeefb2f49e48f4"
           EXPECTED_LOOKUP = "3e6a376461158ed6973f21e0abdbe1ea77f6cab1"
           LIMIT = 4200000
+          EXPECTED_HTML_BYTES = 3605888
+          EXPECTED_HTML_SHA256 = "5b8f192e562bba1c0abcb956d0bf40b0ffa646479207327e453d5b4887dd25d3"
           token = os.environ.get("SOURCE_TOKEN", "").strip()
           if not token:
               print("GATE 0 SOURCE_AUTH FAIL")
@@ -235,6 +237,19 @@ jobs:
                               or report.get("output_emitted") is not True):
                           print("GATE 3 BUILD_DETERMINISTIC FAIL")
                           raise SystemExit(1)
+                      if len(raw) != EXPECTED_HTML_BYTES or digest != EXPECTED_HTML_SHA256:
+                          print("GATE 3 EXPECTED_ARTIFACT_IDENTITY FAIL")
+                          raise SystemExit(1)
+                      leak_markers = (b"HMBY-Vietnamese-Translation", b"tools/save-editor/",
+                                      b"/home/runner/", b"v74f-webkit-", b"SOURCE_TOKEN", b"GITHUB_TOKEN")
+                      token_patterns = (rb"gh[pousr]_[A-Za-z0-9_]{20,}",
+                                        rb"github_pat_[A-Za-z0-9_]{20,}",
+                                        rb"Bearer\\s+[A-Za-z0-9._~+/-]{20,}")
+                      if (any(marker in raw for marker in leak_markers)
+                              or any(re.search(pattern, raw, re.IGNORECASE) for pattern in token_patterns)
+                              or token.encode("utf-8") in raw):
+                          print("GATE 0 ZERO_LEAK FAIL")
+                          raise SystemExit(1)
                       outputs.append((html_path, digest))
                   if outputs[0][1] != outputs[1][1]:
                       print("GATE 3 BUILD_DETERMINISTIC FAIL")
@@ -270,6 +285,21 @@ jobs:
                       raise SystemExit(1)
                       raise SystemExit(1)
                   print("GATE 4 SAFARI_WEBKIT PASS")
+                  publish_dir = Path(os.environ["RUNNER_TEMP"]) / "v74f-publish"
+                  publish_dir.mkdir(parents=True, exist_ok=True)
+                  publish_path = publish_dir / "Save_Editor_v7.4f.html"
+                  final_bytes = outputs[0][0].read_bytes()
+                  final_sha = hashlib.sha256(final_bytes).hexdigest()
+                  if len(final_bytes) != EXPECTED_HTML_BYTES or final_sha != EXPECTED_HTML_SHA256:
+                      print("ARTIFACT_STAGE_IDENTITY FAIL")
+                      raise SystemExit(1)
+                  publish_path.write_bytes(final_bytes)
+                  staged = publish_path.read_bytes()
+                  if (len(staged) != EXPECTED_HTML_BYTES
+                          or hashlib.sha256(staged).hexdigest() != EXPECTED_HTML_SHA256):
+                      print("ARTIFACT_STAGE_RECHECK FAIL")
+                      raise SystemExit(1)
+                  print("ARTIFACT_STAGE_ZERO_LEAK_AND_SHA256 PASS")
                   print("RESULT ALL_GATES_PASS")
               finally:
                   shutil.rmtree(root_tmp, ignore_errors=True)
@@ -281,8 +311,18 @@ jobs:
               raise SystemExit(1)
           PY
 
+      - name: Publish verified immutable HTML artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Save_Editor_v7.4f-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v74f-publish/Save_Editor_v7.4f.html
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Remove all private temporary files
         if: always()
         run: |
           set -euo pipefail
           find "${{ runner.temp }}" -maxdepth 1 -type d -name 'v74f-webkit-*' -exec rm -rf -- {} +
+          rm -rf -- "${{ runner.temp }}/v74f-publish"
