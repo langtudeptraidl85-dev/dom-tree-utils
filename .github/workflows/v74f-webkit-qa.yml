@@ -218,75 +218,77 @@ jobs:
                   common = [sys.executable, str(patch_path), "--input", str(baseline_path),
                             "--lookup", str(lookup_path)]
                   check_report = root_tmp / "check-report.json"
-                  check = subprocess.run(common + ["--check", "--output", str(root_tmp / "check-only.html"),
+          from html.parser import HTMLParser
+class HeaderNavAudit(HTMLParser):
+    ALLOWED = re.compile(r"[^A-Za-z0-9 _-]")
+    VOID = {"area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"}
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack = []
+        self.active = False
+        self.suppressed = 0
+        self.parts = []
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        parent_active = self.active
+        if tag in ("header", "nav") and not parent_active and self.suppressed == 0:
+            self.active = True
+        emitted = self.active and self.suppressed == 0
+        if tag in ("script", "style"):
+            if self.active:
+                self.suppressed += 1
+            emitted = False
+        if emitted:
+            safe_attrs = []
+            for key, value in attrs:
+                if key in ("id", "class") and value:
+                    safe = self.ALLOWED.sub("", value)[:120]
+                    if safe:
+                        safe_attrs.append(key + '="' + safe + '"')
+            self.parts.append("<" + tag + ((" " + " ".join(safe_attrs)) if safe_attrs else "") + ">")
+        if tag not in self.VOID:
+            self.stack.append((tag, emitted, tag in ("script","style") and self.active))
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        if tag.lower() not in self.VOID:
+            self.handle_endtag(tag)
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        match = next((i for i in range(len(self.stack)-1, -1, -1) if self.stack[i][0] == tag), None)
+        if match is None:
+            return
+        popped = self.stack[match:]
+        del self.stack[match:]
+        for name, emitted, is_suppressed in reversed(popped):
+            if emitted and self.suppressed == 0:
+                self.parts.append("</" + name + ">")
+            if is_suppressed and self.suppressed:
+                self.suppressed -= 1
+        self.active = any(name in ("header","nav") for name, _, _ in self.stack)
+    def handle_data(self, data):
+        pass
+    def handle_comment(self, data):
+        pass
+def safe_header_nav_detail(path):
+    try:
+        parser = HeaderNavAudit()
+        parser.feed(path.read_text(encoding="utf-8"))
+        parser.close()
+        rendered = "".join(parser.parts)
+        return rendered if rendered else "DOM_HEADER_NAV_EMPTY"
+    except Exception:
+        return "DOM_HEADER_NAV_PARSE_FAILED"
+
+
+        check = subprocess.run(common + ["--check", "--output", str(root_tmp / "check-only.html"),
                                                    "--report", str(check_report)],
                                          cwd=str(root_tmp), stdout=subprocess.PIPE,
                                          stderr=subprocess.PIPE, text=True, check=False)
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
                       # Parse only header/nav structure from the independently rebuilt V7.4e HTML.
                       # Text, comments, scripts, styles and non-allowlisted attributes never enter logs.
-                      from html.parser import HTMLParser
-                      class HeaderNavAudit(HTMLParser):
-                          ALLOWED = re.compile(r"[^A-Za-z0-9 _-]")
-                          VOID = {"area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"}
-                          def __init__(self):
-                              super().__init__(convert_charrefs=True)
-                              self.stack = []
-                              self.active = False
-                              self.suppressed = 0
-                              self.parts = []
-                          def handle_starttag(self, tag, attrs):
-                              tag = tag.lower()
-                              parent_active = self.active
-                              if tag in ("header", "nav") and not parent_active and self.suppressed == 0:
-                                  self.active = True
-                              emitted = self.active and self.suppressed == 0
-                              if tag in ("script", "style"):
-                                  if self.active:
-                                      self.suppressed += 1
-                                  emitted = False
-                              if emitted:
-                                  safe_attrs = []
-                                  for key, value in attrs:
-                                      if key in ("id", "class") and value:
-                                          safe = self.ALLOWED.sub("", value)[:120]
-                                          if safe:
-                                              safe_attrs.append(key + '="' + safe + '"')
-                                  self.parts.append("<" + tag + ((" " + " ".join(safe_attrs)) if safe_attrs else "") + ">")
-                              if tag not in self.VOID:
-                                  self.stack.append((tag, emitted, tag in ("script","style") and self.active))
-                          def handle_startendtag(self, tag, attrs):
-                              self.handle_starttag(tag, attrs)
-                              if tag.lower() not in self.VOID:
-                                  self.handle_endtag(tag)
-                          def handle_endtag(self, tag):
-                              tag = tag.lower()
-                              match = next((i for i in range(len(self.stack)-1, -1, -1) if self.stack[i][0] == tag), None)
-                              if match is None:
-                                  return
-                              popped = self.stack[match:]
-                              del self.stack[match:]
-                              for name, emitted, is_suppressed in reversed(popped):
-                                  if emitted and self.suppressed == 0:
-                                      self.parts.append("</" + name + ">")
-                                  if is_suppressed and self.suppressed:
-                                      self.suppressed -= 1
-                              self.active = any(name in ("header","nav") for name, _, _ in self.stack)
-                          def handle_data(self, data):
-                              pass
-                          def handle_comment(self, data):
-                              pass
-                      def safe_header_nav_detail(path):
-                          try:
-                              parser = HeaderNavAudit()
-                              parser.feed(path.read_text(encoding="utf-8"))
-                              parser.close()
-                              rendered = "".join(parser.parts)
-                              return rendered if rendered else "DOM_HEADER_NAV_EMPTY"
-                          except Exception:
-                              return "DOM_HEADER_NAV_PARSE_FAILED"
                       safe_detail = safe_header_nav_detail(intermediate_path)
-                      diagnostic_text = check.stderr + "\\n" + check.stdout
+                      diagnostic_text = check.stderr + "\n" + check.stdout
                       code_match = re.search(r"(ERR_F2_\d{2}) anchor_count=(\d+)", diagnostic_text)
                       safe_code = code_match.group(1) if code_match else "ERR_DIAGNOSTIC_UNAVAILABLE"
                       safe_anchor_count = int(code_match.group(2)) if code_match else None
@@ -296,7 +298,7 @@ jobs:
                       (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
                           json.dumps({"gate":"GATE2","status":"FAIL","exit_code":check.returncode,
                                       "diagnostic_code":safe_code,"anchor_count":safe_anchor_count,"header_nav":safe_detail},
-                                     ensure_ascii=True,separators=(",",":")) + "\\n", encoding="utf-8")
+                                     ensure_ascii=True,separators=(",",":")) + "\n", encoding="utf-8")
                       raise SystemExit(1)
                   try:
                       audit = json.loads(check_report.read_text(encoding="utf-8"))
@@ -314,10 +316,12 @@ jobs:
                       print("GATE2_REPORT_INVALID")
                       raise SystemExit(1)
                   print("GATE 2 PATCH_GUARDS_63 PASS")
+        safe_detail = safe_header_nav_detail(intermediate_path)
+        print("GATE2_DOM " + safe_detail)
                   (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
                       json.dumps({"gate":"GATE2","status":"PASS","diagnostic_code":"NONE",
-                                  "header_nav":"GATE2_DOM_NOT_REQUIRED_ON_PASS"},
-                                 ensure_ascii=True,separators=(",",":")) + "\\n", encoding="utf-8")
+                                  "header_nav":safe_detail},
+                                 ensure_ascii=True,separators=(",",":")) + "\n", encoding="utf-8")
 
                   outputs = []
                   for index in (1, 2):
