@@ -156,7 +156,15 @@ def serve_and_smoke(html_path: Path, browser_name: str) -> None:
             browser = browser_type.launch()
             try:
                 page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
-                page.on("pageerror", lambda error: errors.append("PAGEERROR_" + str(getattr(error, "name", "ERROR"))[:24]))
+                def capture_pageerror(error):
+                    stack = str(getattr(error, "stack", ""))
+                    match = re.search(r":([0-9]{1,7}):([0-9]{1,7})(?:\\)?(?:\\n|$)", stack)
+                    if match:
+                        errors.append("PAGEERROR_" + str(getattr(error, "name", "ERROR"))[:16]
+                                      + "_LINE_" + match.group(1) + "_COL_" + match.group(2))
+                    else:
+                        errors.append("PAGEERROR_" + str(getattr(error, "name", "ERROR"))[:24])
+                page.on("pageerror", capture_pageerror)
                 def capture_console(message):
                     if message.type == "error":
                         lowered = message.text.lower()
