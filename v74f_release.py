@@ -134,6 +134,13 @@ def serve_and_smoke(html_path: Path, browser_name: str) -> None:
     from playwright.sync_api import sync_playwright
 
     class QuietHandler(http.server.SimpleHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.split("?", 1)[0] == "/favicon.ico":
+                self.send_response(204)
+                self.end_headers()
+                return
+            super().do_GET()
+
         def log_message(self, format, *args):
             return
 
@@ -149,8 +156,17 @@ def serve_and_smoke(html_path: Path, browser_name: str) -> None:
             browser = browser_type.launch()
             try:
                 page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
-                page.on("pageerror", lambda error: errors.append("PAGEERROR"))
-                page.on("console", lambda message: errors.append("CONSOLE_ERROR") if message.type == "error" else None)
+                page.on("pageerror", lambda error: errors.append("PAGEERROR_" + str(getattr(error, "name", "ERROR"))[:24]))
+                def capture_console(message):
+                    if message.type == "error":
+                        lowered = message.text.lower()
+                        if "favicon" in lowered:
+                            errors.append("FAVICON_ERROR")
+                        elif "failed to load resource" in lowered:
+                            errors.append("RESOURCE_LOAD_ERROR")
+                        else:
+                            errors.append("CONSOLE_ERROR")
+                page.on("console", capture_console)
                 response = page.goto(url, wait_until="load", timeout=15000)
                 if response is None or response.status != 200:
                     raise SafeFailure("BROWSER_HTTP_LOAD_FAILED")
@@ -159,6 +175,7 @@ def serve_and_smoke(html_path: Path, browser_name: str) -> None:
                 if any(page.locator(selector).count() < 1 for selector in required):
                     raise SafeFailure("BROWSER_REQUIRED_UI_MISSING")
                 if errors:
+                    print("V74F_BROWSER_DIAGNOSTICS " + ",".join(sorted(set(errors))))
                     raise SafeFailure("BROWSER_CONSOLE_OR_PAGEERROR")
             finally:
                 browser.close()
