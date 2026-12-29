@@ -1,4 +1,5 @@
 name: V7.4f Build, Chromium + WebKit QA, Public Release
+# Daily refresh + manual trigger; immutable release asset is published only after all gates pass.
 
 on:
   push:
