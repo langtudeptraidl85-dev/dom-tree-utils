@@ -57,7 +57,7 @@ jobs:
           # Python compiles the complete heredoc before executing any source-resolution or build stage.
           # HeaderNavAudit is script-scoped so diagnostic parsing cannot terminate the Gate 0/1/2 try suite.
           # Gate 2 revalidates the frozen V7.4e transformation against the current pinned V7.4f builder.
-          import base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
+          import base64, hashlib, json, os, re, runpy, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
           from pathlib import Path
 
           OWNER = os.environ.get("SOURCE_OWNER", "").strip()
@@ -179,6 +179,49 @@ jobs:
               except Exception:
                   return "DOM_HEADER_NAV_PARSE_FAILED"
 
+          def safe_openfile_structure(patch_path, intermediate_path):
+              """Return allowlisted structural facts from openFile; never expose source text."""
+              try:
+                  html = intermediate_path.read_text(encoding="utf-8")
+                  builder = runpy.run_path(str(patch_path))
+                  signature = "function openFile(file,preflightResult=null){"
+                  signature_count = html.count(signature)
+                  if signature_count != 1:
+                      return {"signature_count":signature_count,
+                              "tokens":["OPENFILE_SIGNATURE_COUNT_INVALID","OPENFILE_AUDIT_BLOCKED"]}
+                  fn = builder["getfn"](html, "openFile")
+                  reset_start = "document.body.classList.remove('mobile-detail-open');"
+                  reset_end = "if(oldDetail)oldDetail.scrollTop=0;"
+                  reset_start_at = fn.find(reset_start)
+                  reset_end_at = fn.find(reset_end)
+                  confirm_at = fn.find("if(v74fHasUnexportedChanges()&&!window.confirm(")
+                  tokens = ["OPENFILE_SIGNATURE_COUNT_1"]
+                  if "preflightResult=null" in signature and "preflightResult?.rawText" in fn and "preflightResult?.parsed" in fn:
+                      tokens.append("OPENFILE_PREFLIGHT_PARAMETER_PRESENT_AND_USED")
+                  else:
+                      tokens.append("OPENFILE_PREFLIGHT_PARAMETER_INVALID")
+                  if reset_start_at >= 0 and reset_end_at > reset_start_at:
+                      tokens.append("OPENFILE_MOBILE_RESET_BLOCK_PRESENT")
+                  else:
+                      tokens.append("OPENFILE_MOBILE_RESET_BLOCK_INVALID")
+                  if confirm_at > reset_end_at >= 0:
+                      tokens.append("OPENFILE_CONFIRM_AFTER_MOBILE_RESET")
+                  else:
+                      tokens.append("OPENFILE_CONFIRM_NOT_AFTER_MOBILE_RESET")
+                  rollback_ok = ("recordV74eLoadError(reason,'open-file');" in fn
+                                 and "throw error;" in fn
+                                 and not re.search(r"catch\\(error\\)\\{state\\.file=null", fn))
+                  tokens.append("OPENFILE_ROLLBACK_PRESERVED" if rollback_ok else "OPENFILE_ROLLBACK_GUARD_INVALID")
+                  return {"signature_count":signature_count,
+                          "preflight_parameter":"PRESENT_AND_USED" if "OPENFILE_PREFLIGHT_PARAMETER_PRESENT_AND_USED" in tokens else "INVALID",
+                          "mobile_reset_order":"RESET_THEN_CONFIRM" if "OPENFILE_CONFIRM_AFTER_MOBILE_RESET" in tokens else "UNVERIFIED",
+                          "rollback":"PRESERVED" if rollback_ok else "INVALID",
+                          "tokens":tokens}
+              except Exception:
+                  return {"signature_count":None,"preflight_parameter":"UNAVAILABLE",
+                          "mobile_reset_order":"UNVERIFIED","rollback":"UNVERIFIED",
+                          "tokens":["OPENFILE_AUDIT_UNAVAILABLE"]}
+
           try:
               requested = os.environ.get("TARGET_SHA", "").strip()
               if requested:
@@ -281,17 +324,24 @@ jobs:
                       # Parse only header/nav structure from the independently rebuilt V7.4e HTML.
                       # Text, comments, scripts, styles and non-allowlisted attributes never enter logs.
                       safe_detail = safe_header_nav_detail(intermediate_path)
-                      diagnostic_text = check.stderr + "\n" + check.stdout
-                      code_match = re.search(r"(ERR_F2_\d{2}) anchor_count=(\d+)|(ERR_STAGE_F[1-5]A?|ERR_GUARD_[A-Z0-9_]+|ERR_PREFLIGHT_INPUT)", diagnostic_text)
-                      safe_code = (code_match.group(1) or code_match.group(3)) if code_match else "ERR_DIAGNOSTIC_UNAVAILABLE"
-                      safe_anchor_count = int(code_match.group(2)) if code_match and code_match.group(2) else None
-                      print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code +
-                            (" anchor_count=" + str(safe_anchor_count) if safe_anchor_count is not None else ""))
+                      diagnostic_text = check.stderr + "\\n" + check.stdout
+                      # Keep only uppercase diagnostic tokens; never publish raw stdout, stderr or paths.
+                      diagnostic_tokens = sorted(set(re.findall(r"\\b[A-Z][A-Z0-9_]{3,64}\\b", diagnostic_text)))
+                      error_tokens = [item for item in diagnostic_tokens if item.startswith("ERR_")]
+                      safe_code = error_tokens[0] if error_tokens else "ERR_NO_DIAGNOSTIC_TOKEN"
+                      anchor_match = re.search(r"\\banchor_count=(\\d+)\\b", diagnostic_text)
+                      safe_anchor_count = int(anchor_match.group(1)) if anchor_match else None
+                      openfile_structure = safe_openfile_structure(patch_path, intermediate_path)
+                      print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code)
+                      print("GATE2_DIAGNOSTIC_TOKENS " + (",".join(diagnostic_tokens) if diagnostic_tokens else "NONE"))
+                      print("GATE2_OPENFILE_STRUCTURE " + ",".join(openfile_structure["tokens"]))
                       print("GATE2_DOM " + safe_detail)
                       safe_report = {"gate":"GATE2","status":"FAIL","exit_code":check.returncode,
-                                     "diagnostic_code":safe_code,"anchor_count":safe_anchor_count,"header_nav":safe_detail}
+                                     "diagnostic_code":safe_code,"diagnostic_tokens":diagnostic_tokens,
+                                     "anchor_count":safe_anchor_count,"openfile_structure":openfile_structure,
+                                     "header_nav":safe_detail}
                       (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
-                          json.dumps(safe_report, ensure_ascii=True, separators=(",",":")) + "\n",
+                          json.dumps(safe_report, ensure_ascii=True, separators=(",",":")) + "\\n",
                           encoding="utf-8")
                       raise SystemExit(1)
                   try:
@@ -312,9 +362,12 @@ jobs:
                   print("GATE 2 PATCH_GUARDS_63 PASS")
                   safe_detail = safe_header_nav_detail(intermediate_path)
                   print("GATE2_DOM " + safe_detail)
+                  openfile_structure = safe_openfile_structure(patch_path, intermediate_path)
+                  print("GATE2_OPENFILE_STRUCTURE " + ",".join(openfile_structure["tokens"]))
                   safe_report = {"gate":"GATE2","status":"PASS","guards":len(guards),
                                  "v74e_intermediate_rebuilt":True,"zero_leak":"PASS",
-                                 "diagnostic_code":"NONE","anchor_count":None,
+                                 "diagnostic_code":"NONE","diagnostic_tokens":[],
+                                 "anchor_count":None,"openfile_structure":openfile_structure,
                                  "header_nav":safe_detail}
                   (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
                       json.dumps(safe_report, ensure_ascii=True, separators=(",",":")) + "\n",
