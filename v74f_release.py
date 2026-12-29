@@ -312,6 +312,9 @@ def main() -> int:
         data = output.read_bytes()
         digest = hashlib.sha256(data).hexdigest()
         report = json.loads(build_report.read_text(encoding="utf-8"))
+        print("BUILT_OUTPUT_SHA256 " + digest)
+        print("BUILT_OUTPUT_BYTES " + str(len(data)))
+        print("BUILT_REPORT_DETERMINISTIC " + str(report.get("deterministic_sha256_match") is True))
         if (len(data) >= MAX_HTML_BYTES or len(data) != EXPECTED_HTML_BYTES
                 or digest != EXPECTED_HTML_SHA256 or report.get("sha256") != digest
                 or report.get("transformed_bytes") != len(data)
