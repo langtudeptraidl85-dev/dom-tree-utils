@@ -11,6 +11,7 @@ name: V7.4f Build, Chromium + WebKit QA, Public Release
 # Syntax diagnostics are reduced to a bounded character allowlist before public logging.
 # Outer-scope DOM lookup preserves baseline inner scope while making helpers safe.
 # F3 lookup injection is anchored to the inner DOM helper; outer alias remains available to extensions.
+# Guard assertion now matches the generated outer-alias bootstrap order.
 
 on:
   push:
