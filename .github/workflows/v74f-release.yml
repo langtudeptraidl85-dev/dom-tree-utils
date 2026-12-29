@@ -12,6 +12,7 @@ name: V7.4f Build, Chromium + WebKit QA, Public Release
 # Outer-scope DOM lookup preserves baseline inner scope while making helpers safe.
 # F3 lookup injection is anchored to the inner DOM helper; outer alias remains available to extensions.
 # Guard assertion now matches the generated outer-alias bootstrap order.
+# Static-check failures expose only allowlisted guard labels, not source text.
 
 on:
   push:
