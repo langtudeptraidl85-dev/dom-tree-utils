@@ -191,6 +191,21 @@ jobs:
                   if patch_path.parents[3] != root_tmp:
                       raise RuntimeError("TEMP_TREE_DEPTH_INVALID")
 
+                  # Recreate the exact frozen V7.4e intermediate from the three SHA-pinned inputs.
+                  intermediate_path = root_tmp / "v74e-intermediate.html"
+                  intermediate_report = root_tmp / "v74e-intermediate.json"
+                  frozen_result = subprocess.run(
+                      [sys.executable, str(frozen_path), "--input", str(baseline_path),
+                       "--lookup", str(lookup_path), "--output", str(intermediate_path),
+                       "--report", str(intermediate_report)],
+                      cwd=str(root_tmp), stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL, check=False)
+                  if (frozen_result.returncode != 0 or not intermediate_path.is_file()
+                          or not intermediate_report.is_file()):
+                      print("GATE2_V74E_INTERMEDIATE_REBUILD_FAIL")
+                      raise SystemExit(1)
+                  print("GATE2_V74E_INTERMEDIATE_REBUILD_PASS")
+
                   try:
                       subprocess.run([sys.executable, "-m", "py_compile", str(patch_path)],
                                      check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -207,11 +222,74 @@ jobs:
                                          cwd=str(root_tmp), stdout=subprocess.PIPE,
                                          stderr=subprocess.PIPE, text=True, check=False)
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
-                      diagnostic_text = check.stderr + "\n" + check.stdout
+                      # Parse only header/nav structure from the independently rebuilt V7.4e HTML.
+                      # Text, comments, scripts, styles and non-allowlisted attributes never enter logs.
+                      from html.parser import HTMLParser
+                      class HeaderNavAudit(HTMLParser):
+                          ALLOWED = re.compile(r"[^A-Za-z0-9 _-]")
+                          VOID = {"area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"}
+                          def __init__(self):
+                              super().__init__(convert_charrefs=True)
+                              self.stack = []
+                              self.active = False
+                              self.suppressed = 0
+                              self.parts = []
+                          def handle_starttag(self, tag, attrs):
+                              tag = tag.lower()
+                              parent_active = self.active
+                              if tag in ("header", "nav") and not parent_active and self.suppressed == 0:
+                                  self.active = True
+                              emitted = self.active and self.suppressed == 0
+                              if tag in ("script", "style"):
+                                  if self.active:
+                                      self.suppressed += 1
+                                  emitted = False
+                              if emitted:
+                                  safe_attrs = []
+                                  for key, value in attrs:
+                                      if key in ("id", "class") and value:
+                                          safe = self.ALLOWED.sub("", value)[:120]
+                                          if safe:
+                                              safe_attrs.append(key + '="' + safe + '"')
+                                  self.parts.append("<" + tag + ((" " + " ".join(safe_attrs)) if safe_attrs else "") + ">")
+                              if tag not in self.VOID:
+                                  self.stack.append((tag, emitted, tag in ("script","style") and self.active))
+                          def handle_startendtag(self, tag, attrs):
+                              self.handle_starttag(tag, attrs)
+                              if tag.lower() not in self.VOID:
+                                  self.handle_endtag(tag)
+                          def handle_endtag(self, tag):
+                              tag = tag.lower()
+                              match = next((i for i in range(len(self.stack)-1, -1, -1) if self.stack[i][0] == tag), None)
+                              if match is None:
+                                  return
+                              popped = self.stack[match:]
+                              del self.stack[match:]
+                              for name, emitted, is_suppressed in reversed(popped):
+                                  if emitted and self.suppressed == 0:
+                                      self.parts.append("</" + name + ">")
+                                  if is_suppressed and self.suppressed:
+                                      self.suppressed -= 1
+                              self.active = any(name in ("header","nav") for name, _, _ in self.stack)
+                          def handle_data(self, data):
+                              pass
+                          def handle_comment(self, data):
+                              pass
+                      def safe_header_nav_detail(path):
+                          try:
+                              parser = HeaderNavAudit()
+                              parser.feed(path.read_text(encoding="utf-8"))
+                              parser.close()
+                              rendered = "".join(parser.parts)
+                              return rendered[:4000] if rendered else "DOM_HEADER_NAV_EMPTY"
+                          except Exception:
+                              return "DOM_HEADER_NAV_PARSE_FAILED"
+                      safe_detail = safe_header_nav_detail(intermediate_path)
+                      diagnostic_text = check.stderr + "\\n" + check.stdout
                       code_match = re.search(r"ERR_[A-Z0-9_]{1,64}", diagnostic_text)
                       safe_code = code_match.group(0) if code_match else "ERR_DIAGNOSTIC_UNAVAILABLE"
                       print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code)
-                      print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_detail)
+                      print("GATE2_DOM " + safe_detail)
                       raise SystemExit(1)
                   try:
                       audit = json.loads(check_report.read_text(encoding="utf-8"))
