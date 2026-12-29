@@ -164,15 +164,8 @@ def serve_and_smoke(html_path: Path, browser_name: str) -> None:
                         errors.append("PAGEERROR_UNDEFINED_SYMBOL_" + symbol.group(1))
                         return
                     if str(getattr(error, "name", "")) == "SyntaxError":
-                        lowered_message = message_text.lower()
-                        if "unexpected token" in lowered_message:
-                            token_match = re.search(r"unexpected token (.+)$", message_text, re.IGNORECASE)
-                            token_name = token_match.group(1)[:24] if token_match else "UNKNOWN"
-                            errors.append("PAGEERROR_SYNTAX_UNEXPECTED_TOKEN_" + token_name)
-                        elif "unexpected end" in lowered_message:
-                            errors.append("PAGEERROR_SYNTAX_UNEXPECTED_END")
-                        else:
-                            errors.append("PAGEERROR_SYNTAX")
+                        safe_message = re.sub(r"[^A-Za-z0-9_$ .'-]", "", message_text)[:100].strip().replace(" ", "_")
+                        errors.append("PAGEERROR_SYNTAX_" + (safe_message or "UNKNOWN"))
                         return
                     match = re.search(r":([0-9]{1,7}):([0-9]{1,7})", stack)
                     if match:
