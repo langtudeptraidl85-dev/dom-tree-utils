@@ -89,18 +89,23 @@ jobs:
               except Exception:
                   raise RuntimeError("SOURCE_RESPONSE_INVALID") from None
 
-          def blob_bytes(path, ref):
+          def blob_bytes(path, ref, field):
               enc = urllib.parse.quote(path, safe="/")
               obj = api(f"/repos/{OWNER}/{REPO}/contents/{enc}?ref={urllib.parse.quote(ref, safe='')}")
               if obj.get("type") != "file" or not isinstance(obj.get("sha"), str):
-                  raise RuntimeError("SOURCE_FILE_INVALID")
+                  raise RuntimeError("SOURCE_FILE_METADATA_INVALID_" + field)
+              expected_git_sha = obj["sha"]
+              # Git Blobs API supports files larger than the Contents API's inline-content limit.
+              blob = api(f"/repos/{OWNER}/{REPO}/git/blobs/{expected_git_sha}")
+              if blob.get("sha") != expected_git_sha or blob.get("encoding") != "base64":
+                  raise RuntimeError("SOURCE_BLOB_METADATA_MISMATCH_" + field)
               try:
-                  data = base64.b64decode("".join(obj.get("content", "").split()), validate=True)
+                  data = base64.b64decode("".join(blob.get("content", "").split()), validate=True)
               except Exception:
-                  raise RuntimeError("SOURCE_BASE64_INVALID") from None
+                  raise RuntimeError("SOURCE_BLOB_BASE64_INVALID_" + field) from None
               git_sha = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\\0" + data).hexdigest()
-              if git_sha != obj["sha"]:
-                  raise RuntimeError("SOURCE_BLOB_SHA_MISMATCH")
+              if git_sha != expected_git_sha:
+                  raise RuntimeError("SOURCE_BLOB_SHA_MISMATCH_" + field)
               return data, git_sha
 
           try:
@@ -115,7 +120,7 @@ jobs:
                   target = branch.get("commit", {}).get("sha", "")
                   if not re.fullmatch(r"[0-9a-f]{40}", target):
                       raise RuntimeError("BRANCH_HEAD_INVALID")
-              state_data, state_blob = blob_bytes(STATE, target)
+              state_data, state_blob = blob_bytes(STATE, target, "STATE_JSON")
               state = json.loads(state_data.decode("utf-8"))
               patch_pin = state.get("patch_blob_sha")
               if (state.get("branch") != BRANCH or state.get("active_patch") != PATCH
@@ -123,16 +128,35 @@ jobs:
                       or state.get("verified_impl_sha") != "pending"
                       or state.get("head_sha") != "fc7e424a91cd24796719f0aa6951a0bf916c1f5b"):
                   raise RuntimeError("STATE_POLICY_OR_PIN_INVALID")
+              if state.get("v74f", {}).get("patch_blob_sha") != patch_pin:
+                  raise RuntimeError("STATE_SHA_MISMATCH_V74F_PATCH_BLOB_SHA")
+              if state.get("lookup", {}).get("blob_sha") != state.get("master_dict_blob"):
+                  raise RuntimeError("STATE_SHA_MISMATCH_LOOKUP_BLOB_SHA")
 
-              baseline, baseline_sha = blob_bytes(BASELINE, state["head_sha"])
-              frozen, frozen_sha = blob_bytes(FROZEN, state["head_sha"])
-              lookup, lookup_sha = blob_bytes(LOOKUP, state["head_sha"])
-              patch, patch_sha = blob_bytes(PATCH, target)
-              if (baseline_sha != EXPECTED_BASELINE or frozen_sha != EXPECTED_FROZEN
-                      or lookup_sha != EXPECTED_LOOKUP or patch_sha != patch_pin
-                      or state.get("approved_html_blob") != baseline_sha
-                      or state.get("master_dict_blob") != lookup_sha):
-                  raise RuntimeError("PIN_VALIDATION_FAILED")
+              baseline, baseline_sha = blob_bytes(BASELINE, state["head_sha"], "BASELINE_HTML")
+              frozen, frozen_sha = blob_bytes(FROZEN, state["head_sha"], "FROZEN_BUILDER")
+              lookup, lookup_sha = blob_bytes(LOOKUP, state["head_sha"], "MASTER_LOOKUP")
+              patch, patch_sha = blob_bytes(PATCH, target, "PATCH_V74F")
+              if baseline_sha != EXPECTED_BASELINE:
+                  raise RuntimeError("WORKFLOW_SHA_MISMATCH_EXPECTED_BASELINE")
+              if frozen_sha != EXPECTED_FROZEN:
+                  raise RuntimeError("WORKFLOW_SHA_MISMATCH_EXPECTED_FROZEN_BUILDER")
+              if lookup_sha != EXPECTED_LOOKUP:
+                  raise RuntimeError("WORKFLOW_SHA_MISMATCH_EXPECTED_MASTER_LOOKUP")
+              if state.get("approved_html_blob") != baseline_sha:
+                  raise RuntimeError("STATE_SHA_MISMATCH_APPROVED_HTML_BLOB")
+              if state.get("master_dict_blob") != lookup_sha:
+                  raise RuntimeError("STATE_SHA_MISMATCH_MASTER_DICT_BLOB")
+              if patch_sha != patch_pin:
+                  raise RuntimeError("STATE_SHA_MISMATCH_PATCH_BLOB_SHA")
+              latest_builder_commit = state.get("v74f", {}).get("latest_builder_commit_sha")
+              if not isinstance(latest_builder_commit, str) or not re.fullmatch(r"[0-9a-f]{40}", latest_builder_commit):
+                  raise RuntimeError("STATE_SHA_INVALID_LATEST_BUILDER_COMMIT_SHA")
+              commit_meta = api(f"/repos/{OWNER}/{REPO}/commits/{latest_builder_commit}")
+              commit_files = commit_meta.get("files", [])
+              if not any(item.get("filename") == PATCH and item.get("sha") == patch_sha
+                         for item in commit_files if isinstance(item, dict)):
+                  raise RuntimeError("STATE_SHA_MISMATCH_LATEST_BUILDER_COMMIT_SHA")
               print("SOURCE_RESOLUTION PASS")
 
               root_tmp = Path(tempfile.mkdtemp(prefix="v74f-webkit-", dir=os.environ.get("RUNNER_TEMP")))
@@ -229,7 +253,7 @@ jobs:
           except SystemExit:
               raise
           except Exception as exc:
-              code = str(exc) if str(exc).isupper() and re.fullmatch(r"[A-Z0-9_]{1,64}", str(exc)) else "SAFE_FAILURE"
+              code = str(exc) if re.fullmatch(r"[A-Z0-9_]{1,96}", str(exc)) else "SAFE_FAILURE"
               print("PREFLIGHT FAIL " + code)
               raise SystemExit(1)
           PY
