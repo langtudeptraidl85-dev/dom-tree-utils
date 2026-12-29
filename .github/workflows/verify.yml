@@ -41,6 +41,8 @@ on:
       - "ci_shards.py"
       - "source_bridge.py"
       - "auto_manifest_sync.py"
+      - "v74f_release.py"
+      - ".github/workflows/v74f-release.yml"
       - "docs/**"
   workflow_dispatch:
 concurrency:
