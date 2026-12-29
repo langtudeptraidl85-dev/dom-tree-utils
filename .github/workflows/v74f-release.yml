@@ -8,6 +8,7 @@ name: V7.4f Build, Chromium + WebKit QA, Public Release
 # Corrected output SHA reflects the bootstrap-scope runtime fix; byte ceiling is unchanged.
 # Syntax diagnostics report only the unexpected token class, never source lines or text.
 # Syntax classifier is Python-compiled before any private source fetch.
+# Syntax diagnostics are reduced to a bounded character allowlist before public logging.
 
 on:
   push:
