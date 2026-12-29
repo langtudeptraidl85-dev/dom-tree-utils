@@ -244,7 +244,7 @@ jobs:
                                       b"/home/runner/", b"v74f-webkit-", b"SOURCE_TOKEN", b"GITHUB_TOKEN")
                       token_patterns = (rb"gh[pousr]_[A-Za-z0-9_]{20,}",
                                         rb"github_pat_[A-Za-z0-9_]{20,}",
-                                        rb"Bearer\\s+[A-Za-z0-9._~+/-]{20,}")
+                                        rb"Bearer\s+[A-Za-z0-9._~+/-]{20,}")
                       if (any(marker in raw for marker in leak_markers)
                               or any(re.search(pattern, raw, re.IGNORECASE) for pattern in token_patterns)
                               or token.encode("utf-8") in raw):
