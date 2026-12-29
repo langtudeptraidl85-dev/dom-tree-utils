@@ -55,6 +55,7 @@ jobs:
           set +x
           python - <<'PY'
           # Python compiles the complete heredoc before executing any source-resolution or build stage.
+          # HeaderNavAudit is script-scoped so diagnostic parsing cannot terminate the Gate 0/1/2 try suite.
           import base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
           from pathlib import Path
 
