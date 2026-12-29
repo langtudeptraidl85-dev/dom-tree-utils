@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: v74f-webkit-qa
@@ -281,7 +282,7 @@ jobs:
                               parser.feed(path.read_text(encoding="utf-8"))
                               parser.close()
                               rendered = "".join(parser.parts)
-                              return rendered[:4000] if rendered else "DOM_HEADER_NAV_EMPTY"
+                              return rendered if rendered else "DOM_HEADER_NAV_EMPTY"
                           except Exception:
                               return "DOM_HEADER_NAV_PARSE_FAILED"
                       safe_detail = safe_header_nav_detail(intermediate_path)
@@ -290,6 +291,10 @@ jobs:
                       safe_code = code_match.group(0) if code_match else "ERR_DIAGNOSTIC_UNAVAILABLE"
                       print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code)
                       print("GATE2_DOM " + safe_detail)
+                      (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
+                          json.dumps({"gate":"GATE2","status":"FAIL","exit_code":check.returncode,
+                                      "diagnostic_code":safe_code,"header_nav":safe_detail},
+                                     ensure_ascii=True,separators=(",",":")) + "\\n", encoding="utf-8")
                       raise SystemExit(1)
                   try:
                       audit = json.loads(check_report.read_text(encoding="utf-8"))
@@ -307,6 +312,10 @@ jobs:
                       print("GATE2_REPORT_INVALID")
                       raise SystemExit(1)
                   print("GATE 2 PATCH_GUARDS_63 PASS")
+                  (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
+                      json.dumps({"gate":"GATE2","status":"PASS","diagnostic_code":"NONE",
+                                  "header_nav":"GATE2_DOM_NOT_REQUIRED_ON_PASS"},
+                                 ensure_ascii=True,separators=(",",":")) + "\\n", encoding="utf-8")
 
                   outputs = []
                   for index in (1, 2):
@@ -416,6 +425,24 @@ jobs:
           path: ${{ runner.temp }}/v74f-publish/Save_Editor_v7.4f.html
           if-no-files-found: error
           retention-days: 90
+
+      - name: Publish latest Gate 2 report to fixed GitHub Issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          report="${{ runner.temp }}/v74f-quick-zero-leak.json"
+          if [ ! -s "$report" ]; then
+            printf '%s\n' '{"gate":"GATE2","status":"REPORT_UNAVAILABLE","diagnostic_code":"GATE2_REPORT_NOT_EMITTED","header_nav":"GATE2_DOM_UNAVAILABLE"}' > "$report"
+          fi
+          title='[Zero-Leak Diagnostic] Latest Gate 2 Report'
+          issue="$(gh issue list --state all --limit 100 --json number,title --jq '.[] | select(.title == "[Zero-Leak Diagnostic] Latest Gate 2 Report") | .number' | head -n 1)"
+          if [ -z "$issue" ]; then
+            gh issue create --title "$title" --body-file "$report"
+          else
+            gh issue edit "$issue" --body-file "$report"
+          fi
 
       - name: Remove all private temporary files
         if: always()
