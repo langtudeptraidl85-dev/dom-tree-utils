@@ -324,12 +324,12 @@ jobs:
                       # Parse only header/nav structure from the independently rebuilt V7.4e HTML.
                       # Text, comments, scripts, styles and non-allowlisted attributes never enter logs.
                       safe_detail = safe_header_nav_detail(intermediate_path)
-                      diagnostic_text = check.stderr + "\\n" + check.stdout
+                      diagnostic_text = check.stderr + "\n" + check.stdout
                       # Keep only uppercase diagnostic tokens; never publish raw stdout, stderr or paths.
-                      diagnostic_tokens = sorted(set(re.findall(r"\b[A-Z][A-Z0-9_]{3,64}\\b", diagnostic_text)))
+                      diagnostic_tokens = sorted(set(re.findall(r"\b[A-Z][A-Z0-9_]{3,64}\b", diagnostic_text)))
                       error_tokens = [item for item in diagnostic_tokens if item.startswith("ERR_")]
                       safe_code = error_tokens[0] if error_tokens else "ERR_NO_DIAGNOSTIC_TOKEN"
-                      anchor_match = re.search(r"\banchor_count=(\\d+)\\b", diagnostic_text)
+                      anchor_match = re.search(r"\banchor_count=(\d+)\b", diagnostic_text)
                       safe_anchor_count = int(anchor_match.group(1)) if anchor_match else None
                       openfile_structure = safe_openfile_structure(patch_path, intermediate_path)
                       print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code)
