@@ -3,6 +3,7 @@ name: V7.4f Build, Chromium + WebKit QA, Public Release
 # Browser smoke harness reports allow-listed error classes only; favicon probe is answered locally.
 # Browser exception diagnostics expose only line/column, never exception text or page content.
 # Undefined-symbol diagnostics are limited to a single identifier; no exception text is logged.
+# Builder pin advanced after correcting helper scope; exact output SHA remains enforced.
 
 on:
   push:
