@@ -100,7 +100,7 @@ def verify_zero_leak(data: bytes, secrets: tuple[str, ...]) -> None:
     markers = (b"HMBY-Vietnamese-Translation", b"tools/save-editor/", b"/home/runner/",
                b"v74f-release-", b"SOURCE_TOKEN", b"GITHUB_TOKEN", b".gh_token")
     patterns = (rb"gh[pousr]_[A-Za-z0-9_]{20,}", rb"github_pat_[A-Za-z0-9_]{20,}",
-                rb"Bearer\\s+[A-Za-z0-9._~+/-]{20,}")
+                rb"Bearer\s+[A-Za-z0-9._~+/-]{20,}")
     if any(marker in data for marker in markers):
         raise SafeFailure("ZERO_LEAK_PRIVATE_MARKER")
     if any(re.search(pattern, data, re.IGNORECASE) for pattern in patterns):
