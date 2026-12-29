@@ -252,6 +252,7 @@ jobs:
                           page.on("pageerror", lambda error: errors.append(str(error)))
                           page.goto(outputs[0][0].as_uri(), wait_until="load", timeout=20000)
                           page.wait_for_timeout(400)
+                          # Smoke-test the primary iPhone-width workspace controls after the private build.
                           required = ("header", "#globalSearchButton", "#sessionSaveButton", "#exportButton")
                           missing = [selector for selector in required if page.locator(selector).count() == 0]
                           browser.close()
