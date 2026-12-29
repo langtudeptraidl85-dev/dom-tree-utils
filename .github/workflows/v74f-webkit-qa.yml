@@ -1,6 +1,9 @@
 name: V7.4f Private Build + Safari WebKit QA
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       target_sha:
@@ -156,7 +159,7 @@ jobs:
               commit_files = commit_meta.get("files", [])
               if not any(item.get("filename") == PATCH and item.get("sha") == patch_sha
                          for item in commit_files if isinstance(item, dict)):
-                  raise RuntimeError("STATE_SHA_MISMATCH_LATEST_BUILDER_COMMIT_SHA")
+                  raise RuntimeError("STATE_SHA_BUILDER_COMMIT")
               print("SOURCE_RESOLUTION PASS")
 
               root_tmp = Path(tempfile.mkdtemp(prefix="v74f-webkit-", dir=os.environ.get("RUNNER_TEMP")))
