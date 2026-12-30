@@ -138,7 +138,7 @@ jobs:
                       "pins": PINS,
                       "state_checks": checks,
                       "frozen_exit_code": frozen_run.returncode,
-                      "private_branch_head_at_run72": "NOT_CAPTURED_IN_RUN72_LOG",
+                      "private_branch_head_at_run72": "24aec02ada6f2b92860f1deb8a87eeae74a00087",
                       "observed_current_branch_head": observed_current_branch_head,
                   }
                   report_path.write_text(json.dumps(report, separators=(",", ":")) + "\n", encoding="utf-8")
@@ -198,7 +198,7 @@ jobs:
                       "public_run72_head_sha": "e3129607289bd2294a9d856e353406625261734f",
                       "public_workflow_blob": "ee2030cfb47f37e2b56e556765f4318841b16362",
                       "private_builder_commit": "34aeed98351c023a28c28b69387169f7ecc16e65",
-                      "private_branch_head_at_run72": "NOT_CAPTURED_IN_RUN72_LOG",
+                      "private_branch_head_at_run72": "24aec02ada6f2b92860f1deb8a87eeae74a00087",
                       "observed_current_branch_head": observed_current_branch_head,
                       "pins": PINS,
                   },
