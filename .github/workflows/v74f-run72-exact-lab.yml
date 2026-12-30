@@ -186,6 +186,7 @@ jobs:
                           "expected_newline": _lab_newline_kind(old),
                           "candidate_found": candidate is not None,
                           "candidate_start_char": candidate_start,
+                      "candidate_start_byte": len(source[:candidate_start].encode("utf-8")) if candidate_start >= 0 else -1,
                       }
                       if candidate is not None:
                           actual_bytes = candidate.encode("utf-8")
@@ -272,7 +273,7 @@ jobs:
                           item = json.loads(line[len("REPLACE_ONCE_FP "):])
                           allowed = {"event","label_sha256","anchor_count","expected_anchor_bytes",
                                      "expected_anchor_sha256","expected_newline","candidate_found",
-                                     "candidate_start_char","candidate_bytes","candidate_sha256",
+                                     "candidate_start_char","candidate_start_byte","candidate_bytes","candidate_sha256",
                                      "candidate_newline","first_diff_byte",
                                      "expected_codepoints_near_diff","actual_codepoints_near_diff"}
                           if set(item).issubset(allowed) and item.get("event") == "REPLACE_ONCE_MISS":
