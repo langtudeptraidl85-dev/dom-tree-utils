@@ -291,7 +291,8 @@ jobs:
                       diagnostic_lines = str(exc).splitlines()
                       fp = next((line for line in diagnostic_lines if line.startswith("F2_01_FP ")), None)
                       pattern = (r"F2_01_FP intermediate_sha256=([0-9a-f]{64}) intermediate_bytes=(\d+) "
-                                 r"appbar_sha256=([0-9a-f]{64}) appbar_bytes=(\d+) appbar_start=(-?\d+) "
+                                 r"appbar_sha256=([0-9a-f]{64}) appbar_bytes=(\d+) "
+                                 r"expected_sha256=([0-9a-f]{64}) expected_bytes=(\d+) appbar_start=(-?\d+) "
                                  r"first_diff_offset=(-?\d+) expected_char_code=(-?\d+) actual_char_code=(-?\d+)")
                       parsed = re.fullmatch(pattern, fp or "")
                       if parsed:
@@ -299,8 +300,9 @@ jobs:
                           f2_fingerprint = {"status":"NUMERIC_FINGERPRINT",
                               "intermediate_sha256":v[0],"intermediate_bytes":int(v[1]),
                               "appbar_sha256":v[2],"appbar_bytes":int(v[3]),
-                              "appbar_start":int(v[4]),"first_diff_offset":int(v[5]),
-                              "expected_char_code":int(v[6]),"actual_char_code":int(v[7])}
+                              "expected_sha256":v[4],"expected_bytes":int(v[5]),
+                              "appbar_start":int(v[6]),"first_diff_offset":int(v[7]),
+                              "expected_char_code":int(v[8]),"actual_char_code":int(v[9])}
                       else:
                           f2_fingerprint = {"status":"FINGERPRINT_UNPARSED"}
                   after = measure(measured_html)
@@ -318,9 +320,9 @@ jobs:
                           "independent_stage_topbar_call":independent_call,
                           "measured_openfile":after,"f2_01_fingerprint":f2_fingerprint,
                           "diagnostic_parser_tests":{
-                              "correct_f2_classifier_accepts_err_f2_01":bool(re.fullmatch(r"ERR_F2_\\d{2} anchor_count=\\d+( marker_count=\\d+)?","ERR_F2_01 anchor_count=0")),
+                              "correct_f2_classifier_accepts_err_f2_01":bool(re.fullmatch(r"ERR_F2_\d{2} anchor_count=\d+( marker_count=\d+)?","ERR_F2_01 anchor_count=0")),
                               "overescaped_f2_classifier_accepts_err_f2_01":bool(re.fullmatch(r"ERR_F2_\\\\d{2} anchor_count=\\\\d+( marker_count=\\\\d+)?","ERR_F2_01 anchor_count=0")),
-                              "fingerprint_schema_accepts_expected_fields":bool(re.fullmatch(r"F2_01_FP intermediate_sha256=[0-9a-f]{64} intermediate_bytes=\\d+ appbar_sha256=[0-9a-f]{64} appbar_bytes=\\d+ expected_sha256=[0-9a-f]{64} expected_bytes=\\d+ appbar_start=-?\\d+ first_diff_offset=-?\\d+ expected_char_code=-?\\d+ actual_char_code=-?\\d+","F2_01_FP intermediate_sha256="+"0"*64+" intermediate_bytes=1 appbar_sha256="+"0"*64+" appbar_bytes=1 expected_sha256="+"0"*64+" expected_bytes=1 appbar_start=0 first_diff_offset=0 expected_char_code=1 actual_char_code=1"))
+                              "fingerprint_schema_accepts_expected_fields":bool(re.fullmatch(r"F2_01_FP intermediate_sha256=[0-9a-f]{64} intermediate_bytes=\d+ appbar_sha256=[0-9a-f]{64} appbar_bytes=\d+ expected_sha256=[0-9a-f]{64} expected_bytes=\d+ appbar_start=-?\d+ first_diff_offset=-?\d+ expected_char_code=-?\d+ actual_char_code=-?\d+","F2_01_FP intermediate_sha256="+"0"*64+" intermediate_bytes=1 appbar_sha256="+"0"*64+" appbar_bytes=1 expected_sha256="+"0"*64+" expected_bytes=1 appbar_start=0 first_diff_offset=0 expected_char_code=1 actual_char_code=1"))
                           },
                           "tokens":["OPENFILE_PRE_F2_"+before["status"],
                                     "OPENFILE_"+boundary+"_"+after["status"],
