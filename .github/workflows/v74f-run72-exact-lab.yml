@@ -45,6 +45,8 @@ jobs:
           import base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
           from pathlib import Path
 
+          PRIVATE_HEAD = "24aec02ada6f2b92860f1deb8a87eeae74a00087"
+          BUILDER_COMMIT = "34aeed98351c023a28c28b69387169f7ecc16e65"
           PINS = {
               "builder": "a389bd47e6680a98c3ee07d8417478ed9a8acac6",
               "state": "21d68978f0baff0c5af9a5d8ccfc12ebbce61944",
@@ -107,8 +109,24 @@ jobs:
           if not all(checks.values()):
               raise SystemExit("LAB_STATE_PIN_VALIDATION_FAIL")
 
-          # Run72 did not print the historical private branch HEAD. Preserve that gap explicitly;
-          # the exact state blob and all builder/input blobs are pinned independently.
+          # Reconstruct and verify the historical private branch HEAD from commit chronology.
+          head_meta = api(f"/repos/{owner}/{repo}/commits/{PRIVATE_HEAD}")
+          if head_meta.get("sha") != PRIVATE_HEAD:
+              raise SystemExit("LAB_PRIVATE_HEAD_PIN_FAIL")
+          head_files = head_meta.get("files", [])
+          if not any(item.get("filename") == PATHS["state"] and item.get("sha") == PINS["state"]
+                     for item in head_files if isinstance(item, dict)):
+              raise SystemExit("LAB_PRIVATE_HEAD_STATE_BLOB_MISMATCH")
+          builder_meta = api(f"/repos/{owner}/{repo}/commits/{BUILDER_COMMIT}")
+          if builder_meta.get("sha") != BUILDER_COMMIT:
+              raise SystemExit("LAB_BUILDER_COMMIT_PIN_FAIL")
+          builder_files = builder_meta.get("files", [])
+          if not any(item.get("filename") == PATHS["builder"] and item.get("sha") == PINS["builder"]
+                     for item in builder_files if isinstance(item, dict)):
+              raise SystemExit("LAB_BUILDER_COMMIT_BLOB_MISMATCH")
+          if not any(parent.get("sha") == BUILDER_COMMIT for parent in head_meta.get("parents", [])):
+              raise SystemExit("LAB_PRIVATE_HEAD_PARENT_MISMATCH")
+
           try:
               current_branch = api(f"/repos/{owner}/{repo}/branches/{urllib.parse.quote(branch, safe='')}")
               observed_current_branch_head = current_branch.get("commit", {}).get("sha", "UNAVAILABLE")
