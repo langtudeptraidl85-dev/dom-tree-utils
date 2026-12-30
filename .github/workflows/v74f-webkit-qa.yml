@@ -291,22 +291,33 @@ jobs:
                       safe_code = max(error_tokens, key=len) if error_tokens else "ERR_NO_DIAGNOSTIC_TOKEN"
                       anchor_match = re.search(r"\banchor_count=(\d+)\b", diagnostic_text)
                       safe_anchor_count = int(anchor_match.group(1)) if anchor_match else None
-                      fingerprint_match = re.search(
-                          r"(?m)^F2_01_FP intermediate_sha256=([0-9a-f]{64}) intermediate_bytes=(\d+) "
-                          r"appbar_sha256=([0-9a-f]{64}) appbar_bytes=(\d+) "
-                          r"expected_sha256=([0-9a-f]{64}) expected_bytes=(\d+) "
-                          r"appbar_start=(-?\d+) first_diff_offset=(-?\d+) "
-                          r"expected_char_code=(-?\d+) actual_char_code=(-?\d+)$",
-                          diagnostic_text)
+                      fp_line = next((line.strip() for line in diagnostic_text.splitlines()
+                                      if line.strip().startswith("F2_01_FP ")), None)
                       fingerprint = None
-                      if fingerprint_match:
-                          keys = ("intermediate_sha256","intermediate_bytes","appbar_sha256","appbar_bytes",
-                                  "expected_sha256","expected_bytes","appbar_start","first_diff_offset",
-                                  "expected_char_code","actual_char_code")
-                          fingerprint = {key: (int(value) if key not in
-                                          ("intermediate_sha256","appbar_sha256","expected_sha256") else value)
-                                          for key, value in zip(keys, fingerprint_match.groups())}
-                          print("F2_01_FP " + " ".join(key + "=" + str(fingerprint[key]) for key in keys))
+                      if fp_line:
+                          hash_keys = {"intermediate_sha256","appbar_sha256","expected_sha256"}
+                          numeric_keys = {"intermediate_bytes","appbar_bytes","expected_bytes","appbar_start",
+                                          "first_diff_offset","expected_char_code","actual_char_code"}
+                          parsed_fields = {}
+                          for token_part in fp_line.split()[1:]:
+                              if "=" not in token_part:
+                                  continue
+                              key, value = token_part.split("=", 1)
+                              if key in hash_keys and re.fullmatch(r"[0-9a-f]{64}", value):
+                                  parsed_fields[key] = value
+                              elif key in numeric_keys and re.fullmatch(r"-?\\d+", value):
+                                  parsed_fields[key] = int(value)
+                          expected_keys = hash_keys | numeric_keys
+                          if set(parsed_fields) == expected_keys:
+                              fingerprint = parsed_fields
+                              ordered_keys = ("intermediate_sha256","intermediate_bytes","appbar_sha256","appbar_bytes",
+                                              "expected_sha256","expected_bytes","appbar_start","first_diff_offset",
+                                              "expected_char_code","actual_char_code")
+                              print("F2_01_FP " + " ".join(key + "=" + str(fingerprint[key]) for key in ordered_keys))
+                          elif fp_line == "F2_01_FP status=UNAVAILABLE":
+                              print("F2_01_FP status=UNAVAILABLE")
+                          else:
+                              print("F2_01_FP_MALFORMED")
                       else:
                           print("F2_01_FP_NOT_AVAILABLE")
                       print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code +
