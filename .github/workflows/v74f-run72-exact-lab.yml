@@ -166,6 +166,10 @@ jobs:
                       old_bytes = old.encode("utf-8")
                       candidate = None
                       candidate_start = -1
+                      candidate_seed_offset = -1
+                      candidate_seed_width = 0
+                      alignment_matches = -1
+                      best_score = (-1, -1)
                       for width in (64, 48, 32, 24, 16, 12, 8):
                           if len(old) < width: continue
                           step = max(1, width // 2)
@@ -173,10 +177,17 @@ jobs:
                               seed = old[offset:offset + width]
                               pos = source.find(seed)
                               if pos >= 0 and source.find(seed, pos + 1) < 0:
-                                  candidate_start = max(0, pos - offset)
-                                  candidate = source[candidate_start:candidate_start + len(old)]
-                                  break
-                          if candidate is not None: break
+                                  start = max(0, pos - offset)
+                                  trial = source[start:start + len(old)]
+                                  matches = sum(a == b for a, b in zip(old, trial))
+                                  score = (matches, width)
+                                  if score > best_score:
+                                      best_score = score
+                                      candidate_start = start
+                                      candidate = trial
+                                      candidate_seed_offset = offset
+                                      candidate_seed_width = width
+                                      alignment_matches = matches
                       record = {
                           "event": "REPLACE_ONCE_MISS",
                           "label_sha256": hashlib.sha256(label.encode("utf-8")).hexdigest(),
@@ -186,6 +197,9 @@ jobs:
                           "expected_newline": _lab_newline_kind(old),
                           "candidate_found": candidate is not None,
                           "candidate_start_char": candidate_start,
+                          "candidate_seed_offset": candidate_seed_offset,
+                          "candidate_seed_width": candidate_seed_width,
+                          "alignment_matches": alignment_matches,
                           "candidate_start_byte": len(source[:candidate_start].encode("utf-8")) if candidate_start >= 0 else -1,
                       }
                       if candidate is not None:
@@ -273,7 +287,7 @@ jobs:
                           item = json.loads(line[len("REPLACE_ONCE_FP "):])
                           allowed = {"event","label_sha256","anchor_count","expected_anchor_bytes",
                                      "expected_anchor_sha256","expected_newline","candidate_found",
-                                     "candidate_start_char","candidate_start_byte","candidate_bytes","candidate_sha256",
+                                     "candidate_start_char","candidate_start_byte","candidate_seed_offset","candidate_seed_width","alignment_matches","candidate_bytes","candidate_sha256",
                                      "candidate_newline","first_diff_byte",
                                      "expected_codepoints_near_diff","actual_codepoints_near_diff"}
                           if set(item).issubset(allowed) and item.get("event") == "REPLACE_ONCE_MISS":
