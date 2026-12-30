@@ -1,0 +1,244 @@
+name: V7.4f Run72 Exact Gate2 Lab Replay
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/triggers/f2-replay.request'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v74f-run72-exact-lab-replay
+  cancel-in-progress: false
+
+jobs:
+  exact-run72-check:
+    name: Read-only exact --check replay with Zero-Leak JSON artifact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout public lab runner only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Rebuild exact Run72 inputs and invoke exact Gate2 command
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+          SOURCE_OWNER: ${{ vars.SOURCE_OWNER }}
+          SOURCE_REPO: ${{ vars.SOURCE_REPO }}
+          SOURCE_BRANCH: ${{ vars.SOURCE_BRANCH }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          python - <<'PY'
+          import base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
+          from pathlib import Path
+
+          PINS = {
+              "builder": "a389bd47e6680a98c3ee07d8417478ed9a8acac6",
+              "state": "21d68978f0baff0c5af9a5d8ccfc12ebbce61944",
+              "baseline": "8fdd2476b19c14a54ad559f367753a02f137cc3c",
+              "frozen": "311054286e1bef7b14dc4680afdeefb2f49e48f4",
+              "lookup": "3e6a376461158ed6973f21e0abdbe1ea77f6cab1",
+          }
+          PATHS = {
+              "builder": "tools/save-editor/scripts/patch_v74f.py",
+              "state": "tools/save-editor/state.json",
+              "baseline": "tools/save-editor/Save_Editor_v7.4.html",
+              "frozen": "tools/save-editor/scripts/patch_v74e.py",
+              "lookup": "tools/save-editor/data/master-lookup-v74d.json",
+          }
+          report_path = Path(os.environ["RUNNER_TEMP"]) / "run72-exact-gate2-replay.json"
+          owner = os.environ.get("SOURCE_OWNER", "").strip()
+          repo = os.environ.get("SOURCE_REPO", "").strip()
+          branch = os.environ.get("SOURCE_BRANCH", "").strip()
+          token = os.environ.get("SOURCE_TOKEN", "").strip()
+          if not all((owner, repo, branch, token)):
+              raise SystemExit("LAB_SOURCE_CONFIG_FAIL")
+          trigger = Path(".github/triggers/f2-replay.request").read_text(encoding="utf-8")
+          for key, sha in PINS.items():
+              if f"{key}_blob={sha}" not in trigger:
+                  raise SystemExit("LAB_TRIGGER_PIN_FAIL")
+
+          def api(path):
+              req = urllib.request.Request(
+                  "https://api.github.com" + path,
+                  headers={"Authorization": "Bearer " + token,
+                           "Accept": "application/vnd.github+json",
+                           "X-GitHub-Api-Version": "2022-11-28",
+                           "User-Agent": "hmby-run72-readonly-lab"})
+              with urllib.request.urlopen(req, timeout=40) as response:
+                  raw = response.read(12_000_001)
+              if len(raw) > 12_000_000:
+                  raise RuntimeError("LAB_SOURCE_RESPONSE_TOO_LARGE")
+              return json.loads(raw.decode("utf-8"))
+
+          def get_blob(sha, label):
+              blob = api(f"/repos/{owner}/{repo}/git/blobs/{sha}")
+              if blob.get("sha") != sha or blob.get("encoding") != "base64":
+                  raise RuntimeError("LAB_BLOB_METADATA_" + label.upper())
+              data = base64.b64decode("".join(blob.get("content", "").split()), validate=True)
+              actual = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\\0" + data).hexdigest()
+              if actual != sha:
+                  raise RuntimeError("LAB_BLOB_SHA_" + label.upper())
+              return data
+
+          payloads = {name: get_blob(sha, name) for name, sha in PINS.items()}
+          state = json.loads(payloads["state"].decode("utf-8"))
+          checks = {
+              "state_builder_pin": state.get("patch_blob_sha") == PINS["builder"],
+              "state_baseline_pin": state.get("approved_html_blob") == PINS["baseline"],
+              "state_frozen_pin": state.get("head_sha") == "fc7e424a91cd24796719f0aa6951a0bf916c1f5b",
+              "state_lookup_pin": state.get("master_dict_blob") == PINS["lookup"] and state.get("lookup", {}).get("blob_sha") == PINS["lookup"],
+              "state_verified_pending": state.get("verified_impl_sha") == "pending",
+              "state_branch": state.get("branch") == branch,
+          }
+          if not all(checks.values()):
+              raise SystemExit("LAB_STATE_PIN_VALIDATION_FAIL")
+
+          # Run72 did not print the historical private branch HEAD. Preserve that gap explicitly;
+          # the exact state blob and all builder/input blobs are pinned independently.
+          try:
+              current_branch = api(f"/repos/{owner}/{repo}/branches/{urllib.parse.quote(branch, safe='')}")
+              observed_current_branch_head = current_branch.get("commit", {}).get("sha", "UNAVAILABLE")
+          except Exception:
+              observed_current_branch_head = "UNAVAILABLE"
+
+          root = Path(tempfile.mkdtemp(prefix="run72-exact-check-", dir=os.environ.get("RUNNER_TEMP")))
+          try:
+              paths = {name: root / PATHS[name] for name in PATHS}
+              for name, data in payloads.items():
+                  paths[name].parent.mkdir(parents=True, exist_ok=True)
+                  paths[name].write_bytes(data)
+
+              intermediate = root / "v74e-intermediate.html"
+              intermediate_report = root / "v74e-intermediate.json"
+              frozen_cmd = [sys.executable, str(paths["frozen"]), "--input", str(paths["baseline"]),
+                            "--lookup", str(paths["lookup"]), "--output", str(intermediate),
+                            "--report", str(intermediate_report)]
+              frozen_run = subprocess.run(frozen_cmd, cwd=str(root), stdout=subprocess.PIPE,
+                                          stderr=subprocess.PIPE, text=True, check=False, timeout=240)
+              frozen_ok = (frozen_run.returncode == 0 and intermediate.is_file()
+                           and intermediate_report.is_file())
+              if not frozen_ok:
+                  report = {
+                      "scope": "RUN72_EXACT_READ_ONLY_LAB_REPLAY",
+                      "status": "FROZEN_INTERMEDIATE_REBUILD_FAIL",
+                      "pins": PINS,
+                      "state_checks": checks,
+                      "frozen_exit_code": frozen_run.returncode,
+                      "private_branch_head_at_run72": "NOT_CAPTURED_IN_RUN72_LOG",
+                      "observed_current_branch_head": observed_current_branch_head,
+                  }
+                  report_path.write_text(json.dumps(report, separators=(",", ":")) + "\\n", encoding="utf-8")
+                  raise SystemExit(1)
+
+              py_compile = subprocess.run([sys.executable, "-m", "py_compile", str(paths["builder"])],
+                                          cwd=str(root), stdout=subprocess.DEVNULL,
+                                          stderr=subprocess.DEVNULL, check=False)
+              check_report = root / "check-report.json"
+              check_output = root / "check-only.html"
+              common = [sys.executable, str(paths["builder"]), "--input", str(paths["baseline"]),
+                        "--lookup", str(paths["lookup"])]
+              exact_check_cmd = common + ["--check", "--output", str(check_output),
+                                          "--report", str(check_report)]
+              check_run = subprocess.run(exact_check_cmd, cwd=str(root), stdout=subprocess.PIPE,
+                                         stderr=subprocess.PIPE, text=True, check=False, timeout=300)
+
+              diagnostic = check_run.stderr + "\\n" + check_run.stdout
+              error_match = re.search(r"(?m)^(ERR_[A-Z0-9_]{3,64})(?: anchor_count=(\\d+))?$", diagnostic)
+              anchor_match = re.search(r"(?m)anchor_count=(\\d+)", diagnostic)
+              fingerprint = None
+              fp = re.search(
+                  r"(?m)^F2_01_FP intermediate_sha256=([0-9a-f]{64}) intermediate_bytes=(\\d+) "
+                  r"appbar_sha256=([0-9a-f]{64}) appbar_bytes=(\\d+) "
+                  r"expected_sha256=([0-9a-f]{64}) expected_bytes=(\\d+) "
+                  r"appbar_start=(-?\\d+) first_diff_offset=(-?\\d+) "
+                  r"expected_char_code=(-?\\d+) actual_char_code=(-?\\d+)$", diagnostic)
+              if fp:
+                  keys = ["intermediate_sha256","intermediate_bytes","appbar_sha256","appbar_bytes",
+                          "expected_sha256","expected_bytes","appbar_start","first_diff_offset",
+                          "expected_char_code","actual_char_code"]
+                  fingerprint = {k: (v if k.endswith("sha256") else int(v))
+                                 for k, v in zip(keys, fp.groups())}
+              elif re.search(r"(?m)^F2_01_FP status=UNAVAILABLE$", diagnostic):
+                  fingerprint = {"status": "UNAVAILABLE"}
+
+              guard_report = {"status": "NOT_REACHED", "expected_guard_count": 63,
+                              "evaluated_guard_count": 0, "results": {}}
+              if check_report.is_file():
+                  try:
+                      audit = json.loads(check_report.read_text(encoding="utf-8"))
+                      guards = audit.get("guards", {})
+                      if isinstance(guards, dict):
+                          guard_report = {"status": "EVALUATED", "expected_guard_count": 63,
+                                          "evaluated_guard_count": len(guards),
+                                          "all_true": all(v is True for v in guards.values()),
+                                          "results": guards}
+                  except Exception:
+                      guard_report = {"status": "REPORT_INVALID", "expected_guard_count": 63,
+                                      "evaluated_guard_count": 0, "results": {}}
+
+              report = {
+                  "scope": "RUN72_EXACT_READ_ONLY_LAB_REPLAY",
+                  "status": "CHECK_PASS" if check_run.returncode == 0 else "CHECK_FAIL",
+                  "provenance": {
+                      "public_run72_id": 52738464779,
+                      "public_run72_head_sha": "e3129607289bd2294a9d856e353406625261734f",
+                      "public_workflow_blob": "ee2030cfb47f37e2b56e556765f4318841b16362",
+                      "private_builder_commit": "34aeed98351c023a28c28b69387169f7ecc16e65",
+                      "private_branch_head_at_run72": "NOT_CAPTURED_IN_RUN72_LOG",
+                      "observed_current_branch_head": observed_current_branch_head,
+                      "pins": PINS,
+                  },
+                  "state_checks": checks,
+                  "frozen_intermediate": {
+                      "status": "PASS",
+                      "bytes": intermediate.stat().st_size,
+                      "sha256": hashlib.sha256(intermediate.read_bytes()).hexdigest(),
+                  },
+                  "py_compile": {"exit_code": py_compile.returncode, "status": "PASS" if py_compile.returncode == 0 else "FAIL"},
+                  "exact_check_command": {
+                      "flags": ["--input", "--lookup", "--check", "--output", "--report"],
+                      "output_emitted": check_output.exists(),
+                      "exit_code": check_run.returncode,
+                  },
+                  "first_error": error_match.group(1) if error_match else "NONE",
+                  "anchor_count": int(anchor_match.group(1)) if anchor_match else None,
+                  "f2_01_fingerprint": fingerprint,
+                  "patch_guards": guard_report,
+                  "zero_leak": {
+                      "captured_raw_stdout_stderr": False,
+                      "captured_source_or_save_content": False,
+                      "report_contains_only": ["pinned SHA", "exit codes", "guard booleans", "hashes", "byte lengths", "offsets", "code points", "allowlisted error code"],
+                  },
+              }
+              report_path.write_text(json.dumps(report, separators=(",", ":")) + "\\n", encoding="utf-8")
+              print("RUN72_EXACT_REPLAY_ARTIFACT_READY")
+              print("RUN72_EXACT_CHECK_" + ("PASS" if check_run.returncode == 0 else "FAIL"))
+              print("RUN72_F2_01_FP_" + ("AVAILABLE" if fingerprint and fingerprint.get("status") != "UNAVAILABLE" else "UNAVAILABLE"))
+              if py_compile.returncode != 0 or check_run.returncode != 0:
+                  raise SystemExit(1)
+          finally:
+              shutil.rmtree(root, ignore_errors=True)
+          PY
+
+      - name: Upload isolated Zero-Leak JSON report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Run72-exact-Gate2-replay-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/run72-exact-gate2-replay.json
+          if-no-files-found: warn
+          retention-days: 14
