@@ -154,68 +154,64 @@ jobs:
               """).strip()
               instrument = textwrap.dedent("""
                   def _lab_newline_kind(value):
-                      crlf = value.count("\\r\\n")
-                      lf = value.count("\\n") - crlf
-                      if crlf and lf: return "MIXED"
-                      if crlf: return "CRLF"
-                      if lf: return "LF"
-                      return "NONE"
+                      crlf=value.count("\\r\\n"); lf=value.count("\\n")-crlf
+                      return "MIXED" if crlf and lf else "CRLF" if crlf else "LF" if lf else "NONE"
 
                   def _lab_geometry(source, old, label, count):
                       import hashlib, json, sys
-                      old_bytes = old.encode("utf-8")
-                      candidate = None
-                      candidate_start = -1
-                      candidate_seed_offset = -1
-                      candidate_seed_width = 0
-                      alignment_matches = -1
-                      best_score = (-1, -1)
-                      for width in (64, 48, 32, 24, 16, 12, 8):
-                          if len(old) < width: continue
-                          step = max(1, width // 2)
-                          for offset in range(0, len(old) - width + 1, step):
-                              seed = old[offset:offset + width]
-                              pos = source.find(seed)
-                              if pos >= 0 and source.find(seed, pos + 1) < 0:
-                                  start = max(0, pos - offset)
-                                  trial = source[start:start + len(old)]
-                                  matches = sum(a == b for a, b in zip(old, trial))
-                                  score = (matches, width)
-                                  if score > best_score:
-                                      best_score = score
-                                      candidate_start = start
-                                      candidate = trial
-                                      candidate_seed_offset = offset
-                                      candidate_seed_width = width
-                                      alignment_matches = matches
-                      record = {
-                          "event": "REPLACE_ONCE_MISS",
-                          "label_sha256": hashlib.sha256(label.encode("utf-8")).hexdigest(),
-                          "anchor_count": count,
-                          "expected_anchor_bytes": len(old_bytes),
-                          "expected_anchor_sha256": hashlib.sha256(old_bytes).hexdigest(),
-                          "expected_newline": _lab_newline_kind(old),
-                          "candidate_found": candidate is not None,
-                          "candidate_start_char": candidate_start,
-                          "candidate_seed_offset": candidate_seed_offset,
-                          "candidate_seed_width": candidate_seed_width,
-                          "alignment_matches": alignment_matches,
-                          "candidate_start_byte": len(source[:candidate_start].encode("utf-8")) if candidate_start >= 0 else -1,
-                      }
-                      if candidate is not None:
-                          actual_bytes = candidate.encode("utf-8")
-                          diff_char = next((i for i, (a, b) in enumerate(zip(old, candidate)) if a != b),
-                                           min(len(old), len(candidate)))
-                          same = diff_char == len(old) == len(candidate)
-                          record.update({
-                              "candidate_bytes": len(actual_bytes),
-                              "candidate_sha256": hashlib.sha256(actual_bytes).hexdigest(),
-                              "candidate_newline": _lab_newline_kind(candidate),
-                              "first_diff_byte": -1 if same else len(old[:diff_char].encode("utf-8")),
-                              "expected_codepoints_near_diff": [ord(ch) for ch in old[max(0, diff_char-2):diff_char+3]],
-                              "actual_codepoints_near_diff": [ord(ch) for ch in candidate[max(0, diff_char-2):diff_char+3]],
-                          })
-                      print("REPLACE_ONCE_FP " + json.dumps(record, separators=(",", ":")), file=sys.stderr)
+                      n=len(old); width=min(24,n)
+                      offsets=sorted(set((0, max(0,(n-width)//2), max(0,n-width))))
+                      seeds=[]; votes={}
+                      for i,off in enumerate(offsets):
+                          seed=old[off:off+width]; hits=[]; cursor=0
+                          while True:
+                              p=source.find(seed,cursor)
+                              if p<0: break
+                              hits.append(p); cursor=p+1
+                          for p in hits:
+                              guess=p-off
+                              if guess>=0: votes[guess]=votes.get(guess,0)+1
+                          seeds.append({"seed_index":i,"expected_char_offset":off,"width_chars":len(seed),"hit_count":len(hits),"unique_hit":len(hits)==1})
+                      ranked=sorted(votes.items(),key=lambda x:(-x[1],x[0]))
+                      start=ranked[0][0] if ranked else -1
+                      top=ranked[0][1] if ranked else 0
+                      ties=sum(1 for _,v in ranked if v==top)
+                      candidate=source[start:start+n] if start>=0 else ""
+                      order=[]
+                      for seed in seeds:
+                          off=seed["expected_char_offset"]; expected=old[off:off+seed["width_chars"]]
+                          target=start+off
+                          pos=source.find(expected,max(0,target-48),min(len(source),target+len(expected)+49)) if start>=0 else -1
+                          order.append({"seed_index":seed["seed_index"],"expected_offset":off,"source_offset":pos,"delta":pos-target if pos>=0 else None})
+                      positions=[x["source_offset"] for x in order if x["source_offset"]>=0]
+                      rec={"geometry_version":3,"event":"REPLACE_ONCE_MISS","label_sha256":hashlib.sha256(label.encode()).hexdigest(),
+                           "anchor_count":count,"expected_anchor_bytes":len(old.encode()),"expected_anchor_sha256":hashlib.sha256(old.encode()).hexdigest(),
+                           "expected_newline":_lab_newline_kind(old),"seed_count":len(seeds),"multi_seed":seeds,
+                           "candidate_found":start>=0,"candidate_unique_best":bool(ranked) and ties==1,"candidate_vote_count":top,
+                           "candidate_vote_tie_count":ties,"candidate_start_char":start,
+                           "candidate_start_byte":len(source[:start].encode()) if start>=0 else -1,
+                           "neighborhood_order":{"selected_positions":order,"matched_seed_count":len(positions),
+                             "strictly_increasing":all(x<y for x,y in zip(positions,positions[1:]))}}
+                      if start>=0:
+                          matches=sum(x==y for x,y in zip(old,candidate))
+                          diff=next((i for i,(x,y) in enumerate(zip(old,candidate)) if x!=y),min(len(old),len(candidate)))
+                          sb=source.encode(); byte_start=len(source[:start].encode())
+                          windows={}
+                          for radius in (128,256,512):
+                              lo=max(0,byte_start-radius); hi=min(len(sb),byte_start+len(old.encode())+radius)
+                              windows[str(radius)]={"start_byte":lo,"length_bytes":hi-lo,"sha256":hashlib.sha256(sb[lo:hi]).hexdigest()}
+                          rec.update({"candidate_chars":len(candidate),"candidate_bytes":len(candidate.encode()),
+                            "candidate_sha256":hashlib.sha256(candidate.encode()).hexdigest(),"candidate_newline":_lab_newline_kind(candidate),
+                            "length_delta_chars":len(candidate)-len(old),"character_match_count":matches,
+                            "character_match_ratio_milli":round(1000*matches/max(1,len(old))),
+                            "first_diff_char":diff,"first_diff_byte":len(old[:diff].encode()),
+                            "expected_codepoints_near_diff":[ord(x) for x in old[max(0,diff-2):diff+3]],
+                            "actual_codepoints_near_diff":[ord(x) for x in candidate[max(0,diff-2):diff+3]],
+                            "expected_whitespace_signature":{"spaces":old.count(" "),"tabs":old.count("\\t"),"lf":old.count("\\n"),"crlf":old.count("\\r\\n")},
+                            "candidate_whitespace_signature":{"spaces":candidate.count(" "),"tabs":candidate.count("\\t"),"lf":candidate.count("\\n"),"crlf":candidate.count("\\r\\n")},
+                            "equal_after_whitespace_removal":"".join(x for x in old if not x.isspace())=="".join(x for x in candidate if not x.isspace()),
+                            "neighborhood_window_hashes":windows})
+                      print("REPLACE_ONCE_FP "+json.dumps(rec,separators=(",",":")),file=sys.stderr)
 
                   def replace_once(source: str, old: str, new: str, label: str) -> str:
                       count = source.count(old)
@@ -287,9 +283,12 @@ jobs:
                           item = json.loads(line[len("REPLACE_ONCE_FP "):])
                           allowed = {"event","label_sha256","anchor_count","expected_anchor_bytes",
                                      "expected_anchor_sha256","expected_newline","candidate_found",
-                                     "candidate_start_char","candidate_start_byte","candidate_seed_offset","candidate_seed_width","alignment_matches","candidate_bytes","candidate_sha256",
-                                     "candidate_newline","first_diff_byte",
-                                     "expected_codepoints_near_diff","actual_codepoints_near_diff"}
+                                     "geometry_version","candidate_unique_best","candidate_vote_count","candidate_vote_tie_count","candidate_start_char","candidate_start_byte",
+                                     "candidate_chars","candidate_bytes","candidate_sha256","candidate_newline","length_delta_chars",
+                                     "character_match_count","character_match_ratio_milli","first_diff_char","first_diff_byte",
+                                     "expected_codepoints_near_diff","actual_codepoints_near_diff","seed_count","multi_seed",
+                                     "neighborhood_order","expected_whitespace_signature","candidate_whitespace_signature",
+                                     "equal_after_whitespace_removal","neighborhood_window_hashes"}
                           if set(item).issubset(allowed) and item.get("event") == "REPLACE_ONCE_MISS":
                               geometry_records.append(item)
                       except Exception:
@@ -312,6 +311,7 @@ jobs:
 
               report = {
                   "scope": "RUN72_EXACT_READ_ONLY_LAB_REPLAY",
+                  "diagnostic_version": 3,
                   "status": "CHECK_PASS" if check_run.returncode == 0 else "CHECK_FAIL",
                   "provenance": {
                       "public_run72_id": 52738464779,
@@ -342,7 +342,7 @@ jobs:
                   "zero_leak": {
                       "raw_stdout_stderr_persisted": False,
                       "captured_source_or_save_content": False,
-                      "report_contains_only": ["pinned SHA", "exit codes", "guard booleans", "hashes", "byte lengths", "offsets", "numeric code points", "newline classes", "allowlisted error code"],
+                      "report_contains_only": ["pinned SHA", "exit codes", "guard booleans", "hashes", "byte lengths", "offsets", "seed hit counts", "ordered seed positions", "numeric code points", "whitespace counts", "newline classes", "allowlisted error code"],
                     "raw_anchor_or_candidate_text_persisted": False,
                   },
               }
