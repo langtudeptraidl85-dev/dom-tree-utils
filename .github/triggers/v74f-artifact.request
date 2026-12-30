@@ -1,2 +1,3 @@
-request_id=OWNER-20261230-V74F-AUTO-02
-purpose=publish-verified-v74f-html-artifact
+request_id=OWNER-20261231-V74F-F320-01
+purpose=verify-dd57a3ad-f320-through-gates-1-4
+target_sha=381781a3c7e7e5060b3f7cbde0e227518538a4f6
