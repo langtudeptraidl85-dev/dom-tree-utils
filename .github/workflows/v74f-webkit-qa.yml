@@ -11,8 +11,8 @@ on:
   workflow_dispatch:
     inputs:
       target_sha:
-        description: "Optional exact source commit SHA; leave blank for configured source branch HEAD"
-        required: false
+        description: "Required exact 40-character source commit SHA"
+        required: true
         type: string
 
 permissions:
@@ -59,7 +59,8 @@ jobs:
           SOURCE_BASELINE_PATH: ${{ vars.SOURCE_BASELINE_PATH }}
           SOURCE_FROZEN_BUILDER_PATH: ${{ vars.SOURCE_FROZEN_BUILDER_PATH }}
           SOURCE_LOOKUP_PATH: ${{ vars.SOURCE_LOOKUP_PATH }}
-          TARGET_SHA: ${{ inputs.target_sha }}
+          TARGET_SHA: ${{ inputs.target_sha || github.event.inputs.target_sha }}
+          REQUEST_FILE: .github/triggers/v74f-artifact.request
           RUNNER_TEMP: ${{ runner.temp }}
         shell: bash
         run: |
@@ -128,17 +129,26 @@ jobs:
               return data, git_sha
 
           try:
+              event_name = os.environ.get("GITHUB_EVENT_NAME", "").strip()
               requested = os.environ.get("TARGET_SHA", "").strip()
-              if requested:
-                  if not re.fullmatch(r"[0-9a-fA-F]{40}", requested):
-                      raise RuntimeError("TARGET_SHA_INVALID")
-                  target = requested.lower()
-                  api(f"/repos/{OWNER}/{REPO}/commits/{target}")
-              else:
-                  branch = api(f"/repos/{OWNER}/{REPO}/branches/{urllib.parse.quote(BRANCH, safe='')}")
-                  target = branch.get("commit", {}).get("sha", "")
-                  if not re.fullmatch(r"[0-9a-f]{40}", target):
-                      raise RuntimeError("BRANCH_HEAD_INVALID")
+              if event_name == "push":
+                  request_path = Path(os.environ.get("REQUEST_FILE", ""))
+                  if not request_path.is_file():
+                      raise RuntimeError("TARGET_SHA_REQUIRED")
+                  request_lines = request_path.read_text(encoding="utf-8").splitlines()
+                  sha_lines = [line.split("=", 1)[1].strip() for line in request_lines
+                               if line.startswith("target_sha=") and line.count("=") == 1]
+                  if len(sha_lines) != 1 or not sha_lines[0]:
+                      raise RuntimeError("TARGET_SHA_REQUIRED")
+                  requested = sha_lines[0]
+              if not requested:
+                  raise RuntimeError("TARGET_SHA_REQUIRED")
+              if not re.fullmatch(r"[0-9a-fA-F]{40}", requested):
+                  raise RuntimeError("TARGET_SHA_INVALID")
+              target = requested.lower()
+              commit_check = api(f"/repos/{OWNER}/{REPO}/commits/{target}")
+              if not isinstance(commit_check, dict) or commit_check.get("sha", "").lower() != target:
+                  raise RuntimeError("TARGET_SHA_INVALID")
               state_data, state_blob = blob_bytes(STATE, target, "STATE_JSON")
               state = json.loads(state_data.decode("utf-8"))
               patch_pin = state.get("patch_blob_sha")
@@ -167,7 +177,7 @@ jobs:
               if state.get("master_dict_blob") != lookup_sha:
                   raise RuntimeError("STATE_SHA_MISMATCH_MASTER_DICT_BLOB")
               # state.json remains pending; resolve the newest commit touching the active builder.
-              history = api(f"/repos/{OWNER}/{REPO}/commits?path={urllib.parse.quote(PATCH, safe='')}&sha={urllib.parse.quote(BRANCH, safe='')}&per_page=1")
+              history = api(f"/repos/{OWNER}/{REPO}/commits?path={urllib.parse.quote(PATCH, safe='')}&sha={urllib.parse.quote(target, safe='')}&per_page=1")
               if not isinstance(history, list) or not history or not re.fullmatch(r"[0-9a-f]{40}", str(history[0].get("sha", ""))):
                   raise RuntimeError("SOURCE_BUILDER_COMMIT_NOT_FOUND")
               latest_builder_commit = history[0]["sha"]
@@ -395,8 +405,10 @@ jobs:
           except SystemExit:
               raise
           except Exception as exc:
-              code = "SAFE_FAILURE"
-              print("ERR_PREFLIGHT")
+              safe_code = str(exc) if str(exc) in {
+                  "TARGET_SHA_REQUIRED", "TARGET_SHA_INVALID"
+              } else "SAFE_FAILURE"
+              print("ERR_" + safe_code)
               raise SystemExit(1)
           PY
 
