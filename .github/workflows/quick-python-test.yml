@@ -58,6 +58,7 @@ jobs:
           # HeaderNavAudit is script-scoped so diagnostic parsing cannot terminate the Gate 0/1/2 try suite.
           # Gate 2 revalidates the frozen V7.4e transformation against the current pinned V7.4f builder.
           # F2_11 is structurally audited after the frozen mobile reset; only allowlisted tokens reach Issue #1.
+          # Push this run after the Private state.json builder pin is synchronized.
           import base64, hashlib, json, os, re, runpy, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
           from pathlib import Path
 
