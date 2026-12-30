@@ -158,13 +158,28 @@ jobs:
                   original = namespace["stage_topbar"]
                   def measured_stage_topbar(html, diagnostic_intermediate=None):
                       raw = html.encode("utf-8")
-                      offsets = [m.start() for m in re.finditer(
-                          re.escape(namespace["TOPBAR_OLD"]), html)]
+                      old = namespace["TOPBAR_OLD"]
+                      old_bytes = old.encode("utf-8")
+                      offsets = [m.start() for m in re.finditer(re.escape(old), html)]
+                      appbar_start = html.find("<header")
+                      appbar = html[appbar_start:] if appbar_start >= 0 else ""
+                      appbar_bytes = appbar.encode("utf-8")
+                      expected_bytes = old_bytes
+                      first_diff = next((i for i,(x,y) in enumerate(zip(appbar_bytes,expected_bytes)) if x != y),
+                                        min(len(appbar_bytes),len(expected_bytes)))
                       record.update({"called":True,"input_bytes":len(raw),
                                      "input_sha256":hashlib.sha256(raw).hexdigest(),
                                      "topbar_old_count":len(offsets),
                                      "topbar_old_offset":offsets[0] if offsets else -1,
-                                     "anchor_count":len(offsets)})
+                                     "anchor_count":len(offsets),
+                                     "appbar_bytes":len(appbar_bytes),
+                                     "appbar_sha256":hashlib.sha256(appbar_bytes).hexdigest(),
+                                     "expected_bytes":len(expected_bytes),
+                                     "expected_sha256":hashlib.sha256(expected_bytes).hexdigest(),
+                                     "appbar_start":appbar_start,
+                                     "first_diff_offset":first_diff,
+                                     "expected_char_code":expected_bytes[first_diff] if first_diff < len(expected_bytes) else -1,
+                                     "actual_char_code":appbar_bytes[first_diff] if first_diff < len(appbar_bytes) else -1})
                       try:
                           return original(html, diagnostic_intermediate)
                       except Exception:
