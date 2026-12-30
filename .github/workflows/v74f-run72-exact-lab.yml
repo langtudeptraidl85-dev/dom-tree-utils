@@ -140,7 +140,7 @@ jobs:
                   paths[name].parent.mkdir(parents=True, exist_ok=True)
                   paths[name].write_bytes(data)
 
-                  # Instrument only the isolated, SHA-pinned builder copy. The source blob remains untouched.
+              # Instrument only the isolated, SHA-pinned builder copy. The source blob remains untouched.
               import textwrap
               instrumented_builder = root / "tools/save-editor/scripts/patch_v74f_lab.py"
               instrumented_builder.parent.mkdir(parents=True, exist_ok=True)
@@ -186,7 +186,7 @@ jobs:
                           "expected_newline": _lab_newline_kind(old),
                           "candidate_found": candidate is not None,
                           "candidate_start_char": candidate_start,
-                      "candidate_start_byte": len(source[:candidate_start].encode("utf-8")) if candidate_start >= 0 else -1,
+                          "candidate_start_byte": len(source[:candidate_start].encode("utf-8")) if candidate_start >= 0 else -1,
                       }
                       if candidate is not None:
                           actual_bytes = candidate.encode("utf-8")
@@ -213,7 +213,7 @@ jobs:
               if builder_source.count(original_replace) != 1:
                   raise SystemExit("LAB_INSTRUMENT_ANCHOR_FAIL")
               instrumented_builder.write_text(builder_source.replace(original_replace, instrument, 1), encoding="utf-8")
-          intermediate = root / "v74e-intermediate.html"
+              intermediate = root / "v74e-intermediate.html"
               intermediate_report = root / "v74e-intermediate.json"
               frozen_cmd = [sys.executable, str(paths["frozen"]), "--input", str(paths["baseline"]),
                             "--lookup", str(paths["lookup"]), "--output", str(intermediate),
