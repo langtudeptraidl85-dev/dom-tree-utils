@@ -89,7 +89,7 @@ jobs:
               if blob.get("sha") != sha or blob.get("encoding") != "base64":
                   raise RuntimeError("LAB_BLOB_METADATA_" + label.upper())
               data = base64.b64decode("".join(blob.get("content", "").split()), validate=True)
-              actual = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\\0" + data).hexdigest()
+              actual = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
               if actual != sha:
                   raise RuntimeError("LAB_BLOB_SHA_" + label.upper())
               return data
@@ -141,7 +141,7 @@ jobs:
                       "private_branch_head_at_run72": "NOT_CAPTURED_IN_RUN72_LOG",
                       "observed_current_branch_head": observed_current_branch_head,
                   }
-                  report_path.write_text(json.dumps(report, separators=(",", ":")) + "\\n", encoding="utf-8")
+                  report_path.write_text(json.dumps(report, separators=(",", ":")) + "\n", encoding="utf-8")
                   raise SystemExit(1)
 
               py_compile = subprocess.run([sys.executable, "-m", "py_compile", str(paths["builder"])],
@@ -156,16 +156,16 @@ jobs:
               check_run = subprocess.run(exact_check_cmd, cwd=str(root), stdout=subprocess.PIPE,
                                          stderr=subprocess.PIPE, text=True, check=False, timeout=300)
 
-              diagnostic = check_run.stderr + "\\n" + check_run.stdout
-              error_match = re.search(r"(?m)^(ERR_[A-Z0-9_]{3,64})(?: anchor_count=(\\d+))?$", diagnostic)
-              anchor_match = re.search(r"(?m)anchor_count=(\\d+)", diagnostic)
+              diagnostic = check_run.stderr + "\n" + check_run.stdout
+              error_match = re.search(r"(?m)^(ERR_[A-Z0-9_]{3,64})(?: anchor_count=(\d+))?$", diagnostic)
+              anchor_match = re.search(r"(?m)anchor_count=(\d+)", diagnostic)
               fingerprint = None
               fp = re.search(
-                  r"(?m)^F2_01_FP intermediate_sha256=([0-9a-f]{64}) intermediate_bytes=(\\d+) "
-                  r"appbar_sha256=([0-9a-f]{64}) appbar_bytes=(\\d+) "
-                  r"expected_sha256=([0-9a-f]{64}) expected_bytes=(\\d+) "
-                  r"appbar_start=(-?\\d+) first_diff_offset=(-?\\d+) "
-                  r"expected_char_code=(-?\\d+) actual_char_code=(-?\\d+)$", diagnostic)
+                  r"(?m)^F2_01_FP intermediate_sha256=([0-9a-f]{64}) intermediate_bytes=(\d+) "
+                  r"appbar_sha256=([0-9a-f]{64}) appbar_bytes=(\d+) "
+                  r"expected_sha256=([0-9a-f]{64}) expected_bytes=(\d+) "
+                  r"appbar_start=(-?\d+) first_diff_offset=(-?\d+) "
+                  r"expected_char_code=(-?\d+) actual_char_code=(-?\d+)$", diagnostic)
               if fp:
                   keys = ["intermediate_sha256","intermediate_bytes","appbar_sha256","appbar_bytes",
                           "expected_sha256","expected_bytes","appbar_start","first_diff_offset",
@@ -224,7 +224,7 @@ jobs:
                       "report_contains_only": ["pinned SHA", "exit codes", "guard booleans", "hashes", "byte lengths", "offsets", "code points", "allowlisted error code"],
                   },
               }
-              report_path.write_text(json.dumps(report, separators=(",", ":")) + "\\n", encoding="utf-8")
+              report_path.write_text(json.dumps(report, separators=(",", ":")) + "\n", encoding="utf-8")
               print("RUN72_EXACT_REPLAY_ARTIFACT_READY")
               print("RUN72_EXACT_CHECK_" + ("PASS" if check_run.returncode == 0 else "FAIL"))
               print("RUN72_F2_01_FP_" + ("AVAILABLE" if fingerprint and fingerprint.get("status") != "UNAVAILABLE" else "UNAVAILABLE"))
