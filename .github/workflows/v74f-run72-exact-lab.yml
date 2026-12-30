@@ -140,7 +140,78 @@ jobs:
                   paths[name].parent.mkdir(parents=True, exist_ok=True)
                   paths[name].write_bytes(data)
 
-              intermediate = root / "v74e-intermediate.html"
+              # Instrument only the isolated, SHA-pinned builder copy. The source blob remains untouched.
+          instrumented_builder = root / "tools/save-editor/scripts/patch_v74f_lab.py"
+          instrumented_builder.parent.mkdir(parents=True, exist_ok=True)
+          builder_source = paths["builder"].read_text(encoding="utf-8")
+          original_replace = `def replace_once(source: str, old: str, new: str, label: str) -> str:
+    count = source.count(old)
+    if count != 1:
+        raise RuntimeError(f"PATCH_GUARD {label}: expected 1 anchor, found {count}")
+    return source.replace(old, new, 1)`
+          instrument = `def _lab_newline_kind(value):
+    crlf = value.count("\\r\\n")
+    lf = value.count("\\n") - crlf
+    if crlf and lf: return "MIXED"
+    if crlf: return "CRLF"
+    if lf: return "LF"
+    return "NONE"
+
+def _lab_geometry(source, old, label, count):
+    import hashlib, json, sys
+    old_bytes = old.encode("utf-8")
+    candidate = None
+    candidate_start = -1
+    # Find a unique anchor fragment; emit only geometry, hashes and numeric code points.
+    for width in (64, 48, 32, 24, 16, 12, 8):
+        if len(old) < width: continue
+        step = max(1, width // 2)
+        for offset in range(0, len(old) - width + 1, step):
+            seed = old[offset:offset + width]
+            pos = source.find(seed)
+            if pos >= 0 and source.find(seed, pos + 1) < 0:
+                candidate_start = max(0, pos - offset)
+                candidate = source[candidate_start:candidate_start + len(old)]
+                break
+        if candidate is not None: break
+    record = {
+        "event": "REPLACE_ONCE_MISS",
+        "label_sha256": hashlib.sha256(label.encode("utf-8")).hexdigest(),
+        "anchor_count": count,
+        "expected_anchor_bytes": len(old_bytes),
+        "expected_anchor_sha256": hashlib.sha256(old_bytes).hexdigest(),
+        "expected_newline": _lab_newline_kind(old),
+        "candidate_found": candidate is not None,
+        "candidate_start_char": candidate_start,
+    }
+    if candidate is not None:
+        actual_bytes = candidate.encode("utf-8")
+        diff_char = next((i for i, (a, b) in enumerate(zip(old, candidate)) if a != b),
+                         min(len(old), len(candidate)))
+        same = diff_char == len(old) == len(candidate)
+        expected_codes = [ord(ch) for ch in old[max(0, diff_char-2):diff_char+3]]
+        actual_codes = [ord(ch) for ch in candidate[max(0, diff_char-2):diff_char+3]]
+        record.update({
+            "candidate_bytes": len(actual_bytes),
+            "candidate_sha256": hashlib.sha256(actual_bytes).hexdigest(),
+            "candidate_newline": _lab_newline_kind(candidate),
+            "first_diff_byte": -1 if same else len(old[:diff_char].encode("utf-8")),
+            "expected_codepoints_near_diff": expected_codes,
+            "actual_codepoints_near_diff": actual_codes,
+        })
+    print("REPLACE_ONCE_FP " + json.dumps(record, separators=(",", ":")), file=sys.stderr)
+
+def replace_once(source: str, old: str, new: str, label: str) -> str:
+    count = source.count(old)
+    if count != 1:
+        _lab_geometry(source, old, label, count)
+        raise RuntimeError(f"PATCH_GUARD {label}: expected 1 anchor, found {count}")
+    return source.replace(old, new, 1)`
+          if builder_source.count(original_replace) != 1:
+              raise SystemExit("LAB_INSTRUMENT_ANCHOR_FAIL")
+          instrumented_builder.write_text(builder_source.replace(original_replace, instrument, 1), encoding="utf-8")
+
+          intermediate = root / "v74e-intermediate.html"
               intermediate_report = root / "v74e-intermediate.json"
               frozen_cmd = [sys.executable, str(paths["frozen"]), "--input", str(paths["baseline"]),
                             "--lookup", str(paths["lookup"]), "--output", str(intermediate),
@@ -162,12 +233,12 @@ jobs:
                   report_path.write_text(json.dumps(report, separators=(",", ":")) + "\n", encoding="utf-8")
                   raise SystemExit(1)
 
-              py_compile = subprocess.run([sys.executable, "-m", "py_compile", str(paths["builder"])],
+              py_compile = subprocess.run([sys.executable, "-m", "py_compile", str(instrumented_builder)],
                                           cwd=str(root), stdout=subprocess.DEVNULL,
                                           stderr=subprocess.DEVNULL, check=False)
               check_report = root / "check-report.json"
               check_output = root / "check-only.html"
-              common = [sys.executable, str(paths["builder"]), "--input", str(paths["baseline"]),
+              common = [sys.executable, str(instrumented_builder), "--input", str(paths["baseline"]),
                         "--lookup", str(paths["lookup"])]
               exact_check_cmd = common + ["--check", "--output", str(check_output),
                                           "--report", str(check_report)]
@@ -192,6 +263,21 @@ jobs:
                                  for k, v in zip(keys, fp.groups())}
               elif re.search(r"(?m)^F2_01_FP status=UNAVAILABLE$", diagnostic):
                   fingerprint = {"status": "UNAVAILABLE"}
+
+              geometry_records = []
+              for line in diagnostic.splitlines():
+                  if line.startswith("REPLACE_ONCE_FP "):
+                      try:
+                          item = json.loads(line[len("REPLACE_ONCE_FP "):])
+                          allowed = {"event","label_sha256","anchor_count","expected_anchor_bytes",
+                                     "expected_anchor_sha256","expected_newline","candidate_found",
+                                     "candidate_start_char","candidate_bytes","candidate_sha256",
+                                     "candidate_newline","first_diff_byte",
+                                     "expected_codepoints_near_diff","actual_codepoints_near_diff"}
+                          if set(item).issubset(allowed) and item.get("event") == "REPLACE_ONCE_MISS":
+                              geometry_records.append(item)
+                      except Exception:
+                          geometry_records.append({"event":"GEOMETRY_RECORD_INVALID"})
 
               guard_report = {"status": "NOT_REACHED", "expected_guard_count": 63,
                               "evaluated_guard_count": 0, "results": {}}
@@ -235,11 +321,13 @@ jobs:
                   "first_error": error_match.group(1) if error_match else "NONE",
                   "anchor_count": int(anchor_match.group(1)) if anchor_match else None,
                   "f2_01_fingerprint": fingerprint,
+                  "replace_once_geometry": geometry_records,
                   "patch_guards": guard_report,
                   "zero_leak": {
                       "raw_stdout_stderr_persisted": False,
                       "captured_source_or_save_content": False,
-                      "report_contains_only": ["pinned SHA", "exit codes", "guard booleans", "hashes", "byte lengths", "offsets", "code points", "allowlisted error code"],
+                      "report_contains_only": ["pinned SHA", "exit codes", "guard booleans", "hashes", "byte lengths", "offsets", "numeric code points", "newline classes", "allowlisted error code"],
+                    "raw_anchor_or_candidate_text_persisted": false,
                   },
               }
               report_path.write_text(json.dumps(report, separators=(",", ":")) + "\n", encoding="utf-8")
