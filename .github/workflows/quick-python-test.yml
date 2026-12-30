@@ -1,4 +1,5 @@
 name: V7.4f Quick Python + Zero-Leak Preflight
+# Post-F2/pre-F3 openFile geometry is emitted as numeric-only Zero-Leak facts.
 
 on:
   push:
