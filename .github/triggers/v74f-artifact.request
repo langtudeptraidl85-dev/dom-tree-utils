@@ -1,3 +1,3 @@
-request_id=OWNER-20261231-V74F-F5A-RUN93
-purpose=exact-f5a-02-anchor-correction
-target_sha=0b1e0e7d3944678c83e2ade17474abbd38060c96
+request_id=OWNER-20261231-V74F-F5A-RUN94
+purpose=exact-f5a-03-stat-label-anchor-correction
+target_sha=024c6350e551afea2f12d1b1ced2b2034acf32a8
