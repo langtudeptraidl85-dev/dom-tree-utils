@@ -189,8 +189,8 @@ jobs:
                   record["main_called"] = True
                   probe_output = root_tmp / "main-probe.html"
                   probe_report = root_tmp / "main-probe.json"
-                  probe_argv = ["--check","--input",str(baseline_path),
-                      "--lookup",str(lookup_path),"--output",str(probe_output),
+                  probe_argv = ["--input",str(baseline_path),
+                      "--lookup",str(lookup_path),"--check","--output",str(probe_output),
                       "--report",str(probe_report)]
                   record["argv_count"] = len(probe_argv)
                   record["input_exists_before"] = baseline_path.is_file()
