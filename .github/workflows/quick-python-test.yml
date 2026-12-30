@@ -249,8 +249,37 @@ jobs:
 
                   before = measure(source_html)
                   staged = builder["stage_layout"](source_html)
-                  boundary = "POST_LAYOUT_PRE_TOPBAR"
+                  boundary = "PRE_STAGE_TOPBAR_IN_MAIN_CHECK"
                   measured_html = staged
+                  staged_bytes = staged.encode("utf-8")
+                  topbar_offsets = [m.start() for m in re.finditer(re.escape(builder["TOPBAR_OLD"]), staged)]
+                  independent_offsets = [m.start() for m in re.finditer(re.escape(builder["TOPBAR_OLD"]), source_html)]
+                  pre_topbar = {
+                      "html_bytes": len(staged_bytes),
+                      "html_sha256": hashlib.sha256(staged_bytes).hexdigest(),
+                      "matches_independent_stage_topbar_input": staged == source_html,
+                      "independent_input_bytes": len(source_html.encode("utf-8")),
+                      "independent_input_sha256": hashlib.sha256(source_html.encode("utf-8")).hexdigest(),
+                      "topbar_old_count": len(topbar_offsets),
+                      "topbar_old_offsets": topbar_offsets,
+                      "independent_topbar_old_count": len(independent_offsets),
+                      "independent_topbar_old_offsets": independent_offsets,
+                      "guards": {
+                          "topbar_old_count_is_one": len(topbar_offsets) == 1,
+                          "topbar_old_nonempty": bool(builder["TOPBAR_OLD"]),
+                          "f2_marker_absent": builder["F2_MARKER"] not in staged,
+                          "independent_topbar_old_count_is_one": len(independent_offsets) == 1
+                      }
+                  }
+                  independent_call = {"status":"NOT_RUN"}
+                  try:
+                      independent_result = builder["stage_topbar"](source_html, diagnostic_intermediate=source_html)
+                      independent_call = {"status":"PASS",
+                          "result_bytes":len(independent_result.encode("utf-8")),
+                          "result_sha256":hashlib.sha256(independent_result.encode("utf-8")).hexdigest()}
+                  except Exception as independent_exc:
+                      independent_call = {"status":"FAIL",
+                          "error_code": str(independent_exc).split()[0] if re.fullmatch(r"ERR_[A-Z0-9_]+.*",str(independent_exc)) else "NON_ALLOWLISTED"}
                   f2_fingerprint = {"status":"NOT_AVAILABLE"}
                   try:
                       measured_html = builder["stage_topbar"](staged, diagnostic_intermediate=source_html)
@@ -283,8 +312,14 @@ jobs:
                           "external_intermediate_sha256":hashlib.sha256(external_bytes).hexdigest(),
                           "patch_internal_v74e_evidence":{k:v for k,v in evidence.items()
                               if k in ("v74e_intermediate_bytes","v74e_intermediate_sha256","v74e_intermediate_deterministic","v74e_frozen_builder_blob")},
-                          "before_f2":before,"measured_openfile":after,
-                          "f2_01_fingerprint":f2_fingerprint,
+                          "before_f2":before,"pre_stage_topbar_in_main_check":pre_topbar,
+                          "independent_stage_topbar_call":independent_call,
+                          "measured_openfile":after,"f2_01_fingerprint":f2_fingerprint,
+                          "diagnostic_parser_tests":{
+                              "correct_f2_classifier_accepts_err_f2_01":bool(re.fullmatch(r"ERR_F2_\\d{2} anchor_count=\\d+( marker_count=\\d+)?","ERR_F2_01 anchor_count=0")),
+                              "overescaped_f2_classifier_accepts_err_f2_01":bool(re.fullmatch(r"ERR_F2_\\\\d{2} anchor_count=\\\\d+( marker_count=\\\\d+)?","ERR_F2_01 anchor_count=0")),
+                              "fingerprint_schema_accepts_expected_fields":bool(re.fullmatch(r"F2_01_FP intermediate_sha256=[0-9a-f]{64} intermediate_bytes=\\d+ appbar_sha256=[0-9a-f]{64} appbar_bytes=\\d+ expected_sha256=[0-9a-f]{64} expected_bytes=\\d+ appbar_start=-?\\d+ first_diff_offset=-?\\d+ expected_char_code=-?\\d+ actual_char_code=-?\\d+","F2_01_FP intermediate_sha256="+"0"*64+" intermediate_bytes=1 appbar_sha256="+"0"*64+" appbar_bytes=1 expected_sha256="+"0"*64+" expected_bytes=1 appbar_start=0 first_diff_offset=0 expected_char_code=1 actual_char_code=1"))
+                          },
                           "tokens":["OPENFILE_PRE_F2_"+before["status"],
                                     "OPENFILE_"+boundary+"_"+after["status"],
                                     "F2_01_FINGERPRINT_"+f2_fingerprint["status"]]}
