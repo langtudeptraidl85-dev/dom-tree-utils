@@ -1,5 +1,6 @@
 track=lab
 purpose=isolated_f2_01_self_test
+attempt=2
 source_branch=feat/save-editor-vi
 builder_blob=a389bd47e6680a98c3ee07d8417478ed9a8acac6
 baseline_blob=8fdd2476b19c14a54ad559f367753a02f137cc3c
