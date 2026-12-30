@@ -70,6 +70,10 @@ jobs:
           token = os.environ.get("SOURCE_TOKEN", "").strip()
           if not all((owner, repo, branch, token, *paths.values())):
               raise SystemExit("DIAGNOSTIC_SOURCE_CONFIG_FAIL")
+          trigger = Path(".github/triggers/f2-diagnostic.request").read_text(encoding="utf-8")
+          for label, sha in expected.items():
+              if f"{label}_blob={sha}" not in trigger:
+                  raise SystemExit("DIAGNOSTIC_TRIGGER_PIN_FAIL")
 
           def api(path):
               request = urllib.request.Request(
