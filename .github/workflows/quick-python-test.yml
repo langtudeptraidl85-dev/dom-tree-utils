@@ -201,10 +201,13 @@ jobs:
                       count = int(count_part.split("=",1)[1]) if count_part and count_part.split("=",1)[1].isdigit() else f2_anchor_count
                       tokens = ["OPENFILE_TOPBAR_STAGE_FAILED", code,
                                 "OPENFILE_F2_11_ANCHOR_COUNT_" + str(f2_anchor_count)]
+                      safe_exception_tokens = sorted(set(diagnostic_tokens))
+                      tokens.extend("STAGE_EXCEPTION_" + item for item in safe_exception_tokens)
                       return {"signature_count":None,"preflight_parameter":"NOT_REACHED",
                               "mobile_reset_order":"NOT_VERIFIED","rollback":"NOT_VERIFIED",
                               "topbar_error_code":code,"anchor_count":count,
-                              "f2_11_anchor_count":f2_anchor_count,"tokens":tokens}
+                              "f2_11_anchor_count":f2_anchor_count,
+                              "stage_exception_tokens":safe_exception_tokens,"tokens":tokens}
                   signature = "function openFile(file,preflightResult=null){"
                   signature_count = html.count(signature)
                   if signature_count != 1:
