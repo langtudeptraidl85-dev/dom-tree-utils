@@ -192,8 +192,28 @@ jobs:
                                   "if(oldList)oldList.scrollTop=0;if(oldDetail)oldDetail.scrollTop=0;")
                   f2_anchor_count = source_html.count(reset_anchor)
                   captured = {}
+                  f2_labels = {
+                      "F2 confirm close":"ERR_F2_13",
+                      "F2 auto-apply pending edits":"ERR_F2_14",
+                      "F2 mark shared export":"ERR_F2_15",
+                      "F2 mark fallback download":"ERR_F2_16",
+                      "F2 mark direct download":"ERR_F2_17",
+                      "F2 reset failed open":"ERR_F2_18",
+                      "F2 session initialization confirmation":"ERR_F2_19",
+                      "F2 bootstrap-scope helper injection":"ERR_F2_20",
+                      "F2 open button state":"ERR_F2_21",
+                      "F2 close button state":"ERR_F2_22",
+                      "F2 failed-open button state":"ERR_F2_23",
+                  }
+                  f2_anchor_counts = {}
                   original_replace_once = builder["replace_once"]
                   def capture_replace_once(source, old, new, label):
+                      code = f2_labels.get(label)
+                      if code:
+                          count = source.count(old)
+                          f2_anchor_counts[code] = count
+                          if count != 1:
+                              return source
                       result = original_replace_once(source, old, new, label)
                       if label == "F2 confirm open after mobile reset":
                           captured["after_f2_11"] = result
@@ -256,14 +276,17 @@ jobs:
                               "mobile_reset_order":audited["mobile_reset_order"],
                               "rollback":audited["rollback"],"topbar_error_code":code,
                               "anchor_count":count,"f2_11_anchor_count":f2_anchor_count,
-                              "tokens":tokens}
+                              "f2_anchor_counts":f2_anchor_counts,
+                              "tokens":tokens+["F2_"+code[-2:]+"_ANCHOR_COUNT_"+str(value) for code,value in sorted(f2_anchor_counts.items())]}
                   audited = facts(html)
                   return {"failed_stage":None,"signature_count":audited["signature_count"],
                           "preflight_parameter":audited["preflight_parameter"],
                           "mobile_reset_order":audited["mobile_reset_order"],
                           "rollback":audited["rollback"],"topbar_error_code":"NONE",
                           "anchor_count":None,"f2_11_anchor_count":f2_anchor_count,
-                          "tokens":["OPENFILE_F2_11_ANCHOR_COUNT_"+str(f2_anchor_count)]+audited["tokens"]}
+                          "f2_anchor_counts":f2_anchor_counts,
+                          "tokens":["OPENFILE_F2_11_ANCHOR_COUNT_"+str(f2_anchor_count)]+audited["tokens"]+
+                                  ["F2_"+code[-2:]+"_ANCHOR_COUNT_"+str(value) for code,value in sorted(f2_anchor_counts.items())]}
               except Exception as exc:
                   exception_type = type(exc).__name__.upper()
                   return {"signature_count":None,"preflight_parameter":"UNAVAILABLE",
