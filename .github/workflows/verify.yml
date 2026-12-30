@@ -43,6 +43,7 @@ on:
       - "auto_manifest_sync.py"
       - "v74f_release.py"
       - ".github/workflows/v74f-release.yml"
+      - "trigger.txt"
       - "docs/**"
   workflow_dispatch:
 concurrency:
