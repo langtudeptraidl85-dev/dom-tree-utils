@@ -286,23 +286,20 @@ jobs:
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
                       safe_detail = safe_header_nav_detail(intermediate_path)
                       diagnostic_text = check.stderr + "\n" + check.stdout
-              match = re.search(r"(?m)^" + re.escape(key) + r"=([0-9a-f]{40})$", trigger)
-                      safe_code = code_match.group(1) if code_match else "ERR_DIAGNOSTIC_UNAVAILABLE"
-                      safe_anchor_count = int(code_match.group(2)) if code_match and code_match.group(2) else None
-                      safe_tokens = [safe_code] if code_match else ["ERR_DIAGNOSTIC_UNAVAILABLE"]
-                      if code_match and code_match.group(2) is not None:
-                          safe_tokens.append(safe_code + "_ANCHOR_COUNT_" + code_match.group(2))
-                          if code_match.group(3) is not None:
-                              safe_tokens.append(safe_code + "_MARKER_COUNT_" + code_match.group(3))
+                      diagnostic_tokens = sorted(set(item.rstrip("_") for item in re.findall(r"\\b[A-Z][A-Z0-9_]{3,64}\\b", diagnostic_text) if len(item.rstrip("_")) > 4))
+                      error_tokens = [item for item in diagnostic_tokens if item.startswith("ERR_") and len(item) > 4]
+                      safe_code = max(error_tokens, key=len) if error_tokens else "ERR_NO_DIAGNOSTIC_TOKEN"
+                      anchor_match = re.search(r"\\banchor_count=(\\d+)\\b", diagnostic_text)
+                      safe_anchor_count = int(anchor_match.group(1)) if anchor_match else None
                       print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code +
                             (" anchor_count=" + str(safe_anchor_count) if safe_anchor_count is not None else ""))
-                      print("GATE2_DIAGNOSTIC_TOKENS " + ",".join(safe_tokens))
+                      print("GATE2_DIAGNOSTIC_TOKENS " + (",".join(diagnostic_tokens) if diagnostic_tokens else "NONE"))
                       print("GATE2_DOM " + safe_detail)
                       (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
                           json.dumps({"gate":"GATE2","status":"FAIL","exit_code":check.returncode,
-                                      "diagnostic_code":safe_code,"diagnostic_tokens":safe_tokens,
+                                      "diagnostic_code":safe_code,"diagnostic_tokens":diagnostic_tokens,
                                       "anchor_count":safe_anchor_count,"header_nav":safe_detail},
-                                     ensure_ascii=True,separators=(",",":")) + "\n", encoding="utf-8")
+                                     ensure_ascii=True,separators=(",",":")) + "\\n", encoding="utf-8")
                       raise SystemExit(1)
                   try:
                       audit = json.loads(check_report.read_text(encoding="utf-8"))
