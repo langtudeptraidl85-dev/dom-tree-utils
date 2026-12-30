@@ -123,66 +123,64 @@ jobs:
                   raise RuntimeError("SOURCE_BLOB_SHA_MISMATCH_" + field)
               return data, git_sha
 
-          from html.parser import HTMLParser
-          class HeaderNavAudit(HTMLParser):
-              ALLOWED = re.compile(r"[^A-Za-z0-9 _-]")
-              VOID = {"area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"}
-              def __init__(self):
-                  super().__init__(convert_charrefs=True)
-                  self.stack = []
-                  self.active = False
-                  self.suppressed = 0
-                  self.parts = []
-              def handle_starttag(self, tag, attrs):
-                  tag = tag.lower()
-                  parent_active = self.active
-                  if tag in ("header", "nav") and not parent_active and self.suppressed == 0:
-                      self.active = True
-                  emitted = self.active and self.suppressed == 0
-                  if tag in ("script", "style"):
-                      if self.active:
-                          self.suppressed += 1
-                      emitted = False
-                  if emitted:
-                      safe_attrs = []
-                      for key, value in attrs:
-                          if key in ("id", "class") and value:
-                              safe = self.ALLOWED.sub("", value)[:120]
-                              if safe:
-                                  safe_attrs.append(key + '="' + safe + '"')
-                      self.parts.append("<" + tag + ((" " + " ".join(safe_attrs)) if safe_attrs else "") + ">")
-                  if tag not in self.VOID:
-                      self.stack.append((tag, emitted, tag in ("script","style") and self.active))
-              def handle_startendtag(self, tag, attrs):
-                  self.handle_starttag(tag, attrs)
-                  if tag.lower() not in self.VOID:
-                      self.handle_endtag(tag)
-              def handle_endtag(self, tag):
-                  tag = tag.lower()
-                  match = next((i for i in range(len(self.stack)-1, -1, -1) if self.stack[i][0] == tag), None)
-                  if match is None:
-                      return
-                  popped = self.stack[match:]
-                  del self.stack[match:]
-                  for name, emitted, is_suppressed in reversed(popped):
-                      if emitted and self.suppressed == 0:
-                          self.parts.append("</" + name + ">")
-                      if is_suppressed and self.suppressed:
-                          self.suppressed -= 1
-                  self.active = any(name in ("header","nav") for name, _, _ in self.stack)
-              def handle_data(self, data):
-                  pass
-              def handle_comment(self, data):
-                  pass
           def safe_header_nav_detail(path):
               try:
-                  parser = HeaderNavAudit()
-                  parser.feed(path.read_text(encoding="utf-8"))
-                  parser.close()
-                  rendered = "".join(parser.parts)
-                  return rendered if rendered else "DOM_HEADER_NAV_EMPTY"
+                  raw = path.read_text(encoding="utf-8")
+                  return {"html_bytes":len(raw.encode("utf-8")),
+                          "header_count":len(re.findall(r"<header\b", raw, re.I)),
+                          "nav_count":len(re.findall(r"<nav\b", raw, re.I))}
               except Exception:
-                  return "DOM_HEADER_NAV_PARSE_FAILED"
+                  return {"html_bytes":0,"header_count":0,"nav_count":0}
+
+          def zero_leak_value(value):
+              if type(value) is bool or type(value) is int:
+                  return value
+              if isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value):
+                  return value
+              if isinstance(value, dict):
+                  cleaned = {}
+                  for key, item in value.items():
+                      safe = zero_leak_value(item)
+                      if safe is not None:
+                          cleaned[key] = safe
+                  return cleaned
+              if isinstance(value, list):
+                  return [item for item in (zero_leak_value(x) for x in value) if item is not None]
+              return None
+
+          def measure_actual_main_check(patch_path, baseline_path, lookup_path, root_tmp):
+              record = {"called":False,"raised":False,"anchor_count":-1,
+                        "input_bytes":0,"input_sha256":"0"*64,
+                        "topbar_old_count":0,"topbar_old_offset":-1,
+                        "exception_fingerprint_present":False}
+              try:
+                  namespace = runpy.run_path(str(patch_path))
+                  original = namespace["stage_topbar"]
+                  def measured_stage_topbar(html, diagnostic_intermediate=None):
+                      raw = html.encode("utf-8")
+                      offsets = [m.start() for m in re.finditer(
+                          re.escape(namespace["TOPBAR_OLD"]), html)]
+                      record.update({"called":True,"input_bytes":len(raw),
+                                     "input_sha256":hashlib.sha256(raw).hexdigest(),
+                                     "topbar_old_count":len(offsets),
+                                     "topbar_old_offset":offsets[0] if offsets else -1,
+                                     "anchor_count":len(offsets)})
+                      try:
+                          return original(html, diagnostic_intermediate)
+                      except Exception:
+                          record["raised"] = True
+                          raise
+                  namespace["stage_topbar"] = measured_stage_topbar
+                  record["main_called"] = True
+                  try:
+                      namespace["main"](["--check","--input",str(baseline_path),
+                          "--lookup",str(lookup_path),"--output",str(root_tmp/"main-probe.html"),
+                          "--report",str(root_tmp/"main-probe.json")])
+                  except Exception:
+                      record["main_raised"] = True
+              except Exception:
+                  record["probe_unavailable"] = True
+              return record
 
           def safe_openfile_structure(patch_path, intermediate_path, baseline_path, lookup_path):
               """Measure the exact patch-internal V7.4e intermediate; emit numeric-only coordinates."""
@@ -435,6 +433,7 @@ jobs:
                       # Parse only header/nav structure from the independently rebuilt V7.4e HTML.
                       # Text, comments, scripts, styles and non-allowlisted attributes never enter logs.
                       safe_detail = safe_header_nav_detail(intermediate_path)
+                      main_check_runtime_probe = measure_actual_main_check(patch_path, baseline_path, lookup_path, root_tmp)
                       diagnostic_text = check.stderr + "\n" + check.stdout
                       # Keep only uppercase diagnostic tokens; never publish raw stdout, stderr or paths.
                       diagnostic_tokens = sorted(set(item.rstrip("_") for item in re.findall(r"\b[A-Z][A-Z0-9_]{3,64}\b", diagnostic_text) if len(item.rstrip("_")) > 4))
@@ -446,11 +445,12 @@ jobs:
                       print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code)
                       print("GATE2_DIAGNOSTIC_TOKENS " + (",".join(diagnostic_tokens) if diagnostic_tokens else "NONE"))
                       print("GATE2_OPENFILE_STRUCTURE " + ",".join(openfile_structure["tokens"]))
-                      print("GATE2_DOM " + safe_detail)
+                      print("GATE2_DOM_COUNTS " + json.dumps(safe_detail, separators=(",",":")))
                       safe_report = {"gate":"GATE2","status":"FAIL","exit_code":check.returncode,
                                      "diagnostic_code":safe_code,"diagnostic_tokens":diagnostic_tokens,
                                      "anchor_count":safe_anchor_count,"openfile_structure":openfile_structure,
-                                     "header_nav":safe_detail}
+                                     "header_nav":safe_detail,"main_check_runtime_probe":main_check_runtime_probe}
+                      safe_report = zero_leak_value(safe_report)
                       (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
                           json.dumps(safe_report, ensure_ascii=True, separators=(",",":")) + "\n",
                           encoding="utf-8")
@@ -472,7 +472,7 @@ jobs:
                       raise SystemExit(1)
                   print("GATE 2 PATCH_GUARDS_63 PASS")
                   safe_detail = safe_header_nav_detail(intermediate_path)
-                  print("GATE2_DOM " + safe_detail)
+                  print("GATE2_DOM_COUNTS " + json.dumps(safe_detail, separators=(",",":")))
                   openfile_structure = safe_openfile_structure(patch_path, intermediate_path)
                   print("GATE2_OPENFILE_STRUCTURE " + ",".join(openfile_structure["tokens"]))
                   safe_report = {"gate":"GATE2","status":"PASS","guards":len(guards),
@@ -480,6 +480,7 @@ jobs:
                                  "diagnostic_code":"NONE","diagnostic_tokens":[],
                                  "anchor_count":None,"openfile_structure":openfile_structure,
                                  "header_nav":safe_detail}
+                  safe_report = zero_leak_value(safe_report)
                   (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
                       json.dumps(safe_report, ensure_ascii=True, separators=(",",":")) + "\n",
                       encoding="utf-8")
@@ -557,7 +558,7 @@ jobs:
           set -euo pipefail
           report="${{ runner.temp }}/v74f-quick-zero-leak.json"
           if [ ! -s "$report" ]; then
-            printf '%s\n' '{"gate":"GATE2","status":"REPORT_UNAVAILABLE","diagnostic_code":"GATE2_REPORT_NOT_EMITTED","header_nav":"GATE2_DOM_UNAVAILABLE"}' > "$report"
+            printf '%s\n' '{"gate":2,"status":0,"diagnostic_code":0,"header_nav":{"html_bytes":0,"header_count":0,"nav_count":0}}' > "$report"
           fi
           title='[Zero-Leak Diagnostic] Latest Gate 2 Report'
           issue="$(gh issue list --state all --limit 100 --json number,title --jq '.[] | select(.title == "[Zero-Leak Diagnostic] Latest Gate 2 Report") | .number' | head -n 1)"
