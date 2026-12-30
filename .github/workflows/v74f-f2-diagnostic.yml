@@ -98,7 +98,7 @@ jobs:
               if blob.get("sha") != sha or blob.get("encoding") != "base64":
                   raise RuntimeError("SOURCE_BLOB_INVALID_" + label.upper())
               data = base64.b64decode("".join(blob.get("content", "").split()), validate=True)
-              actual = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\\0" + data).hexdigest()
+              actual = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
               if actual != sha:
                   raise RuntimeError("SOURCE_BLOB_HASH_MISMATCH_" + label.upper())
               return data
