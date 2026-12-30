@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - trigger.txt
   workflow_dispatch:
     inputs:
       target_sha:
@@ -403,18 +401,9 @@ jobs:
                       # Keep only uppercase diagnostic tokens; never publish raw stdout, stderr or paths.
                       diagnostic_tokens = sorted(set(item.rstrip("_") for item in re.findall(r"\b[A-Z][A-Z0-9_]{3,64}\b", diagnostic_text) if len(item.rstrip("_")) > 4))
                       error_tokens = [item for item in diagnostic_tokens if item.startswith("ERR_") and len(item) > 4]
-                      stage_error_tokens = [item for item in error_tokens if re.fullmatch(r"ERR_(?:F3|F4|F5A)_\d{2}", item)]
-                      safe_code = (stage_error_tokens[0] if stage_error_tokens else
-                                   max(error_tokens, key=len) if error_tokens else "ERR_NO_DIAGNOSTIC_TOKEN")
-                      stage_match = re.search(r"\b(ERR_(?:F3|F4|F5A)_\d{2}) anchor_count=(\d+)(?: marker_count=(\d+))?\b", diagnostic_text)
+                      safe_code = max(error_tokens, key=len) if error_tokens else "ERR_NO_DIAGNOSTIC_TOKEN"
                       anchor_match = re.search(r"\banchor_count=(\d+)\b", diagnostic_text)
-                      safe_anchor_count = int(stage_match.group(2)) if stage_match else (int(anchor_match.group(1)) if anchor_match else None)
-                      if stage_match:
-                          diagnostic_tokens.extend([stage_match.group(1),
-                                                    stage_match.group(1) + "_ANCHOR_COUNT_" + stage_match.group(2)])
-                          if stage_match.group(3) is not None:
-                              diagnostic_tokens.append(stage_match.group(1) + "_MARKER_COUNT_" + stage_match.group(3))
-                          diagnostic_tokens = sorted(set(diagnostic_tokens))
+                      safe_anchor_count = int(anchor_match.group(1)) if anchor_match else None
                       openfile_structure = safe_openfile_structure(patch_path, intermediate_path)
                       print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code)
                       print("GATE2_DIAGNOSTIC_TOKENS " + (",".join(diagnostic_tokens) if diagnostic_tokens else "NONE"))
