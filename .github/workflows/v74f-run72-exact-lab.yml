@@ -140,78 +140,78 @@ jobs:
                   paths[name].parent.mkdir(parents=True, exist_ok=True)
                   paths[name].write_bytes(data)
 
-              # Instrument only the isolated, SHA-pinned builder copy. The source blob remains untouched.
-          import textwrap
-          instrumented_builder = root / "tools/save-editor/scripts/patch_v74f_lab.py"
-          instrumented_builder.parent.mkdir(parents=True, exist_ok=True)
-          builder_source = paths["builder"].read_text(encoding="utf-8")
-          original_replace = textwrap.dedent("""
-              def replace_once(source: str, old: str, new: str, label: str) -> str:
-                  count = source.count(old)
-                  if count != 1:
-                      raise RuntimeError(f"PATCH_GUARD {label}: expected 1 anchor, found {count}")
-                  return source.replace(old, new, 1)
-          """).strip()
-          instrument = textwrap.dedent("""
-              def _lab_newline_kind(value):
-                  crlf = value.count("\\r\\n")
-                  lf = value.count("\\n") - crlf
-                  if crlf and lf: return "MIXED"
-                  if crlf: return "CRLF"
-                  if lf: return "LF"
-                  return "NONE"
+                  # Instrument only the isolated, SHA-pinned builder copy. The source blob remains untouched.
+              import textwrap
+              instrumented_builder = root / "tools/save-editor/scripts/patch_v74f_lab.py"
+              instrumented_builder.parent.mkdir(parents=True, exist_ok=True)
+              builder_source = paths["builder"].read_text(encoding="utf-8")
+              original_replace = textwrap.dedent("""
+                  def replace_once(source: str, old: str, new: str, label: str) -> str:
+                      count = source.count(old)
+                      if count != 1:
+                          raise RuntimeError(f"PATCH_GUARD {label}: expected 1 anchor, found {count}")
+                      return source.replace(old, new, 1)
+              """).strip()
+              instrument = textwrap.dedent("""
+                  def _lab_newline_kind(value):
+                      crlf = value.count("\\r\\n")
+                      lf = value.count("\\n") - crlf
+                      if crlf and lf: return "MIXED"
+                      if crlf: return "CRLF"
+                      if lf: return "LF"
+                      return "NONE"
 
-              def _lab_geometry(source, old, label, count):
-                  import hashlib, json, sys
-                  old_bytes = old.encode("utf-8")
-                  candidate = None
-                  candidate_start = -1
-                  for width in (64, 48, 32, 24, 16, 12, 8):
-                      if len(old) < width: continue
-                      step = max(1, width // 2)
-                      for offset in range(0, len(old) - width + 1, step):
-                          seed = old[offset:offset + width]
-                          pos = source.find(seed)
-                          if pos >= 0 and source.find(seed, pos + 1) < 0:
-                              candidate_start = max(0, pos - offset)
-                              candidate = source[candidate_start:candidate_start + len(old)]
-                              break
-                      if candidate is not None: break
-                  record = {
-                      "event": "REPLACE_ONCE_MISS",
-                      "label_sha256": hashlib.sha256(label.encode("utf-8")).hexdigest(),
-                      "anchor_count": count,
-                      "expected_anchor_bytes": len(old_bytes),
-                      "expected_anchor_sha256": hashlib.sha256(old_bytes).hexdigest(),
-                      "expected_newline": _lab_newline_kind(old),
-                      "candidate_found": candidate is not None,
-                      "candidate_start_char": candidate_start,
-                  }
-                  if candidate is not None:
-                      actual_bytes = candidate.encode("utf-8")
-                      diff_char = next((i for i, (a, b) in enumerate(zip(old, candidate)) if a != b),
-                                       min(len(old), len(candidate)))
-                      same = diff_char == len(old) == len(candidate)
-                      record.update({
-                          "candidate_bytes": len(actual_bytes),
-                          "candidate_sha256": hashlib.sha256(actual_bytes).hexdigest(),
-                          "candidate_newline": _lab_newline_kind(candidate),
-                          "first_diff_byte": -1 if same else len(old[:diff_char].encode("utf-8")),
-                          "expected_codepoints_near_diff": [ord(ch) for ch in old[max(0, diff_char-2):diff_char+3]],
-                          "actual_codepoints_near_diff": [ord(ch) for ch in candidate[max(0, diff_char-2):diff_char+3]],
-                      })
-                  print("REPLACE_ONCE_FP " + json.dumps(record, separators=(",", ":")), file=sys.stderr)
+                  def _lab_geometry(source, old, label, count):
+                      import hashlib, json, sys
+                      old_bytes = old.encode("utf-8")
+                      candidate = None
+                      candidate_start = -1
+                      for width in (64, 48, 32, 24, 16, 12, 8):
+                          if len(old) < width: continue
+                          step = max(1, width // 2)
+                          for offset in range(0, len(old) - width + 1, step):
+                              seed = old[offset:offset + width]
+                              pos = source.find(seed)
+                              if pos >= 0 and source.find(seed, pos + 1) < 0:
+                                  candidate_start = max(0, pos - offset)
+                                  candidate = source[candidate_start:candidate_start + len(old)]
+                                  break
+                          if candidate is not None: break
+                      record = {
+                          "event": "REPLACE_ONCE_MISS",
+                          "label_sha256": hashlib.sha256(label.encode("utf-8")).hexdigest(),
+                          "anchor_count": count,
+                          "expected_anchor_bytes": len(old_bytes),
+                          "expected_anchor_sha256": hashlib.sha256(old_bytes).hexdigest(),
+                          "expected_newline": _lab_newline_kind(old),
+                          "candidate_found": candidate is not None,
+                          "candidate_start_char": candidate_start,
+                      }
+                      if candidate is not None:
+                          actual_bytes = candidate.encode("utf-8")
+                          diff_char = next((i for i, (a, b) in enumerate(zip(old, candidate)) if a != b),
+                                           min(len(old), len(candidate)))
+                          same = diff_char == len(old) == len(candidate)
+                          record.update({
+                              "candidate_bytes": len(actual_bytes),
+                              "candidate_sha256": hashlib.sha256(actual_bytes).hexdigest(),
+                              "candidate_newline": _lab_newline_kind(candidate),
+                              "first_diff_byte": -1 if same else len(old[:diff_char].encode("utf-8")),
+                              "expected_codepoints_near_diff": [ord(ch) for ch in old[max(0, diff_char-2):diff_char+3]],
+                              "actual_codepoints_near_diff": [ord(ch) for ch in candidate[max(0, diff_char-2):diff_char+3]],
+                          })
+                      print("REPLACE_ONCE_FP " + json.dumps(record, separators=(",", ":")), file=sys.stderr)
 
-              def replace_once(source: str, old: str, new: str, label: str) -> str:
-                  count = source.count(old)
-                  if count != 1:
-                      _lab_geometry(source, old, label, count)
-                      raise RuntimeError(f"PATCH_GUARD {label}: expected 1 anchor, found {count}")
-                  return source.replace(old, new, 1)
-          """).lstrip()
-          if builder_source.count(original_replace) != 1:
-              raise SystemExit("LAB_INSTRUMENT_ANCHOR_FAIL")
-          instrumented_builder.write_text(builder_source.replace(original_replace, instrument, 1), encoding="utf-8")
+                  def replace_once(source: str, old: str, new: str, label: str) -> str:
+                      count = source.count(old)
+                      if count != 1:
+                          _lab_geometry(source, old, label, count)
+                          raise RuntimeError(f"PATCH_GUARD {label}: expected 1 anchor, found {count}")
+                      return source.replace(old, new, 1)
+              """).lstrip()
+              if builder_source.count(original_replace) != 1:
+                  raise SystemExit("LAB_INSTRUMENT_ANCHOR_FAIL")
+              instrumented_builder.write_text(builder_source.replace(original_replace, instrument, 1), encoding="utf-8")
           intermediate = root / "v74e-intermediate.html"
               intermediate_report = root / "v74e-intermediate.json"
               frozen_cmd = [sys.executable, str(paths["frozen"]), "--input", str(paths["baseline"]),
@@ -328,7 +328,7 @@ jobs:
                       "raw_stdout_stderr_persisted": False,
                       "captured_source_or_save_content": False,
                       "report_contains_only": ["pinned SHA", "exit codes", "guard booleans", "hashes", "byte lengths", "offsets", "numeric code points", "newline classes", "allowlisted error code"],
-                    "raw_anchor_or_candidate_text_persisted": false,
+                    "raw_anchor_or_candidate_text_persisted": False,
                   },
               }
               report_path.write_text(json.dumps(report, separators=(",", ":")) + "\n", encoding="utf-8")
