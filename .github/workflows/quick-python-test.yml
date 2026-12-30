@@ -182,7 +182,7 @@ jobs:
                   return "DOM_HEADER_NAV_PARSE_FAILED"
 
           def safe_openfile_structure(patch_path, intermediate_path):
-              """Audit transformed openFile structure; emit only allowlisted facts."""
+              """Capture the exact intermediate immediately after F2_11; publish only structural tokens."""
               try:
                   source_html = intermediate_path.read_text(encoding="utf-8")
                   builder = runpy.run_path(str(patch_path))
@@ -191,21 +191,46 @@ jobs:
                                   "const oldList=$('recordList'),oldDetail=$('detailPanel');"
                                   "if(oldList)oldList.scrollTop=0;if(oldDetail)oldDetail.scrollTop=0;")
                   f2_anchor_count = source_html.count(reset_anchor)
+                  captured = {}
+                  original_replace_once = builder["replace_once"]
+                  def capture_replace_once(source, old, new, label):
+                      result = original_replace_once(source, old, new, label)
+                      if label == "F2 confirm open after mobile reset":
+                          captured["after_f2_11"] = result
+                      return result
+                  builder["replace_once"] = capture_replace_once
+
+                  def facts(html):
+                      signature = "function openFile(file,preflightResult=null){"
+                      signature_count = html.count(signature)
+                      if signature_count != 1:
+                          return {"signature_count":signature_count,"preflight_parameter":"INVALID",
+                                  "mobile_reset_order":"UNVERIFIED","rollback":"UNVERIFIED",
+                                  "tokens":["OPENFILE_SIGNATURE_COUNT_INVALID"]}
+                      fn = builder["getfn"](html, "openFile")
+                      reset_start = "document.body.classList.remove('mobile-detail-open');"
+                      reset_end = "if(oldDetail)oldDetail.scrollTop=0;"
+                      reset_start_at = fn.find(reset_start)
+                      reset_end_at = fn.find(reset_end)
+                      confirm_at = fn.find("if(v74fHasUnexportedChanges()&&!window.confirm(")
+                      tokens = ["OPENFILE_SIGNATURE_COUNT_1"]
+                      preflight_ok = ("preflightResult=null" in signature and
+                                      "preflightResult?.rawText" in fn and "preflightResult?.parsed" in fn)
+                      tokens.append("OPENFILE_PREFLIGHT_PARAMETER_PRESENT_AND_USED" if preflight_ok else "OPENFILE_PREFLIGHT_PARAMETER_INVALID")
+                      reset_ok = reset_start_at >= 0 and reset_end_at > reset_start_at
+                      tokens.append("OPENFILE_MOBILE_RESET_BLOCK_PRESENT" if reset_ok else "OPENFILE_MOBILE_RESET_BLOCK_INVALID")
+                      confirm_ok = confirm_at > reset_end_at >= 0
+                      tokens.append("OPENFILE_CONFIRM_AFTER_MOBILE_RESET" if confirm_ok else "OPENFILE_CONFIRM_NOT_AFTER_MOBILE_RESET")
+                      rollback_ok = ("recordV74eLoadError(reason,'open-file');" in fn and
+                                     "throw error;" in fn and "state.file=null" not in fn)
+                      tokens.append("OPENFILE_ROLLBACK_PRESERVED" if rollback_ok else "OPENFILE_ROLLBACK_GUARD_INVALID")
+                      return {"signature_count":signature_count,
+                              "preflight_parameter":"PRESENT_AND_USED" if preflight_ok else "INVALID",
+                              "mobile_reset_order":"RESET_THEN_CONFIRM" if confirm_ok else "UNVERIFIED",
+                              "rollback":"PRESERVED" if rollback_ok else "INVALID","tokens":tokens}
+
                   try:
                       html = builder["stage_layout"](source_html)
-                  except Exception as exc:
-                      diagnostic = str(exc)
-                      safe_exception_tokens = sorted(set(re.findall(r"[A-Z][A-Z0-9_]{3,64}", diagnostic)))
-                      exception_type = type(exc).__name__.upper()
-                      return {"failed_stage":"F1_LAYOUT","exception_type":exception_type,
-                              "signature_count":None,"preflight_parameter":"NOT_REACHED",
-                              "mobile_reset_order":"NOT_VERIFIED","rollback":"NOT_VERIFIED",
-                              "topbar_error_code":"ERR_STAGE_F1","anchor_count":f2_anchor_count,
-                              "f2_11_anchor_count":f2_anchor_count,
-                              "stage_exception_tokens":safe_exception_tokens,
-                              "tokens":["OPENFILE_LAYOUT_STAGE_FAILED","STAGE_EXCEPTION_TYPE_"+exception_type,
-                                        "OPENFILE_F2_11_ANCHOR_COUNT_"+str(f2_anchor_count)]}
-                  try:
                       html = builder["stage_topbar"](html)
                   except Exception as exc:
                       diagnostic = str(exc)
@@ -213,76 +238,38 @@ jobs:
                       error_tokens = [item for item in diagnostic_tokens if item.startswith("ERR_") and len(item) > 4]
                       code = max(error_tokens, key=len) if error_tokens else "ERR_TOPBAR_STAGE_UNCLASSIFIED"
                       count_part = next((part for part in diagnostic.split() if part.startswith("anchor_count=")), None)
-                      count = int(count_part.split("=",1)[1]) if count_part and count_part.split("=",1)[1].isdigit() else f2_anchor_count
+                      count = int(count_part.split("=",1)[1]) if count_part and count_part.split("=",1)[1].isdigit() else None
                       exception_type = type(exc).__name__.upper()
-                      lower_message = diagnostic.lower()
-                      if "must be str" in lower_message or "not str" in lower_message:
-                          message_class = "TYPE_ERROR_STRING_ARGUMENT"
-                      elif "positional argument" in lower_message or "takes" in lower_message:
-                          message_class = "TYPE_ERROR_ARGUMENT_ARITY"
-                      elif "nonetype" in lower_message:
-                          message_class = "TYPE_ERROR_NONE_VALUE"
-                      elif "unsupported operand" in lower_message:
-                          message_class = "TYPE_ERROR_OPERATOR"
-                      elif "not callable" in lower_message:
-                          message_class = "TYPE_ERROR_NOT_CALLABLE"
-                      elif "not subscriptable" in lower_message:
-                          message_class = "TYPE_ERROR_NOT_SUBSCRIPTABLE"
-                      elif "not iterable" in lower_message:
-                          message_class = "TYPE_ERROR_NOT_ITERABLE"
-                      else:
-                          message_class = "TYPE_ERROR_OTHER" if exception_type == "TYPEERROR" else "STAGE_EXCEPTION_OTHER"
-                      tokens = ["OPENFILE_TOPBAR_STAGE_FAILED", code,
-                                "STAGE_EXCEPTION_TYPE_" + exception_type,message_class,
-                                "OPENFILE_F2_11_ANCHOR_COUNT_" + str(f2_anchor_count)]
-                      safe_exception_tokens = sorted(set(diagnostic_tokens))
-                      tokens.extend("STAGE_EXCEPTION_" + item for item in safe_exception_tokens)
+                      after_f2 = captured.get("after_f2_11")
+                      audited = facts(after_f2) if after_f2 is not None else {
+                          "signature_count":None,"preflight_parameter":"NOT_REACHED",
+                          "mobile_reset_order":"NOT_VERIFIED","rollback":"NOT_VERIFIED",
+                          "tokens":["OPENFILE_F2_11_TRANSFORM_NOT_CAPTURED"]}
+                      tokens = ["OPENFILE_TOPBAR_STAGE_FAILED",code,
+                                "STAGE_EXCEPTION_TYPE_"+exception_type,
+                                "OPENFILE_F2_11_ANCHOR_COUNT_"+str(f2_anchor_count)]
+                      tokens.extend(audited["tokens"])
                       return {"failed_stage":"F2_TOPBAR","exception_type":exception_type,
-                              "message_class":message_class,"message_length":len(diagnostic),
-                              "signature_count":None,"preflight_parameter":"NOT_REACHED",
-                              "mobile_reset_order":"NOT_VERIFIED","rollback":"NOT_VERIFIED",
-                              "topbar_error_code":code,"anchor_count":count,
-                              "f2_11_anchor_count":f2_anchor_count,
-                              "stage_exception_tokens":safe_exception_tokens,"tokens":tokens}
-                  signature = "function openFile(file,preflightResult=null){"
-                  signature_count = html.count(signature)
-                  if signature_count != 1:
-                      return {"signature_count":signature_count,"f2_11_anchor_count":f2_anchor_count,
-                              "tokens":["OPENFILE_SIGNATURE_COUNT_INVALID","OPENFILE_AUDIT_BLOCKED"]}
-                  fn = builder["getfn"](html, "openFile")
-                  reset_start = "document.body.classList.remove('mobile-detail-open');"
-                  reset_end = "if(oldDetail)oldDetail.scrollTop=0;"
-                  reset_start_at = fn.find(reset_start)
-                  reset_end_at = fn.find(reset_end)
-                  confirm_at = fn.find("if(v74fHasUnexportedChanges()&&!window.confirm(")
-                  tokens = ["OPENFILE_SIGNATURE_COUNT_1",
-                            "OPENFILE_F2_11_ANCHOR_COUNT_" + str(f2_anchor_count)]
-                  if "preflightResult=null" in signature and "preflightResult?.rawText" in fn and "preflightResult?.parsed" in fn:
-                      tokens.append("OPENFILE_PREFLIGHT_PARAMETER_PRESENT_AND_USED")
-                  else:
-                      tokens.append("OPENFILE_PREFLIGHT_PARAMETER_INVALID")
-                  if reset_start_at >= 0 and reset_end_at > reset_start_at:
-                      tokens.append("OPENFILE_MOBILE_RESET_BLOCK_PRESENT")
-                  else:
-                      tokens.append("OPENFILE_MOBILE_RESET_BLOCK_INVALID")
-                  if confirm_at > reset_end_at >= 0:
-                      tokens.append("OPENFILE_CONFIRM_AFTER_MOBILE_RESET")
-                  else:
-                      tokens.append("OPENFILE_CONFIRM_NOT_AFTER_MOBILE_RESET")
-                  rollback_ok = ("recordV74eLoadError(reason,'open-file');" in fn
-                                 and "throw error;" in fn
-                                 and "state.file=null" not in fn)
-                  tokens.append("OPENFILE_ROLLBACK_PRESERVED" if rollback_ok else "OPENFILE_ROLLBACK_GUARD_INVALID")
-                  return {"signature_count":signature_count,"f2_11_anchor_count":f2_anchor_count,
-                          "preflight_parameter":"PRESENT_AND_USED" if "OPENFILE_PREFLIGHT_PARAMETER_PRESENT_AND_USED" in tokens else "INVALID",
-                          "mobile_reset_order":"RESET_THEN_CONFIRM" if "OPENFILE_CONFIRM_AFTER_MOBILE_RESET" in tokens else "UNVERIFIED",
-                          "rollback":"PRESERVED" if rollback_ok else "INVALID",
-                          "topbar_error_code":"NONE","anchor_count":None,"tokens":tokens}
-              except Exception:
+                              "signature_count":audited["signature_count"],
+                              "preflight_parameter":audited["preflight_parameter"],
+                              "mobile_reset_order":audited["mobile_reset_order"],
+                              "rollback":audited["rollback"],"topbar_error_code":code,
+                              "anchor_count":count,"f2_11_anchor_count":f2_anchor_count,
+                              "tokens":tokens}
+                  audited = facts(html)
+                  return {"failed_stage":None,"signature_count":audited["signature_count"],
+                          "preflight_parameter":audited["preflight_parameter"],
+                          "mobile_reset_order":audited["mobile_reset_order"],
+                          "rollback":audited["rollback"],"topbar_error_code":"NONE",
+                          "anchor_count":None,"f2_11_anchor_count":f2_anchor_count,
+                          "tokens":["OPENFILE_F2_11_ANCHOR_COUNT_"+str(f2_anchor_count)]+audited["tokens"]}
+              except Exception as exc:
+                  exception_type = type(exc).__name__.upper()
                   return {"signature_count":None,"preflight_parameter":"UNAVAILABLE",
                           "mobile_reset_order":"UNVERIFIED","rollback":"UNVERIFIED",
                           "topbar_error_code":"OPENFILE_AUDIT_UNAVAILABLE","anchor_count":None,
-                          "f2_11_anchor_count":None,"tokens":["OPENFILE_AUDIT_UNAVAILABLE"]}
+                          "f2_11_anchor_count":None,
+                          "tokens":["OPENFILE_AUDIT_UNAVAILABLE","OPENFILE_AUDIT_EXCEPTION_"+exception_type]}
 
           try:
               requested = os.environ.get("TARGET_SHA", "").strip()
