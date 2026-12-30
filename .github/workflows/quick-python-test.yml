@@ -182,11 +182,12 @@ jobs:
               except Exception:
                   return "DOM_HEADER_NAV_PARSE_FAILED"
 
-          def safe_openfile_structure(patch_path, intermediate_path):
-              """Measure openFile coordinates; label the exact reached transformation boundary."""
+          def safe_openfile_structure(patch_path, intermediate_path, baseline_path, lookup_path):
+              """Measure the exact patch-internal V7.4e intermediate; emit numeric-only coordinates."""
               try:
-                  source_html = intermediate_path.read_text(encoding="utf-8")
+                  external_html = intermediate_path.read_text(encoding="utf-8")
                   builder = runpy.run_path(str(patch_path))
+                  source_html, evidence = builder["build_v74e_intermediate"](baseline_path, lookup_path)
 
                   def measure(html):
                       signature = "function openFile("
@@ -231,12 +232,13 @@ jobs:
                           if not match:
                               continue
                           render_start = close + 1 + match.start(1)
-                          window_start = max(0, status_start - 8)
-                          window_end = min(len(fn), render_start + len(match.group(1)) + 8)
-                          window = fn[window_start:window_end]
+                          def short_window(center):
+                              lo=max(0,center-8); hi=min(len(fn),center+len("setStatus(")+8)
+                              return [ord(ch) for ch in fn[lo:hi]]
                           pairs.append({"setStatus":point(status_start),
                                         "render":point(render_start),
-                                        "window_codepoints":[ord(ch) for ch in window]})
+                                        "setStatus_window_codepoints":short_window(status_start),
+                                        "render_window_codepoints":short_window(render_start)})
                       return {"signature_count":1,"function_length":len(fn),
                               "function_utf8_bytes":len(fn.encode("utf-8")),
                               "start_offset":start_offset,"end_offset":start_offset+len(fn),
@@ -251,8 +253,7 @@ jobs:
                   measured_html = staged
                   f2_fingerprint = {"status":"NOT_AVAILABLE"}
                   try:
-                      post_f2_html = builder["stage_topbar"](staged, diagnostic_intermediate=staged)
-                      measured_html = post_f2_html
+                      measured_html = builder["stage_topbar"](staged, diagnostic_intermediate=source_html)
                       boundary = "POST_F2_PRE_F3"
                       f2_fingerprint = {"status":"NO_F2_01_ERROR"}
                   except Exception as exc:
@@ -274,9 +275,14 @@ jobs:
                   after = measure(measured_html)
                   before_bytes = source_html.encode("utf-8")
                   after_bytes = measured_html.encode("utf-8")
+                  external_bytes = external_html.encode("utf-8")
                   before.update({"html_bytes":len(before_bytes),"html_sha256":hashlib.sha256(before_bytes).hexdigest()})
                   after.update({"html_bytes":len(after_bytes),"html_sha256":hashlib.sha256(after_bytes).hexdigest()})
                   return {"measurement":"NUMERIC_ONLY_ZERO_LEAK","boundary":boundary,
+                          "external_intermediate_matches_patch_internal":external_html==source_html,
+                          "external_intermediate_sha256":hashlib.sha256(external_bytes).hexdigest(),
+                          "patch_internal_v74e_evidence":{k:v for k,v in evidence.items()
+                              if k in ("v74e_intermediate_bytes","v74e_intermediate_sha256","v74e_intermediate_deterministic","v74e_frozen_builder_blob")},
                           "before_f2":before,"measured_openfile":after,
                           "f2_01_fingerprint":f2_fingerprint,
                           "tokens":["OPENFILE_PRE_F2_"+before["status"],
@@ -397,7 +403,7 @@ jobs:
                       safe_code = max(error_tokens, key=len) if error_tokens else "ERR_NO_DIAGNOSTIC_TOKEN"
                       anchor_match = re.search(r"\banchor_count=(\d+)\b", diagnostic_text)
                       safe_anchor_count = int(anchor_match.group(1)) if anchor_match else None
-                      openfile_structure = safe_openfile_structure(patch_path, intermediate_path)
+                      openfile_structure = safe_openfile_structure(patch_path, intermediate_path, baseline_path, lookup_path)
                       print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code)
                       print("GATE2_DIAGNOSTIC_TOKENS " + (",".join(diagnostic_tokens) if diagnostic_tokens else "NONE"))
                       print("GATE2_OPENFILE_STRUCTURE " + ",".join(openfile_structure["tokens"]))
