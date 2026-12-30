@@ -237,7 +237,7 @@ jobs:
                   "f2_01_fingerprint": fingerprint,
                   "patch_guards": guard_report,
                   "zero_leak": {
-                      "captured_raw_stdout_stderr": False,
+                      "raw_stdout_stderr_persisted": False,
                       "captured_source_or_save_content": False,
                       "report_contains_only": ["pinned SHA", "exit codes", "guard booleans", "hashes", "byte lengths", "offsets", "code points", "allowlisted error code"],
                   },
