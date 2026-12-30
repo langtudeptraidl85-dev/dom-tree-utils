@@ -180,29 +180,35 @@ jobs:
                   return "DOM_HEADER_NAV_PARSE_FAILED"
 
           def safe_openfile_structure(patch_path, intermediate_path):
-              """Audit transformed openFile structure without exposing source or paths."""
+              """Audit transformed openFile structure; emit only allowlisted facts."""
               try:
                   source_html = intermediate_path.read_text(encoding="utf-8")
                   builder = runpy.run_path(str(patch_path))
+                  reset_anchor = ("function openFile(file,preflightResult=null){"
+                                  "document.body.classList.remove('mobile-detail-open');"
+                                  "const oldList=$('recordList'),oldDetail=$('detailPanel');"
+                                  "if(oldList)oldList.scrollTop=0;if(oldDetail)oldDetail.scrollTop=0;")
+                  f2_anchor_count = source_html.count(reset_anchor)
                   try:
-                      html = builder["stage_topbar"](source_html)
+                      html = builder["stage_layout"](source_html)
+                      html = builder["stage_topbar"](html)
                   except Exception as exc:
                       diagnostic = str(exc)
                       diagnostic_tokens = re.findall(r"[A-Z][A-Z0-9_]{3,64}", diagnostic)
                       error_tokens = [item for item in diagnostic_tokens if item.startswith("ERR_") and len(item) > 4]
                       code = max(error_tokens, key=len) if error_tokens else "ERR_TOPBAR_STAGE_UNCLASSIFIED"
-                      anchor_match = re.search(r"anchor_count=(\d+)", diagnostic)
-                      count = int(anchor_match.group(1)) if anchor_match else None
-                      tokens = ["OPENFILE_TOPBAR_STAGE_FAILED", code]
-                      if count is not None:
-                          tokens.append("OPENFILE_ANCHOR_COUNT_" + str(count))
+                      count_match = re.search(r"anchor_count=(\\d+)", diagnostic)
+                      count = int(count_match.group(1)) if count_match else f2_anchor_count
+                      tokens = ["OPENFILE_TOPBAR_STAGE_FAILED", code,
+                                "OPENFILE_F2_11_ANCHOR_COUNT_" + str(f2_anchor_count)]
                       return {"signature_count":None,"preflight_parameter":"NOT_REACHED",
                               "mobile_reset_order":"NOT_VERIFIED","rollback":"NOT_VERIFIED",
-                              "topbar_error_code":code,"anchor_count":count,"tokens":tokens}
+                              "topbar_error_code":code,"anchor_count":count,
+                              "f2_11_anchor_count":f2_anchor_count,"tokens":tokens}
                   signature = "function openFile(file,preflightResult=null){"
                   signature_count = html.count(signature)
                   if signature_count != 1:
-                      return {"signature_count":signature_count,
+                      return {"signature_count":signature_count,"f2_11_anchor_count":f2_anchor_count,
                               "tokens":["OPENFILE_SIGNATURE_COUNT_INVALID","OPENFILE_AUDIT_BLOCKED"]}
                   fn = builder["getfn"](html, "openFile")
                   reset_start = "document.body.classList.remove('mobile-detail-open');"
@@ -210,7 +216,8 @@ jobs:
                   reset_start_at = fn.find(reset_start)
                   reset_end_at = fn.find(reset_end)
                   confirm_at = fn.find("if(v74fHasUnexportedChanges()&&!window.confirm(")
-                  tokens = ["OPENFILE_SIGNATURE_COUNT_1"]
+                  tokens = ["OPENFILE_SIGNATURE_COUNT_1",
+                            "OPENFILE_F2_11_ANCHOR_COUNT_" + str(f2_anchor_count)]
                   if "preflightResult=null" in signature and "preflightResult?.rawText" in fn and "preflightResult?.parsed" in fn:
                       tokens.append("OPENFILE_PREFLIGHT_PARAMETER_PRESENT_AND_USED")
                   else:
@@ -225,9 +232,9 @@ jobs:
                       tokens.append("OPENFILE_CONFIRM_NOT_AFTER_MOBILE_RESET")
                   rollback_ok = ("recordV74eLoadError(reason,'open-file');" in fn
                                  and "throw error;" in fn
-                                 and not re.search(r"catch\(error\)\{state\.file=null", fn))
+                                 and not re.search(r"catch\\(error\\)\\{state\\.file=null", fn))
                   tokens.append("OPENFILE_ROLLBACK_PRESERVED" if rollback_ok else "OPENFILE_ROLLBACK_GUARD_INVALID")
-                  return {"signature_count":signature_count,
+                  return {"signature_count":signature_count,"f2_11_anchor_count":f2_anchor_count,
                           "preflight_parameter":"PRESENT_AND_USED" if "OPENFILE_PREFLIGHT_PARAMETER_PRESENT_AND_USED" in tokens else "INVALID",
                           "mobile_reset_order":"RESET_THEN_CONFIRM" if "OPENFILE_CONFIRM_AFTER_MOBILE_RESET" in tokens else "UNVERIFIED",
                           "rollback":"PRESERVED" if rollback_ok else "INVALID",
@@ -236,7 +243,7 @@ jobs:
                   return {"signature_count":None,"preflight_parameter":"UNAVAILABLE",
                           "mobile_reset_order":"UNVERIFIED","rollback":"UNVERIFIED",
                           "topbar_error_code":"OPENFILE_AUDIT_UNAVAILABLE","anchor_count":None,
-                          "tokens":["OPENFILE_AUDIT_UNAVAILABLE"]}
+                          "f2_11_anchor_count":None,"tokens":["OPENFILE_AUDIT_UNAVAILABLE"]}
 
           try:
               requested = os.environ.get("TARGET_SHA", "").strip()
