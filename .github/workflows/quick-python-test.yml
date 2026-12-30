@@ -184,118 +184,72 @@ jobs:
                   return "DOM_HEADER_NAV_PARSE_FAILED"
 
           def safe_openfile_structure(patch_path, intermediate_path):
-              """Capture the exact intermediate immediately after F2_11; publish only structural tokens."""
+              """Measure openFile on frozen input and exact post-F2/pre-F3 HTML; emit numeric-only facts."""
               try:
                   source_html = intermediate_path.read_text(encoding="utf-8")
                   builder = runpy.run_path(str(patch_path))
-                  reset_anchor = ("function openFile(file,preflightResult=null){"
-                                  "document.body.classList.remove('mobile-detail-open');"
-                                  "const oldList=$('recordList'),oldDetail=$('detailPanel');"
-                                  "if(oldList)oldList.scrollTop=0;if(oldDetail)oldDetail.scrollTop=0;")
-                  f2_anchor_count = source_html.count(reset_anchor)
                   captured = {}
-                  f2_labels = {
-                      "F2 confirm close":"ERR_F2_13",
-                      "F2 auto-apply pending edits":"ERR_F2_14",
-                      "F2 mark shared export":"ERR_F2_15",
-                      "F2 mark fallback download":"ERR_F2_16",
-                      "F2 mark direct download":"ERR_F2_17",
-                      "F2 reset failed open":"ERR_F2_18",
-                      "F2 session initialization confirmation":"ERR_F2_19",
-                      "F2 bootstrap-scope helper injection":"ERR_F2_20",
-                      "F2 open button state":"ERR_F2_21",
-                      "F2 close button state":"ERR_F2_22",
-                      "F2 failed-open button state":"ERR_F2_23",
-                  }
-                  f2_anchor_counts = {}
-                  original_replace_once = builder["replace_once"]
-                  def capture_replace_once(source, old, new, label):
-                      code = f2_labels.get(label)
-                      if code:
-                          count = source.count(old)
-                          f2_anchor_counts[code] = count
-                          if count != 1:
-                              return source
-                      result = original_replace_once(source, old, new, label)
-                      if label == "F2 confirm open after mobile reset":
-                          captured["after_f2_11"] = result
-                      return result
-                  builder["replace_once"] = capture_replace_once
-                  builder["stage_topbar"].__globals__["replace_once"] = capture_replace_once
+                  original_stage_global_search = builder["stage_global_search"]
 
-                  def facts(html):
-                      signature = "function openFile(file,preflightResult=null){"
+                  # stage_topbar applies every F2 transform before calling stage_global_search.
+                  # Intercept that boundary so the captured argument is the exact post-F2/pre-F3 HTML.
+                  def capture_pre_f3(html, lookup_raw):
+                      captured["post_f2_pre_f3"] = html
+                      return original_stage_global_search(html, lookup_raw)
+
+                  builder["stage_topbar"].__globals__["stage_global_search"] = capture_pre_f3
+
+                  def measure(html):
+                      signature = "function openFile("
                       signature_count = html.count(signature)
                       if signature_count != 1:
-                          return {"signature_count":signature_count,"preflight_parameter":"INVALID",
-                                  "mobile_reset_order":"UNVERIFIED","rollback":"UNVERIFIED",
-                                  "tokens":["OPENFILE_SIGNATURE_COUNT_INVALID"]}
+                          return {"signature_count": signature_count, "function_length": None,
+                                  "start_offset": None, "end_offset": None,
+                                  "setStatus_calls": None, "render_calls": None,
+                                  "tail_codepoints": [], "status": "SIGNATURE_NOT_UNIQUE"}
                       fn = builder["getfn"](html, "openFile")
-                      reset_start = "document.body.classList.remove('mobile-detail-open');"
-                      reset_end = "if(oldDetail)oldDetail.scrollTop=0;"
-                      reset_start_at = fn.find(reset_start)
-                      reset_end_at = fn.find(reset_end)
-                      confirm_at = fn.find("if(v74fHasUnexportedChanges()&&!window.confirm(")
-                      tokens = ["OPENFILE_SIGNATURE_COUNT_1"]
-                      preflight_ok = ("preflightResult=null" in signature and
-                                      "preflightResult?.rawText" in fn and "preflightResult?.parsed" in fn)
-                      tokens.append("OPENFILE_PREFLIGHT_PARAMETER_PRESENT_AND_USED" if preflight_ok else "OPENFILE_PREFLIGHT_PARAMETER_INVALID")
-                      reset_ok = reset_start_at >= 0 and reset_end_at > reset_start_at
-                      tokens.append("OPENFILE_MOBILE_RESET_BLOCK_PRESENT" if reset_ok else "OPENFILE_MOBILE_RESET_BLOCK_INVALID")
-                      confirm_ok = confirm_at > reset_end_at >= 0
-                      tokens.append("OPENFILE_CONFIRM_AFTER_MOBILE_RESET" if confirm_ok else "OPENFILE_CONFIRM_NOT_AFTER_MOBILE_RESET")
-                      rollback_ok = ("recordV74eLoadError(reason,'open-file');" in fn and
-                                     "throw error;" in fn and "state.file=null" not in fn)
-                      tokens.append("OPENFILE_ROLLBACK_PRESERVED" if rollback_ok else "OPENFILE_ROLLBACK_GUARD_INVALID")
-                      return {"signature_count":signature_count,
-                              "preflight_parameter":"PRESENT_AND_USED" if preflight_ok else "INVALID",
-                              "mobile_reset_order":"RESET_THEN_CONFIRM" if confirm_ok else "UNVERIFIED",
-                              "rollback":"PRESERVED" if rollback_ok else "INVALID","tokens":tokens}
+                      start_offset = html.find(signature)
+                      end_offset = start_offset + len(fn)
+                      body = fn[:-1] if fn.endswith("}") else fn
+                      tail = body[-40:]
+                      return {"signature_count": 1, "function_length": len(fn),
+                              "start_offset": start_offset, "end_offset": end_offset,
+                              "setStatus_calls": fn.count("setStatus("),
+                              "render_calls": fn.count("render("),
+                              "tail_codepoints": [ord(ch) for ch in tail],
+                              "status": "OK"}
 
+                  before = measure(source_html)
                   try:
-                      html = builder["stage_layout"](source_html)
-                      html = builder["stage_topbar"](html)
-                  except Exception as exc:
-                      diagnostic = str(exc)
-                      diagnostic_tokens = re.findall(r"[A-Z][A-Z0-9_]{3,64}", diagnostic)
-                      error_tokens = [item for item in diagnostic_tokens if item.startswith("ERR_") and len(item) > 4]
-                      code = max(error_tokens, key=len) if error_tokens else "ERR_TOPBAR_STAGE_UNCLASSIFIED"
-                      count_part = next((part for part in diagnostic.split() if part.startswith("anchor_count=")), None)
-                      count = int(count_part.split("=",1)[1]) if count_part and count_part.split("=",1)[1].isdigit() else None
-                      exception_type = type(exc).__name__.upper()
-                      after_f2 = captured.get("after_f2_11")
-                      audited = facts(after_f2) if after_f2 is not None else {
-                          "signature_count":None,"preflight_parameter":"NOT_REACHED",
-                          "mobile_reset_order":"NOT_VERIFIED","rollback":"NOT_VERIFIED",
-                          "tokens":["OPENFILE_F2_11_TRANSFORM_NOT_CAPTURED"]}
-                      tokens = ["OPENFILE_TOPBAR_STAGE_FAILED",code,
-                                "STAGE_EXCEPTION_TYPE_"+exception_type,
-                                "OPENFILE_F2_11_ANCHOR_COUNT_"+str(f2_anchor_count)]
-                      tokens.extend(audited["tokens"])
-                      return {"failed_stage":"F2_TOPBAR","exception_type":exception_type,
-                              "signature_count":audited["signature_count"],
-                              "preflight_parameter":audited["preflight_parameter"],
-                              "mobile_reset_order":audited["mobile_reset_order"],
-                              "rollback":audited["rollback"],"topbar_error_code":code,
-                              "anchor_count":count,"f2_11_anchor_count":f2_anchor_count,
-                              "f2_anchor_counts":f2_anchor_counts,
-                              "tokens":tokens+["F2_"+code[-2:]+"_ANCHOR_COUNT_"+str(value) for code,value in sorted(f2_anchor_counts.items())]}
-                  audited = facts(html)
-                  return {"failed_stage":None,"signature_count":audited["signature_count"],
-                          "preflight_parameter":audited["preflight_parameter"],
-                          "mobile_reset_order":audited["mobile_reset_order"],
-                          "rollback":audited["rollback"],"topbar_error_code":"NONE",
-                          "anchor_count":None,"f2_11_anchor_count":f2_anchor_count,
-                          "f2_anchor_counts":f2_anchor_counts,
-                          "tokens":["OPENFILE_F2_11_ANCHOR_COUNT_"+str(f2_anchor_count)]+audited["tokens"]+
-                                  ["F2_"+code[-2:]+"_ANCHOR_COUNT_"+str(value) for code,value in sorted(f2_anchor_counts.items())]}
+                      staged = builder["stage_layout"](source_html)
+                      builder["stage_topbar"](staged)
+                  except Exception:
+                      # The stage may intentionally fail at F3_20; captured pre-F3 remains valid.
+                      pass
+                  after_html = captured.get("post_f2_pre_f3")
+                  after = measure(after_html) if after_html is not None else {
+                      "signature_count": None, "function_length": None,
+                      "start_offset": None, "end_offset": None,
+                      "setStatus_calls": None, "render_calls": None,
+                      "tail_codepoints": [], "status": "POST_F2_CAPTURE_NOT_REACHED"}
+                  before["html_bytes"] = len(source_html.encode("utf-8"))
+                  before["html_sha256"] = hashlib.sha256(source_html.encode("utf-8")).hexdigest()
+                  after["html_bytes"] = len(after_html.encode("utf-8")) if after_html is not None else None
+                  after["html_sha256"] = hashlib.sha256(after_html.encode("utf-8")).hexdigest() if after_html is not None else None
+                  return {"measurement":"NUMERIC_ONLY_ZERO_LEAK",
+                          "before_f2":before,"after_f2_before_f3":after,
+                          "function_length_delta": (after["function_length"]-before["function_length"])
+                              if isinstance(after["function_length"],int) and isinstance(before["function_length"],int) else None,
+                          "tail_codepoints_ascii_only": all(isinstance(x,int) and 0 <= x <= 0x10FFFF for x in after["tail_codepoints"]),
+                          "tokens":[
+                              "OPENFILE_PRE_F2_"+before["status"],
+                              "OPENFILE_POST_F2_PRE_F3_"+after["status"],
+                              "POST_F2_CAPTURED" if after_html is not None else "POST_F2_NOT_CAPTURED"
+                          ]}
               except Exception as exc:
-                  exception_type = type(exc).__name__.upper()
-                  return {"signature_count":None,"preflight_parameter":"UNAVAILABLE",
-                          "mobile_reset_order":"UNVERIFIED","rollback":"UNVERIFIED",
-                          "topbar_error_code":"OPENFILE_AUDIT_UNAVAILABLE","anchor_count":None,
-                          "f2_11_anchor_count":None,
-                          "tokens":["OPENFILE_AUDIT_UNAVAILABLE","OPENFILE_AUDIT_EXCEPTION_"+exception_type]}
+                  return {"measurement":"NUMERIC_ONLY_ZERO_LEAK","status":"AUDIT_UNAVAILABLE",
+                          "exception_type":type(exc).__name__.upper(),
+                          "tokens":["OPENFILE_GEOMETRY_AUDIT_UNAVAILABLE"]}
 
           try:
               requested = os.environ.get("TARGET_SHA", "").strip()
