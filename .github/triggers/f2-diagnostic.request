@@ -1,9 +1,9 @@
 track=lab
 purpose=isolated_f2_01_self_test
-attempt=2
+attempt=3
 source_branch=feat/save-editor-vi
 builder_blob=a389bd47e6680a98c3ee07d8417478ed9a8acac6
 baseline_blob=8fdd2476b19c14a54ad559f367753a02f137cc3c
 frozen_blob=311054286e1bef7b14dc4680afdeefb2f49e48f4
 lookup_blob=3e6a376461158ed6973f21e0abdbe1ea77f6cab1
-diagnostic_blob=d1299445933c3ff1941325e9c7b532a18825e611
+diagnostic_blob=b328a019eaaebc34301fbfa18215ba7563f8bd34
