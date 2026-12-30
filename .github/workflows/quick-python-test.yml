@@ -192,6 +192,19 @@ jobs:
                   f2_anchor_count = source_html.count(reset_anchor)
                   try:
                       html = builder["stage_layout"](source_html)
+                  except Exception as exc:
+                      diagnostic = str(exc)
+                      safe_exception_tokens = sorted(set(re.findall(r"[A-Z][A-Z0-9_]{3,64}", diagnostic)))
+                      exception_type = type(exc).__name__.upper()
+                      return {"failed_stage":"F1_LAYOUT","exception_type":exception_type,
+                              "signature_count":None,"preflight_parameter":"NOT_REACHED",
+                              "mobile_reset_order":"NOT_VERIFIED","rollback":"NOT_VERIFIED",
+                              "topbar_error_code":"ERR_STAGE_F1","anchor_count":f2_anchor_count,
+                              "f2_11_anchor_count":f2_anchor_count,
+                              "stage_exception_tokens":safe_exception_tokens,
+                              "tokens":["OPENFILE_LAYOUT_STAGE_FAILED","STAGE_EXCEPTION_TYPE_"+exception_type,
+                                        "OPENFILE_F2_11_ANCHOR_COUNT_"+str(f2_anchor_count)]}
+                  try:
                       html = builder["stage_topbar"](html)
                   except Exception as exc:
                       diagnostic = str(exc)
@@ -200,11 +213,14 @@ jobs:
                       code = max(error_tokens, key=len) if error_tokens else "ERR_TOPBAR_STAGE_UNCLASSIFIED"
                       count_part = next((part for part in diagnostic.split() if part.startswith("anchor_count=")), None)
                       count = int(count_part.split("=",1)[1]) if count_part and count_part.split("=",1)[1].isdigit() else f2_anchor_count
+                      exception_type = type(exc).__name__.upper()
                       tokens = ["OPENFILE_TOPBAR_STAGE_FAILED", code,
+                                "STAGE_EXCEPTION_TYPE_" + exception_type,
                                 "OPENFILE_F2_11_ANCHOR_COUNT_" + str(f2_anchor_count)]
                       safe_exception_tokens = sorted(set(diagnostic_tokens))
                       tokens.extend("STAGE_EXCEPTION_" + item for item in safe_exception_tokens)
-                      return {"signature_count":None,"preflight_parameter":"NOT_REACHED",
+                      return {"failed_stage":"F2_TOPBAR","exception_type":exception_type,
+                              "signature_count":None,"preflight_parameter":"NOT_REACHED",
                               "mobile_reset_order":"NOT_VERIFIED","rollback":"NOT_VERIFIED",
                               "topbar_error_code":code,"anchor_count":count,
                               "f2_11_anchor_count":f2_anchor_count,
