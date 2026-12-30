@@ -188,7 +188,7 @@ jobs:
                       html = builder["stage_topbar"](source_html)
                   except Exception as exc:
                       diagnostic = str(exc)
-                      match = re.search(r"(ERR_[A-Z0-9_]{1,60})(?:\\s+anchor_count=(\\d+))?", diagnostic)
+                      match = re.search(r"(ERR_[A-Z0-9_]{1,60})(?:\s+anchor_count=(\d+))?, diagnostic)
                       code = match.group(1) if match else "ERR_TOPBAR_STAGE_UNCLASSIFIED"
                       count = int(match.group(2)) if match and match.group(2) else None
                       tokens = ["OPENFILE_TOPBAR_STAGE_FAILED", code]
@@ -223,7 +223,7 @@ jobs:
                       tokens.append("OPENFILE_CONFIRM_NOT_AFTER_MOBILE_RESET")
                   rollback_ok = ("recordV74eLoadError(reason,'open-file');" in fn
                                  and "throw error;" in fn
-                                 and not re.search(r"catch\\(error\\)\\{state\\.file=null", fn))
+                                 and not re.search(r"catch\(error\)\{state\.file=null", fn))
                   tokens.append("OPENFILE_ROLLBACK_PRESERVED" if rollback_ok else "OPENFILE_ROLLBACK_GUARD_INVALID")
                   return {"signature_count":signature_count,
                           "preflight_parameter":"PRESENT_AND_USED" if "OPENFILE_PREFLIGHT_PARAMETER_PRESENT_AND_USED" in tokens else "INVALID",
