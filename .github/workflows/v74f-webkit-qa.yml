@@ -292,12 +292,13 @@ jobs:
                                          cwd=str(root_tmp), stdout=subprocess.PIPE,
                                          stderr=subprocess.PIPE, text=True, check=False)
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
-                      diagnostic_text = check.stderr + "\n" + check.stdout
-                      safe_code = "ERR_F2_01" if re.search(r"\bERR_F2_01\b", diagnostic_text) else "ERR_F2_UNCLASSIFIED"
+                      # Builder emits normalized error records on stderr; stdout may contain PASS traces.
+                      error_match = re.search(r"(?m)^(ERR_[A-Z0-9_]{3,64})(?:\s|$)", check.stderr)
+                      safe_code = error_match.group(1) if error_match else "ERR_BUILDER_UNCLASSIFIED"
                       (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
                           json.dumps({"gate":"GATE2","status":"FAIL","diagnostic_code":safe_code},
                                      ensure_ascii=True,separators=(",",":")) + "\n", encoding="utf-8")
-                      print("ERR_F2_01" if safe_code == "ERR_F2_01" else "ERR_F2_UNCLASSIFIED")
+                      print(safe_code)
                       raise SystemExit(1)
                   try:
                       audit = json.loads(check_report.read_text(encoding="utf-8"))
