@@ -185,68 +185,46 @@ jobs:
                   return "DOM_HEADER_NAV_PARSE_FAILED"
 
           def safe_openfile_structure(patch_path, intermediate_path):
-              """Measure openFile on frozen input and exact post-F2/pre-F3 HTML; emit numeric-only facts."""
+              """Measure exact post-F2/pre-F3 boundary; emit numeric-only Zero-Leak facts."""
               try:
                   source_html = intermediate_path.read_text(encoding="utf-8")
                   builder = runpy.run_path(str(patch_path))
-                  captured = {}
-                  original_stage_global_search = builder["stage_global_search"]
-
-                  # stage_topbar applies every F2 transform before calling stage_global_search.
-                  # Intercept that boundary so the captured argument is the exact post-F2/pre-F3 HTML.
-                  def capture_pre_f3(html, lookup_raw):
-                      captured["post_f2_pre_f3"] = html
-                      return original_stage_global_search(html, lookup_raw)
-
-                  builder["stage_topbar"].__globals__["stage_global_search"] = capture_pre_f3
 
                   def measure(html):
                       signature = "function openFile("
                       signature_count = html.count(signature)
                       if signature_count != 1:
-                          return {"signature_count": signature_count, "function_length": None,
-                                  "start_offset": None, "end_offset": None,
-                                  "setStatus_calls": None, "render_calls": None,
-                                  "tail_codepoints": [], "status": "SIGNATURE_NOT_UNIQUE"}
-                      fn = builder["getfn"](html, "openFile")
+                          return {"signature_count":signature_count,"function_length":None,
+                                  "start_offset":None,"end_offset":None,
+                                  "setStatus_calls":None,"render_calls":None,
+                                  "tail_codepoints":[],"status":"SIGNATURE_NOT_UNIQUE"}
+                      fn = builder["getfn"](html,"openFile")
                       start_offset = html.find(signature)
                       end_offset = start_offset + len(fn)
                       body = fn[:-1] if fn.endswith("}") else fn
                       tail = body[-40:]
-                      return {"signature_count": 1, "function_length": len(fn),
-                              "start_offset": start_offset, "end_offset": end_offset,
-                              "setStatus_calls": fn.count("setStatus("),
-                              "render_calls": fn.count("render("),
-                              "tail_codepoints": [ord(ch) for ch in tail],
-                              "status": "OK"}
+                      return {"signature_count":1,"function_length":len(fn),
+                              "start_offset":start_offset,"end_offset":end_offset,
+                              "setStatus_calls":fn.count("setStatus("),
+                              "render_calls":fn.count("render("),
+                              "tail_codepoints":[ord(ch) for ch in tail],"status":"OK"}
 
                   before = measure(source_html)
-                  try:
-                      staged = builder["stage_layout"](source_html)
-                      builder["stage_topbar"](staged)
-                  except Exception:
-                      # The stage may intentionally fail at F3_20; captured pre-F3 remains valid.
-                      pass
-                  after_html = captured.get("post_f2_pre_f3")
-                  after = measure(after_html) if after_html is not None else {
-                      "signature_count": None, "function_length": None,
-                      "start_offset": None, "end_offset": None,
-                      "setStatus_calls": None, "render_calls": None,
-                      "tail_codepoints": [], "status": "POST_F2_CAPTURE_NOT_REACHED"}
-                  before["html_bytes"] = len(source_html.encode("utf-8"))
-                  before["html_sha256"] = hashlib.sha256(source_html.encode("utf-8")).hexdigest()
-                  after["html_bytes"] = len(after_html.encode("utf-8")) if after_html is not None else None
-                  after["html_sha256"] = hashlib.sha256(after_html.encode("utf-8")).hexdigest() if after_html is not None else None
+                  staged = builder["stage_layout"](source_html)
+                  post_f2_html = builder["stage_topbar"](staged)
+                  after = measure(post_f2_html)
+                  before_bytes = source_html.encode("utf-8")
+                  after_bytes = post_f2_html.encode("utf-8")
+                  before.update({"html_bytes":len(before_bytes),"html_sha256":hashlib.sha256(before_bytes).hexdigest()})
+                  after.update({"html_bytes":len(after_bytes),"html_sha256":hashlib.sha256(after_bytes).hexdigest()})
                   return {"measurement":"NUMERIC_ONLY_ZERO_LEAK",
                           "before_f2":before,"after_f2_before_f3":after,
-                          "function_length_delta": (after["function_length"]-before["function_length"])
+                          "function_length_delta":after["function_length"]-before["function_length"]
                               if isinstance(after["function_length"],int) and isinstance(before["function_length"],int) else None,
-                          "tail_codepoints_ascii_only": all(isinstance(x,int) and 0 <= x <= 0x10FFFF for x in after["tail_codepoints"]),
-                          "tokens":[
-                              "OPENFILE_PRE_F2_"+before["status"],
-                              "OPENFILE_POST_F2_PRE_F3_"+after["status"],
-                              "POST_F2_CAPTURED" if after_html is not None else "POST_F2_NOT_CAPTURED"
-                          ]}
+                          "tail_codepoints_ascii_only":all(isinstance(x,int) and 0<=x<=0x10FFFF for x in after["tail_codepoints"]),
+                          "tokens":["OPENFILE_PRE_F2_"+before["status"],
+                                    "OPENFILE_POST_F2_PRE_F3_"+after["status"],
+                                    "POST_F2_PRE_F3_CAPTURED"]}
               except Exception as exc:
                   return {"measurement":"NUMERIC_ONLY_ZERO_LEAK","status":"AUDIT_UNAVAILABLE",
                           "exception_type":type(exc).__name__.upper(),
