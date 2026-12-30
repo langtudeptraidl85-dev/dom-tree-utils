@@ -286,11 +286,11 @@ jobs:
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
                       safe_detail = safe_header_nav_detail(intermediate_path)
                       diagnostic_text = check.stderr + "\n" + check.stdout
-                      code_match = re.search(r"(ERR_(?:F2|F3|F4|F5A)_\d{2}) anchor_count=(\d+)(?: marker_count=(\d+))?", diagnostic_text)
+                      code_match = re.search(r"(ERR_(?:F2|F3|F4|F5A)_\d{2}|ERR_STAGE_F(?:2|3|4|5A))(?: anchor_count=(\d+)(?: marker_count=(\d+))?)?", diagnostic_text)
                       safe_code = code_match.group(1) if code_match else "ERR_DIAGNOSTIC_UNAVAILABLE"
-                      safe_anchor_count = int(code_match.group(2)) if code_match else None
+                      safe_anchor_count = int(code_match.group(2)) if code_match and code_match.group(2) else None
                       safe_tokens = [safe_code] if code_match else ["ERR_DIAGNOSTIC_UNAVAILABLE"]
-                      if code_match:
+                      if code_match and code_match.group(2) is not None:
                           safe_tokens.append(safe_code + "_ANCHOR_COUNT_" + code_match.group(2))
                           if code_match.group(3) is not None:
                               safe_tokens.append(safe_code + "_MARKER_COUNT_" + code_match.group(3))
