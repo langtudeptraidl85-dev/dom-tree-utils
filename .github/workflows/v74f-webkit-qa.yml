@@ -305,7 +305,7 @@ jobs:
                               key, value = token_part.split("=", 1)
                               if key in hash_keys and re.fullmatch(r"[0-9a-f]{64}", value):
                                   parsed_fields[key] = value
-                              elif key in numeric_keys and re.fullmatch(r"-?\\d+", value):
+                              elif key in numeric_keys and re.fullmatch(r"-?\d+", value):
                                   parsed_fields[key] = int(value)
                           expected_keys = hash_keys | numeric_keys
                           if set(parsed_fields) == expected_keys:
