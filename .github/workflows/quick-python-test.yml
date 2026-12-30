@@ -5,8 +5,6 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - 'trigger.txt'
   workflow_dispatch:
     inputs:
       target_sha:
@@ -185,7 +183,7 @@ jobs:
                   return "DOM_HEADER_NAV_PARSE_FAILED"
 
           def safe_openfile_structure(patch_path, intermediate_path):
-              """Measure exact post-F2/pre-F3 boundary; emit numeric-only Zero-Leak facts."""
+              """Measure post-F2/pre-F3 openFile coordinates; emit numeric-only Zero-Leak facts."""
               try:
                   source_html = intermediate_path.read_text(encoding="utf-8")
                   builder = runpy.run_path(str(patch_path))
@@ -196,39 +194,100 @@ jobs:
                       if signature_count != 1:
                           return {"signature_count":signature_count,"function_length":None,
                                   "start_offset":None,"end_offset":None,
-                                  "setStatus_calls":None,"render_calls":None,
-                                  "tail_codepoints":[],"status":"SIGNATURE_NOT_UNIQUE"}
+                                  "setStatus_calls":[],"render_calls":[],
+                                  "status_render_pairs":[],"status":"SIGNATURE_NOT_UNIQUE"}
                       fn = builder["getfn"](html,"openFile")
                       start_offset = html.find(signature)
                       end_offset = start_offset + len(fn)
-                      body = fn[:-1] if fn.endswith("}") else fn
-                      tail = body[-40:]
+                      base_byte = len(html[:start_offset].encode("utf-8"))
+
+                      def point(local_offset):
+                          absolute = start_offset + local_offset
+                          return {"string_offset":absolute,
+                                  "utf8_byte_offset":len(html[:absolute].encode("utf-8"))}
+
+                      status_starts = [m.start() for m in re.finditer(r"\\bsetStatus\\s*\\(", fn)]
+                      render_starts = [m.start() for m in re.finditer(r"\\brender\\s*\\(", fn)]
+                      pairs = []
+                      for status_start in status_starts:
+                          # Pair only when render() is the next statement after a real newline.
+                          status_open = fn.find("(", status_start)
+                          depth, quote, escaped, close = 0, None, False, None
+                          for pos in range(status_open, len(fn)):
+                              ch = fn[pos]
+                              if quote:
+                                  if escaped: escaped = False
+                                  elif ch == "\\\\": escaped = True
+                                  elif ch == quote: quote = None
+                                  continue
+                              if ch in ("'", '"', "`"): quote = ch
+                              elif ch == "(": depth += 1
+                              elif ch == ")":
+                                  depth -= 1
+                                  if depth == 0:
+                                      close = pos
+                                      break
+                          if close is None:
+                              continue
+                          tail = fn[close + 1:]
+                          match = re.match(r";?[ \\t]*\\r?\\n[ \\t]*(render\\s*\\()", tail)
+                          if not match:
+                              continue
+                          render_start = close + 1 + match.start(1)
+                          window_start = max(0, status_start - 8)
+                          window_end = min(len(fn), render_start + len(match.group(1)) + 8)
+                          window = fn[window_start:window_end]
+                          pairs.append({"setStatus":point(status_start),
+                                        "render":point(render_start),
+                                        "window_codepoints":[ord(ch) for ch in window]})
                       return {"signature_count":1,"function_length":len(fn),
                               "start_offset":start_offset,"end_offset":end_offset,
-                              "setStatus_calls":fn.count("setStatus("),
-                              "render_calls":fn.count("render("),
-                              "tail_codepoints":[ord(ch) for ch in tail],"status":"OK"}
+                              "function_utf8_bytes":len(fn.encode("utf-8")),
+                              "setStatus_calls":[point(x) for x in status_starts],
+                              "render_calls":[point(x) for x in render_starts],
+                              "status_render_pairs":pairs,"pair_count":len(pairs),
+                              "status":"OK"}
 
                   before = measure(source_html)
                   staged = builder["stage_layout"](source_html)
-                  post_f2_html = builder["stage_topbar"](staged)
-                  after = measure(post_f2_html)
+                  post_f2_html = builder["stage_topbar"](staged) if False else staged
+                  # Capture the exact intermediate that stage_topbar receives; stage_topbar itself may fail at F2_01.
+                  after = measure(staged)
                   before_bytes = source_html.encode("utf-8")
-                  after_bytes = post_f2_html.encode("utf-8")
+                  after_bytes = staged.encode("utf-8")
+                  f2_fingerprint = {"status":"NOT_AVAILABLE"}
+                  try:
+                      builder["stage_topbar"](staged, diagnostic_intermediate=staged)
+                      f2_fingerprint = {"status":"NO_F2_01_ERROR"}
+                  except Exception as exc:
+                      diagnostic_lines = str(exc).splitlines()
+                      fp = next((line for line in diagnostic_lines if line.startswith("F2_01_FP ")), None)
+                      pattern = (r"F2_01_FP intermediate_sha256=([0-9a-f]{64}) intermediate_bytes=(\\d+) "
+                                 r"appbar_sha256=([0-9a-f]{64}) appbar_bytes=(\\d+) appbar_start=(-?\\d+) "
+                                 r"first_diff_offset=(-?\\d+) expected_char_code=(-?\\d+) actual_char_code=(-?\\d+)")
+                      parsed = re.fullmatch(pattern, fp or "")
+                      if parsed:
+                          values = parsed.groups()
+                          f2_fingerprint = {"status":"NUMERIC_FINGERPRINT",
+                              "intermediate_sha256":values[0],"intermediate_bytes":int(values[1]),
+                              "appbar_sha256":values[2],"appbar_bytes":int(values[3]),
+                              "appbar_start":int(values[4]),"first_diff_offset":int(values[5]),
+                              "expected_char_code":int(values[6]),"actual_char_code":int(values[7])}
+                      else:
+                          f2_fingerprint = {"status":"FINGERPRINT_UNPARSED"}
                   before.update({"html_bytes":len(before_bytes),"html_sha256":hashlib.sha256(before_bytes).hexdigest()})
                   after.update({"html_bytes":len(after_bytes),"html_sha256":hashlib.sha256(after_bytes).hexdigest()})
                   return {"measurement":"NUMERIC_ONLY_ZERO_LEAK",
-                          "before_f2":before,"after_f2_before_f3":after,
-                          "function_length_delta":after["function_length"]-before["function_length"]
-                              if isinstance(after["function_length"],int) and isinstance(before["function_length"],int) else None,
-                          "tail_codepoints_ascii_only":all(isinstance(x,int) and 0<=x<=0x10FFFF for x in after["tail_codepoints"]),
+                          "before_f2":before,"after_layout_before_topbar":after,
+                          "f2_01_fingerprint":f2_fingerprint,
                           "tokens":["OPENFILE_PRE_F2_"+before["status"],
-                                    "OPENFILE_POST_F2_PRE_F3_"+after["status"],
-                                    "POST_F2_PRE_F3_CAPTURED"]}
+                                    "OPENFILE_POST_LAYOUT_PRE_TOPBAR_"+after["status"],
+                                    "F2_01_FINGERPRINT_"+f2_fingerprint["status"]]}
               except Exception as exc:
                   return {"measurement":"NUMERIC_ONLY_ZERO_LEAK","status":"AUDIT_UNAVAILABLE",
                           "exception_type":type(exc).__name__.upper(),
                           "tokens":["OPENFILE_GEOMETRY_AUDIT_UNAVAILABLE"]}
+
 
           try:
               requested = os.environ.get("TARGET_SHA", "").strip()
