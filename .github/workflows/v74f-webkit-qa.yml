@@ -284,11 +284,8 @@ jobs:
                                          cwd=str(root_tmp), stdout=subprocess.PIPE,
                                          stderr=subprocess.PIPE, text=True, check=False)
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
-                      safe_detail = safe_header_nav_detail(intermediate_path)
                       diagnostic_text = check.stderr + "\n" + check.stdout
-                      diagnostic_tokens = sorted(set(item.rstrip("_") for item in re.findall(r"\b[A-Z][A-Z0-9_]{3,64}\b", diagnostic_text) if len(item.rstrip("_")) > 4))
-                      error_tokens = [item for item in diagnostic_tokens if item.startswith("ERR_") and len(item) > 4]
-                      safe_code = max(error_tokens, key=len) if error_tokens else "ERR_NO_DIAGNOSTIC_TOKEN"
+                      safe_code = "ERR_F2_01" if re.search(r"\bERR_F2_01\b", diagnostic_text) else "ERR_UNCLASSIFIED"
                       anchor_match = re.search(r"\banchor_count=(\d+)\b", diagnostic_text)
                       safe_anchor_count = int(anchor_match.group(1)) if anchor_match else None
                       fp_line = next((line.strip() for line in diagnostic_text.splitlines()
@@ -322,20 +319,16 @@ jobs:
                           print("F2_01_FP_NOT_AVAILABLE")
                       print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code +
                             (" anchor_count=" + str(safe_anchor_count) if safe_anchor_count is not None else ""))
-                      print("GATE2_DIAGNOSTIC_TOKENS " + (",".join(diagnostic_tokens) if diagnostic_tokens else "NONE"))
-                      print("GATE2_DOM " + safe_detail)
                       (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
                           json.dumps({"gate":"GATE2","status":"FAIL","exit_code":check.returncode,
-                                      "diagnostic_code":safe_code,"diagnostic_tokens":diagnostic_tokens,
-                                      "anchor_count":safe_anchor_count,"fingerprint":fingerprint,"header_nav":safe_detail},
                                      ensure_ascii=True,separators=(",",":")) + "\\n", encoding="utf-8")
                       raise SystemExit(1)
                   try:
                       audit = json.loads(check_report.read_text(encoding="utf-8"))
                       guards = audit.get("guards")
                       if not isinstance(guards, dict) or len(guards) < 63 or not all(value is True for value in guards.values()):
-                          failed = [str(name) for name, value in guards.items() if value is not True] if isinstance(guards, dict) else ["REPORT_GUARDS_INVALID"]
-                          print("GATE2_GUARDS_FAIL " + re.sub(r"[^A-Za-z0-9 _.,:/()&+\-]", "?", ", ".join(failed))[:900])
+                          failed_count = sum(value is not True for value in guards.values()) if isinstance(guards, dict) else -1
+                          print("GATE2_GUARDS_FAIL count=" + str(failed_count))
                           raise SystemExit(1)
                       if audit.get("output_emitted") is not False:
                           print("GATE2_CHECK_EMITTED_OUTPUT")
@@ -346,11 +339,8 @@ jobs:
                       print("GATE2_REPORT_INVALID")
                       raise SystemExit(1)
                   print("GATE 2 PATCH_GUARDS_63 PASS")
-                  safe_detail = safe_header_nav_detail(intermediate_path)
-                  print("GATE2_DOM " + safe_detail)
                   (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
                       json.dumps({"gate":"GATE2","status":"PASS","diagnostic_code":"NONE",
-                                  "diagnostic_tokens":[],"anchor_count":None,"header_nav":safe_detail},
                                  ensure_ascii=True,separators=(",",":")) + "\n", encoding="utf-8")
 
                   outputs = []
@@ -412,15 +402,13 @@ jobs:
                           missing = [selector for selector in required if page.locator(selector).count() == 0]
                           browser.close()
                       if errors:
-                          safe_page_error = re.sub(r"[^A-Za-z0-9 _.,:/()&+\-]", "?", errors[0])[:320]
-                          print("GATE4_PAGEERROR_COUNT_" + str(len(errors)) + "_" + safe_page_error)
+                          print("GATE4_PAGEERROR_COUNT_" + str(len(errors)))
                           raise RuntimeError("WEBKIT_PAGEERROR")
                       if missing:
-                          print("GATE4_MISSING_SELECTORS_" + ",".join(missing))
+                          print("GATE4_MISSING_SELECTOR_COUNT_" + str(len(missing)))
                           raise RuntimeError("WEBKIT_REQUIRED_UI_MISSING")
                   except Exception as exc:
-                      safe_error = re.sub(r"[^A-Za-z0-9 _.,:/()&+\-]", "?", str(exc))[:240]
-                      print("GATE4_RUNTIME_ERROR_" + type(exc).__name__ + "_" + safe_error)
+                      print("GATE4_RUNTIME_FAIL")
                       print("GATE 4 SAFARI_WEBKIT FAIL")
                       raise SystemExit(1)
                       raise SystemExit(1)
@@ -448,7 +436,7 @@ jobs:
           except SystemExit:
               raise
           except Exception as exc:
-              code = str(exc) if re.fullmatch(r"[A-Z0-9_]{1,96}", str(exc)) else "SAFE_FAILURE"
+              code = "SAFE_FAILURE"
               print("PREFLIGHT FAIL " + code)
               raise SystemExit(1)
           PY
