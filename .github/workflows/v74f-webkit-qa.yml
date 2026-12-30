@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/triggers/v74f-artifact.request'
       - '.github/workflows/v74f-webkit-qa.yml'
+      - 'trigger.txt'
   workflow_dispatch:
     inputs:
       target_sha:
@@ -289,15 +290,22 @@ def safe_header_nav_detail(path):
                       # Text, comments, scripts, styles and non-allowlisted attributes never enter logs.
                       safe_detail = safe_header_nav_detail(intermediate_path)
                       diagnostic_text = check.stderr + "\n" + check.stdout
-                      code_match = re.search(r"(ERR_F2_\d{2}) anchor_count=(\d+)", diagnostic_text)
+                      code_match = re.search(r"(ERR_(?:F2|F3|F4|F5A)_\d{2}) anchor_count=(\d+)(?: marker_count=(\d+))?", diagnostic_text)
                       safe_code = code_match.group(1) if code_match else "ERR_DIAGNOSTIC_UNAVAILABLE"
                       safe_anchor_count = int(code_match.group(2)) if code_match else None
+                      safe_tokens = [safe_code] if code_match else ["ERR_DIAGNOSTIC_UNAVAILABLE"]
+                      if code_match:
+                          safe_tokens.append(safe_code + "_ANCHOR_COUNT_" + code_match.group(2))
+                          if code_match.group(3) is not None:
+                              safe_tokens.append(safe_code + "_MARKER_COUNT_" + code_match.group(3))
                       print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code +
                             (" anchor_count=" + str(safe_anchor_count) if safe_anchor_count is not None else ""))
+                      print("GATE2_DIAGNOSTIC_TOKENS " + ",".join(safe_tokens))
                       print("GATE2_DOM " + safe_detail)
                       (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
                           json.dumps({"gate":"GATE2","status":"FAIL","exit_code":check.returncode,
-                                      "diagnostic_code":safe_code,"anchor_count":safe_anchor_count,"header_nav":safe_detail},
+                                      "diagnostic_code":safe_code,"diagnostic_tokens":safe_tokens,
+                                      "anchor_count":safe_anchor_count,"header_nav":safe_detail},
                                      ensure_ascii=True,separators=(",",":")) + "\n", encoding="utf-8")
                       raise SystemExit(1)
                   try:
