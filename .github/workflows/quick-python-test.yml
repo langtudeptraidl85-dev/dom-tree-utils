@@ -183,7 +183,7 @@ jobs:
                   return "DOM_HEADER_NAV_PARSE_FAILED"
 
           def safe_openfile_structure(patch_path, intermediate_path):
-              """Measure post-F2/pre-F3 openFile coordinates; emit numeric-only Zero-Leak facts."""
+              """Measure openFile coordinates; label the exact reached transformation boundary."""
               try:
                   source_html = intermediate_path.read_text(encoding="utf-8")
                   builder = runpy.run_path(str(patch_path))
@@ -198,29 +198,26 @@ jobs:
                                   "status_render_pairs":[],"status":"SIGNATURE_NOT_UNIQUE"}
                       fn = builder["getfn"](html,"openFile")
                       start_offset = html.find(signature)
-                      end_offset = start_offset + len(fn)
-                      base_byte = len(html[:start_offset].encode("utf-8"))
 
                       def point(local_offset):
                           absolute = start_offset + local_offset
                           return {"string_offset":absolute,
                                   "utf8_byte_offset":len(html[:absolute].encode("utf-8"))}
 
-                      status_starts = [m.start() for m in re.finditer(r"\\bsetStatus\\s*\\(", fn)]
-                      render_starts = [m.start() for m in re.finditer(r"\\brender\\s*\\(", fn)]
+                      status_starts = [m.start() for m in re.finditer(r"\bsetStatus\s*\(", fn)]
+                      render_starts = [m.start() for m in re.finditer(r"\brender\s*\(", fn)]
                       pairs = []
                       for status_start in status_starts:
-                          # Pair only when render() is the next statement after a real newline.
                           status_open = fn.find("(", status_start)
                           depth, quote, escaped, close = 0, None, False, None
                           for pos in range(status_open, len(fn)):
                               ch = fn[pos]
                               if quote:
                                   if escaped: escaped = False
-                                  elif ch == "\\\\": escaped = True
+                                  elif ch == "\\": escaped = True
                                   elif ch == quote: quote = None
                                   continue
-                              if ch in ("'", '"', "`"): quote = ch
+                              if ch in ("'", '"') or ord(ch) == 96: quote = ch
                               elif ch == "(": depth += 1
                               elif ch == ")":
                                   depth -= 1
@@ -230,7 +227,7 @@ jobs:
                           if close is None:
                               continue
                           tail = fn[close + 1:]
-                          match = re.match(r";?[ \\t]*\\r?\\n[ \\t]*(render\\s*\\()", tail)
+                          match = re.match(r";?[ \t]*\r?\n[ \t]*(render\s*\()", tail)
                           if not match:
                               continue
                           render_start = close + 1 + match.start(1)
@@ -241,8 +238,8 @@ jobs:
                                         "render":point(render_start),
                                         "window_codepoints":[ord(ch) for ch in window]})
                       return {"signature_count":1,"function_length":len(fn),
-                              "start_offset":start_offset,"end_offset":end_offset,
                               "function_utf8_bytes":len(fn.encode("utf-8")),
+                              "start_offset":start_offset,"end_offset":start_offset+len(fn),
                               "setStatus_calls":[point(x) for x in status_starts],
                               "render_calls":[point(x) for x in render_starts],
                               "status_render_pairs":pairs,"pair_count":len(pairs),
@@ -250,38 +247,40 @@ jobs:
 
                   before = measure(source_html)
                   staged = builder["stage_layout"](source_html)
-                  post_f2_html = builder["stage_topbar"](staged) if False else staged
-                  # Capture the exact intermediate that stage_topbar receives; stage_topbar itself may fail at F2_01.
-                  after = measure(staged)
-                  before_bytes = source_html.encode("utf-8")
-                  after_bytes = staged.encode("utf-8")
+                  boundary = "POST_LAYOUT_PRE_TOPBAR"
+                  measured_html = staged
                   f2_fingerprint = {"status":"NOT_AVAILABLE"}
                   try:
-                      builder["stage_topbar"](staged, diagnostic_intermediate=staged)
+                      post_f2_html = builder["stage_topbar"](staged, diagnostic_intermediate=staged)
+                      measured_html = post_f2_html
+                      boundary = "POST_F2_PRE_F3"
                       f2_fingerprint = {"status":"NO_F2_01_ERROR"}
                   except Exception as exc:
                       diagnostic_lines = str(exc).splitlines()
                       fp = next((line for line in diagnostic_lines if line.startswith("F2_01_FP ")), None)
-                      pattern = (r"F2_01_FP intermediate_sha256=([0-9a-f]{64}) intermediate_bytes=(\\d+) "
-                                 r"appbar_sha256=([0-9a-f]{64}) appbar_bytes=(\\d+) appbar_start=(-?\\d+) "
-                                 r"first_diff_offset=(-?\\d+) expected_char_code=(-?\\d+) actual_char_code=(-?\\d+)")
+                      pattern = (r"F2_01_FP intermediate_sha256=([0-9a-f]{64}) intermediate_bytes=(\d+) "
+                                 r"appbar_sha256=([0-9a-f]{64}) appbar_bytes=(\d+) appbar_start=(-?\d+) "
+                                 r"first_diff_offset=(-?\d+) expected_char_code=(-?\d+) actual_char_code=(-?\d+)")
                       parsed = re.fullmatch(pattern, fp or "")
                       if parsed:
-                          values = parsed.groups()
+                          v = parsed.groups()
                           f2_fingerprint = {"status":"NUMERIC_FINGERPRINT",
-                              "intermediate_sha256":values[0],"intermediate_bytes":int(values[1]),
-                              "appbar_sha256":values[2],"appbar_bytes":int(values[3]),
-                              "appbar_start":int(values[4]),"first_diff_offset":int(values[5]),
-                              "expected_char_code":int(values[6]),"actual_char_code":int(values[7])}
+                              "intermediate_sha256":v[0],"intermediate_bytes":int(v[1]),
+                              "appbar_sha256":v[2],"appbar_bytes":int(v[3]),
+                              "appbar_start":int(v[4]),"first_diff_offset":int(v[5]),
+                              "expected_char_code":int(v[6]),"actual_char_code":int(v[7])}
                       else:
                           f2_fingerprint = {"status":"FINGERPRINT_UNPARSED"}
+                  after = measure(measured_html)
+                  before_bytes = source_html.encode("utf-8")
+                  after_bytes = measured_html.encode("utf-8")
                   before.update({"html_bytes":len(before_bytes),"html_sha256":hashlib.sha256(before_bytes).hexdigest()})
                   after.update({"html_bytes":len(after_bytes),"html_sha256":hashlib.sha256(after_bytes).hexdigest()})
-                  return {"measurement":"NUMERIC_ONLY_ZERO_LEAK",
-                          "before_f2":before,"after_layout_before_topbar":after,
+                  return {"measurement":"NUMERIC_ONLY_ZERO_LEAK","boundary":boundary,
+                          "before_f2":before,"measured_openfile":after,
                           "f2_01_fingerprint":f2_fingerprint,
                           "tokens":["OPENFILE_PRE_F2_"+before["status"],
-                                    "OPENFILE_POST_LAYOUT_PRE_TOPBAR_"+after["status"],
+                                    "OPENFILE_"+boundary+"_"+after["status"],
                                     "F2_01_FINGERPRINT_"+f2_fingerprint["status"]]}
               except Exception as exc:
                   return {"measurement":"NUMERIC_ONLY_ZERO_LEAK","status":"AUDIT_UNAVAILABLE",
