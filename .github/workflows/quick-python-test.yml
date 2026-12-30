@@ -56,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           set +x
-          python - <<'PY'
+          python - <<'PY' >/dev/null 2>&1
           # Python compiles the complete heredoc before executing any source-resolution or build stage.
           # HeaderNavAudit is script-scoped so diagnostic parsing cannot terminate the Gate 0/1/2 try suite.
           # Gate 2 revalidates the frozen V7.4e transformation against the current pinned V7.4f builder.
@@ -187,12 +187,30 @@ jobs:
                           raise
                   namespace["stage_topbar"] = measured_stage_topbar
                   record["main_called"] = True
+                  probe_output = root_tmp / "main-probe.html"
+                  probe_report = root_tmp / "main-probe.json"
+                  probe_argv = ["--check","--input",str(baseline_path),
+                      "--lookup",str(lookup_path),"--output",str(probe_output),
+                      "--report",str(probe_report)]
+                  record["argv_count"] = len(probe_argv)
+                  record["input_exists_before"] = baseline_path.is_file()
+                  record["output_exists_before"] = probe_output.exists()
                   try:
-                      namespace["main"](["--check","--input",str(baseline_path),
-                          "--lookup",str(lookup_path),"--output",str(root_tmp/"main-probe.html"),
-                          "--report",str(root_tmp/"main-probe.json")])
-                  except Exception:
+                      namespace["main"](probe_argv)
+                  except Exception as exc:
                       record["main_raised"] = True
+                      known_types = (AssertionError, AttributeError, FileNotFoundError,
+                          ImportError, IndexError, KeyError, NameError, OSError,
+                          RuntimeError, TypeError, ValueError, ZeroDivisionError)
+                      record["exc_type"] = (known_types.index(type(exc)) + 1
+                          if type(exc) in known_types else 0)
+                      tb = exc.__traceback__
+                      while tb and tb.tb_next:
+                          tb = tb.tb_next
+                      record["exc_line_no"] = tb.tb_lineno if tb else -1
+                  record["input_exists_after"] = baseline_path.is_file()
+                  record["output_exists_after"] = probe_output.exists()
+                  record["report_exists_after"] = probe_report.exists()
               except Exception:
                   record["probe_unavailable"] = True
               return record
