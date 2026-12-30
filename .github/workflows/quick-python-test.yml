@@ -188,7 +188,7 @@ jobs:
                       html = builder["stage_topbar"](source_html)
                   except Exception as exc:
                       diagnostic = str(exc)
-                      match = re.search(r"(ERR_[A-Z0-9_]{1,60})(?:\s+anchor_count=(\d+))?, diagnostic)
+                      match = re.search(r"(ERR_[A-Z0-9_]{1,60})(?:\s+anchor_count=(\d+))?", diagnostic)
                       code = match.group(1) if match else "ERR_TOPBAR_STAGE_UNCLASSIFIED"
                       count = int(match.group(2)) if match and match.group(2) else None
                       tokens = ["OPENFILE_TOPBAR_STAGE_FAILED", code]
