@@ -78,7 +78,7 @@ jobs:
           FROZEN = os.environ.get("SOURCE_FROZEN_BUILDER_PATH", "").strip()
           LOOKUP = os.environ.get("SOURCE_LOOKUP_PATH", "").strip()
           if not all((OWNER, REPO, BRANCH, STATE, PATCH, BASELINE, FROZEN, LOOKUP)):
-              print("GATE 0 SOURCE_CONFIG FAIL")
+              print("ERR_SOURCE_CONFIG")
               raise SystemExit(1)
           EXPECTED_BASELINE = "8fdd2476b19c14a54ad559f367753a02f137cc3c"
           EXPECTED_FROZEN = "311054286e1bef7b14dc4680afdeefb2f49e48f4"
@@ -86,7 +86,7 @@ jobs:
           LIMIT = 4200000
           token = os.environ.get("SOURCE_TOKEN", "").strip()
           if not token:
-              print("GATE 0 SOURCE_AUTH FAIL")
+              print("ERR_SOURCE_AUTH")
               raise SystemExit(1)
 
           def api(path):
@@ -176,9 +176,7 @@ jobs:
               if not any(item.get("filename") == PATCH and item.get("sha") == patch_sha
                          for item in commit_files if isinstance(item, dict)):
                   raise RuntimeError("SOURCE_SHA_BUILDER_COMMIT_MISMATCH")
-              print("SOURCE_BUILDER_BLOB_SHA " + patch_sha)
-              print("SOURCE_BUILDER_COMMIT " + latest_builder_commit)
-              print("SOURCE_RESOLUTION PASS")
+              print("V74F_SOURCE_RESOLUTION_PASS")
 
               root_tmp = Path(tempfile.mkdtemp(prefix="v74f-webkit-", dir=os.environ.get("RUNNER_TEMP")))
               try:
@@ -204,17 +202,17 @@ jobs:
                       stderr=subprocess.DEVNULL, check=False)
                   if (frozen_result.returncode != 0 or not intermediate_path.is_file()
                           or not intermediate_report.is_file()):
-                      print("GATE2_V74E_INTERMEDIATE_REBUILD_FAIL")
+                      print("ERR_V74E_REBUILD")
                       raise SystemExit(1)
-                  print("GATE2_V74E_INTERMEDIATE_REBUILD_PASS")
+                  print("V74F_V74E_REBUILD_PASS")
 
                   try:
                       subprocess.run([sys.executable, "-m", "py_compile", str(patch_path)],
                                      check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                   except Exception:
-                      print("GATE 1 PY_COMPILE FAIL")
+                      print("ERR_PY_COMPILE")
                       raise SystemExit(1)
-                  print("GATE 1 PY_COMPILE PASS")
+                  print("V74F_PY_COMPILE_PASS")
 
                   common = [sys.executable, str(patch_path), "--input", str(baseline_path),
                             "--lookup", str(lookup_path)]
@@ -285,62 +283,30 @@ jobs:
                                          stderr=subprocess.PIPE, text=True, check=False)
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
                       diagnostic_text = check.stderr + "\n" + check.stdout
-                      safe_code = "ERR_F2_01" if re.search(r"\bERR_F2_01\b", diagnostic_text) else "ERR_UNCLASSIFIED"
-                      anchor_match = re.search(r"\banchor_count=(\d+)\b", diagnostic_text)
-                      safe_anchor_count = int(anchor_match.group(1)) if anchor_match else None
-                      fp_line = next((line.strip() for line in diagnostic_text.splitlines()
-                                      if line.strip().startswith("F2_01_FP ")), None)
-                      fingerprint = None
-                      if fp_line:
-                          hash_keys = {"intermediate_sha256","appbar_sha256","expected_sha256"}
-                          numeric_keys = {"intermediate_bytes","appbar_bytes","expected_bytes","appbar_start",
-                                          "first_diff_offset","expected_char_code","actual_char_code"}
-                          parsed_fields = {}
-                          for token_part in fp_line.split()[1:]:
-                              if "=" not in token_part:
-                                  continue
-                              key, value = token_part.split("=", 1)
-                              if key in hash_keys and re.fullmatch(r"[0-9a-f]{64}", value):
-                                  parsed_fields[key] = value
-                              elif key in numeric_keys and re.fullmatch(r"-?\d+", value):
-                                  parsed_fields[key] = int(value)
-                          expected_keys = hash_keys | numeric_keys
-                          if set(parsed_fields) == expected_keys:
-                              fingerprint = parsed_fields
-                              ordered_keys = ("intermediate_sha256","intermediate_bytes","appbar_sha256","appbar_bytes",
-                                              "expected_sha256","expected_bytes","appbar_start","first_diff_offset",
-                                              "expected_char_code","actual_char_code")
-                              print("F2_01_FP " + " ".join(key + "=" + str(fingerprint[key]) for key in ordered_keys))
-                          elif fp_line == "F2_01_FP status=UNAVAILABLE":
-                              print("F2_01_FP status=UNAVAILABLE")
-                          else:
-                              print("F2_01_FP_MALFORMED")
-                      else:
-                          print("F2_01_FP_NOT_AVAILABLE")
-                      print("GATE2_CHECK_EXIT_" + str(check.returncode) + " " + safe_code +
-                            (" anchor_count=" + str(safe_anchor_count) if safe_anchor_count is not None else ""))
+                      safe_code = "ERR_F2_01" if re.search(r"\bERR_F2_01\b", diagnostic_text) else "ERR_F2_UNCLASSIFIED"
                       (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
-                          json.dumps({"gate":"GATE2","status":"FAIL","exit_code":check.returncode,
-                                     ensure_ascii=True,separators=(",",":")) + "\\n", encoding="utf-8")
+                          json.dumps({"gate":"GATE2","status":"FAIL","diagnostic_code":safe_code},
+                                     ensure_ascii=True,separators=(",",":")) + "\n", encoding="utf-8")
+                      print("ERR_F2_01" if safe_code == "ERR_F2_01" else "ERR_F2_UNCLASSIFIED")
                       raise SystemExit(1)
                   try:
                       audit = json.loads(check_report.read_text(encoding="utf-8"))
                       guards = audit.get("guards")
                       if not isinstance(guards, dict) or len(guards) < 63 or not all(value is True for value in guards.values()):
                           failed_count = sum(value is not True for value in guards.values()) if isinstance(guards, dict) else -1
-                          print("GATE2_GUARDS_FAIL count=" + str(failed_count))
+                          print("ERR_G2_GUARDS")
                           raise SystemExit(1)
                       if audit.get("output_emitted") is not False:
-                          print("GATE2_CHECK_EMITTED_OUTPUT")
+                          print("ERR_G2_OUTPUT_EMITTED")
                           raise SystemExit(1)
                   except SystemExit:
                       raise
                   except Exception:
-                      print("GATE2_REPORT_INVALID")
+                      print("ERR_G2_REPORT_INVALID")
                       raise SystemExit(1)
-                  print("GATE 2 PATCH_GUARDS_63 PASS")
+                  print("V74F_G2_GUARDS_PASS")
                   (Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json").write_text(
-                      json.dumps({"gate":"GATE2","status":"PASS","diagnostic_code":"NONE",
+                      json.dumps({"gate":"GATE2","status":"PASS","diagnostic_code":"NONE"},
                                  ensure_ascii=True,separators=(",",":")) + "\n", encoding="utf-8")
 
                   outputs = []
@@ -352,7 +318,7 @@ jobs:
                                               cwd=str(root_tmp), stdout=subprocess.DEVNULL,
                                               stderr=subprocess.DEVNULL, check=False)
                       if result.returncode != 0 or not html_path.is_file() or not report_path.is_file():
-                          print("GATE 3 BUILD_DETERMINISTIC FAIL")
+                          print("ERR_G3_BUILD")
                           raise SystemExit(1)
                       raw = html_path.read_bytes()
                       report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -362,7 +328,7 @@ jobs:
                               or report.get("deterministic_runs") != 2
                               or report.get("deterministic_sha256_match") is not True
                               or report.get("output_emitted") is not True):
-                          print("GATE 3 BUILD_DETERMINISTIC FAIL")
+                          print("ERR_G3_BUILD")
                           raise SystemExit(1)
                       leak_markers = tuple(value.encode("utf-8") for value in
                                             (OWNER, REPO, BRANCH, STATE, PATCH, BASELINE, FROZEN, LOOKUP)
@@ -374,17 +340,15 @@ jobs:
                       if (any(marker in raw for marker in leak_markers)
                               or any(re.search(pattern, raw, re.IGNORECASE) for pattern in token_patterns)
                               or token.encode("utf-8") in raw):
-                          print("GATE 0 ZERO_LEAK FAIL")
+                          print("ERR_ZERO_LEAK")
                           raise SystemExit(1)
                       outputs.append((html_path, digest))
                   size1 = outputs[0][0].stat().st_size
                   size2 = outputs[1][0].stat().st_size
                   if outputs[0][1] != outputs[1][1] or size1 != size2 or size1 >= LIMIT:
-                      print("GATE 3 BUILD_DETERMINISTIC_SIZE_MISMATCH FAIL")
+                      print("ERR_G3_DETERMINISM")
                       raise SystemExit(1)
-                  print("GATE 3 BUILD_SIZE_AND_SHA256 PASS")
-                  print("GATE3_ARTIFACT_BYTES " + str(size1))
-                  print("GATE3_ARTIFACT_SHA256 " + outputs[0][1])
+                  print("V74F_G3_BUILD_PASS")
 
                   try:
                       from playwright.sync_api import sync_playwright
@@ -394,7 +358,7 @@ jobs:
                           browser = p.webkit.launch()
                           page = browser.new_page(viewport={"width":390,"height":844}, device_scale_factor=1)
                           # Capture only bounded exception text; never log page content or loaded save data.
-                          page.on("pageerror", lambda error: errors.append(str(error)))
+                          page.on("pageerror", lambda error: errors.append(1))
                           page.goto(outputs[0][0].as_uri(), wait_until="load", timeout=20000)
                           page.wait_for_timeout(400)
                           # Smoke-test the primary iPhone-width workspace controls after the private build.
@@ -402,42 +366,37 @@ jobs:
                           missing = [selector for selector in required if page.locator(selector).count() == 0]
                           browser.close()
                       if errors:
-                          print("GATE4_PAGEERROR_COUNT_" + str(len(errors)))
+                          print("ERR_G4_PAGEERROR")
                           raise RuntimeError("WEBKIT_PAGEERROR")
                       if missing:
-                          print("GATE4_MISSING_SELECTOR_COUNT_" + str(len(missing)))
+                          print("ERR_G4_REQUIRED_UI")
                           raise RuntimeError("WEBKIT_REQUIRED_UI_MISSING")
-                  except Exception as exc:
-                      print("GATE4_RUNTIME_FAIL")
-                      print("GATE 4 SAFARI_WEBKIT FAIL")
+                  except Exception:
+                      print("ERR_G4_WEBKIT")
                       raise SystemExit(1)
-                      raise SystemExit(1)
-                  print("GATE 4 SAFARI_WEBKIT PASS")
+                  print("V74F_G4_WEBKIT_PASS")
                   publish_dir = Path(os.environ["RUNNER_TEMP"]) / "v74f-publish"
                   publish_dir.mkdir(parents=True, exist_ok=True)
                   publish_path = publish_dir / "Save_Editor_v7.4f.html"
                   final_bytes = outputs[0][0].read_bytes()
                   final_sha = hashlib.sha256(final_bytes).hexdigest()
                   if len(final_bytes) >= LIMIT or final_sha != outputs[0][1] or len(final_bytes) != size1:
-                      print("ARTIFACT_STAGE_BUILD_REPORT_MISMATCH FAIL")
+                      print("ERR_ARTIFACT_BUILD_MISMATCH")
                       raise SystemExit(1)
                   publish_path.write_bytes(final_bytes)
                   staged = publish_path.read_bytes()
                   if (len(staged) >= LIMIT or len(staged) != size1
                           or hashlib.sha256(staged).hexdigest() != outputs[0][1]):
-                      print("ARTIFACT_STAGE_RECHECK FAIL")
+                      print("ERR_ARTIFACT_RECHECK")
                       raise SystemExit(1)
-                  print("ARTIFACT_STAGE_ZERO_LEAK_AND_SHA256 PASS")
-                  print("ARTIFACT_FINAL_BYTES " + str(len(staged)))
-                  print("ARTIFACT_FINAL_SHA256 " + hashlib.sha256(staged).hexdigest())
-                  print("RESULT ALL_GATES_PASS")
+                  print("V74F_ALL_GATES_PASS")
               finally:
                   shutil.rmtree(root_tmp, ignore_errors=True)
           except SystemExit:
               raise
           except Exception as exc:
               code = "SAFE_FAILURE"
-              print("PREFLIGHT FAIL " + code)
+              print("ERR_PREFLIGHT")
               raise SystemExit(1)
           PY
 
@@ -470,22 +429,13 @@ jobs:
                       report = {"gate":"GATE2","status":"REPORT_INVALID","diagnostic_code":"GATE2_REPORT_JSON_INVALID"}
               else:
                   report = {"gate":"GATE2","status":"REPORT_UNAVAILABLE","diagnostic_code":"GATE2_REPORT_NOT_EMITTED"}
-              trigger_path = Path("trigger.txt")
-              trigger = trigger_path.read_text(encoding="utf-8") if trigger_path.is_file() else ""
-              def pin(key):
-                  match = re.search(r"(?m)(?:^|\s)" + re.escape(key) + r"=([0-9a-f]{40})", trigger)
-                  return match.group(1) if match else "UNAVAILABLE"
-              report.update({
-                  "workflow_id": 472878849,
-                  "run_id": int("${{ github.run_id }}"),
-                  "head_sha": "${{ github.sha }}",
-                  "builder_blob_sha": pin("V74F_PRIVATE_BUILDER_BLOB"),
-                  "state_blob_sha": pin("STATE_BLOB"),
-              })
+              report = {"gate":"GATE2","status":report.get("status","UNKNOWN"),
+                        "diagnostic_code":report.get("diagnostic_code","ERR_REPORT_INVALID")}
+
               report_path.write_text(json.dumps(report, ensure_ascii=True, separators=(",", ":")) + "\\n", encoding="utf-8")
-              print("ISSUE_REPORT_PREPARED")
+              print("V74F_REPORT_PREPARED")
           except Exception:
-              print("ISSUE_REPORT_PREPARE_SKIPPED")
+              print("ERR_REPORT_PREPARE")
           PY
           title='[Zero-Leak Diagnostic] Latest Gate 2 Report'
           report="${{ runner.temp }}/v74f-quick-zero-leak.json"
