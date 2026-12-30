@@ -199,6 +199,7 @@ jobs:
                           captured["after_f2_11"] = result
                       return result
                   builder["replace_once"] = capture_replace_once
+                  builder["stage_topbar"].__globals__["replace_once"] = capture_replace_once
 
                   def facts(html):
                       signature = "function openFile(file,preflightResult=null){"
