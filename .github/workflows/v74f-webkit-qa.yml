@@ -764,10 +764,10 @@ print(kind, lineno, offset, guard_code or "-")
         if: always()
         continue-on-error: true
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: \${{ github.repository }}
-          RUN_ID: \${{ github.run_id }}
-          TARGET_SHA: \${{ steps.resolve-target.outputs.target_sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          TARGET_SHA: ${{ steps.resolve-target.outputs.target_sha }}
         run: |
           set -euo pipefail
           python - <<'PY'
