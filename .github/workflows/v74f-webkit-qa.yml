@@ -231,35 +231,22 @@ jobs:
                       raise SystemExit(1)
                   print("V74F_V74E_REBUILD_PASS")
 
-                  compile_probe = (
-                      "import pathlib,sys; "
-                      "p=pathlib.Path(sys.argv[1]); "
-                      "src=p.read_text(encoding='utf-8'); "
-                      "compile(src, '<private-builder>', 'exec')"
+                  probe_code = (
+                      "import pathlib,sys\\n"
+                      "src=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')\\n"
+                      "try:\\n"
+                      " compile(src, '<private-builder>', 'exec')\\n"
+                      "except SyntaxError as e:\\n"
+                      " print(type(e).__name__, e.lineno, e.offset)\\n"
                   )
                   probe = subprocess.run(
-                      [sys.executable, "-c",
-                       "import pathlib,sys; p=pathlib.Path(sys.argv[1]); "
-                       "src=p.read_text(encoding='utf-8'); "
-                       "compile(src, '<private-builder>', 'exec')",
-                       str(patch_path)],
-                      check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                      [sys.executable, "-c", probe_code, str(patch_path)],
+                      check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                       text=True, errors="replace")
                   if probe.returncode != 0:
-                      # Re-run under a tiny handler to emit only SyntaxError metadata.
-                      safe_probe = (
-                          "import pathlib,sys; "
-                          "src=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'); "
-                          "exec('try:\\n compile(src, \\\"<private-builder>\\\", \\\"exec\\\")"
-                          "\\nexcept SyntaxError as e:\\n print(type(e).__name__, e.lineno, e.offset)')"
-                      )
-                      meta = subprocess.run(
-                          [sys.executable, "-c", safe_probe, str(patch_path)],
-                          check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                          text=True, errors="replace")
-                      fields = meta.stdout.strip().split()
+                      fields = probe.stdout.strip().split()
                       if len(fields) == 3 and fields[0] == "SyntaxError" and all(x.isdigit() for x in fields[1:]):
-                          print("ERR_PY_COMPILE type=SyntaxError lineno=" + fields[1] + " offset=" + fields[2])
+                          print("ERR_PY_COMPILE type=" + fields[0] + " lineno=" + fields[1] + " offset=" + fields[2])
                       else:
                           print("ERR_PY_COMPILE type=CompileFailure lineno=NA offset=NA")
                       raise SystemExit(1)
