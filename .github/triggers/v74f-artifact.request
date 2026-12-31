@@ -1,7 +1,7 @@
-request_id=OWNER-20270101-V74F-DETAIL-PANEL-DIAG-RUN139
-purpose=diagnose-detail-panel-hidden-state-after-g4-xml-roundtrip-pass
+request_id=OWNER-20270101-V74F-DETAIL-DISPLAY-CAUSE-RUN140
+purpose=identify-computed-display-none-source-for-detail-panel-with-zero-leak-state-codes
 created_at=2027-01-01
-nonce=V74F-20270101-DETAIL-DIAG-139
+nonce=V74F-20270101-DETAIL-DISPLAY-140
 target_sha=8cbe8eceb560232827f739834c0eec33e00c25b2
 TARGET_SHA=8cbe8eceb560232827f739834c0eec33e00c25b2
 V74F_PRIVATE_BUILDER_BLOB=1880fd6a6d4ac0b815581f32b09ccca65e6eb112
