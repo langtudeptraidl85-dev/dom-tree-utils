@@ -1,5 +1,5 @@
-request_id=OWNER-20261231-V74F-POST-HARNESS-REPAIR
-purpose=controlled-single-WebKit-run-after-click-back-and-Gate2-fallback-repair
-target_sha=00ba5d4a5177f4403785b0231010effb9a94f07c
-TARGET_SHA=00ba5d4a5177f4403785b0231010effb9a94f07c
+request_id=OWNER-20261231-V74F-DIAGNOSTIC-SINGLE-RUN
+purpose=single-WebKit-retry-after-Gate4-safe-diagnostic-and-Verify-trigger-isolation
+target_sha=07d4f8675b91fa26f138385e47ff09f040a983dd
+TARGET_SHA=07d4f8675b91fa26f138385e47ff09f040a983dd
 V74F_PRIVATE_BUILDER_BLOB=9a9976ffff0075c4fdfe885734812eafdf7505c6
