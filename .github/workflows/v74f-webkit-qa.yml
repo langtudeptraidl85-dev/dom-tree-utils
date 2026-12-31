@@ -472,28 +472,37 @@ jobs:
                                       if page.locator(selector).count() == 0:
                                           print("ERR_G4_SELECTOR_MISSING orientation=" + label + " selector=" + selector_id)
                                           raise SystemExit(1)
-                                  # Exercise all full-area panel routes in both orientations.
+                                  # Exercise each full-area panel route; preserve the exact timed-out action ID.
+                                  active_action = "intel_open"
                                   try:
+                                      active_action = "intel_open"
                                       page.get_by_role("button", name="Tình báo").click()
                                       if not page.locator("#v74fIntelPanel").is_visible():
                                           raise RuntimeError("INTEL_ROUTE")
+                                      active_action = "intel_back"
                                       page.get_by_role("button", name="← Quay lại").first.click()
+                                      active_action = "pro_open"
                                       page.locator("#proDrawerButton").click()
                                       if not page.locator("#v74fTierPanel").is_visible():
                                           raise RuntimeError("PRO_ROUTE")
+                                      active_action = "pro_back"
                                       page.get_by_role("button", name="← Quay lại").first.click()
+                                      active_action = "search_open"
                                       page.locator("#globalSearchButton").click()
                                       if not page.locator("#v74fSearchPanel").is_visible():
                                           raise RuntimeError("SEARCH_ROUTE")
                                       if page.locator("#offlineDataPanel").count() and not page.locator("#offlineDataPanel").is_visible():
                                           raise RuntimeError("SEARCH_CONTENT")
+                                      active_action = "search_back"
                                       page.get_by_role("button", name="← Quay lại").first.click()
+                                      active_action = "detail_open"
                                       page.evaluate("window.__V74F_VIEW_CONTROLLER__.open('detail')")
                                       if not page.locator("#detailPanel").is_visible() or page.locator("#workspacePanel").is_visible():
                                           raise RuntimeError("DETAIL_ROUTE")
+                                      active_action = "detail_back"
                                       page.get_by_role("button", name="← Quay lại").first.click()
                                   except PlaywrightTimeoutError:
-                                      print("ERR_G4_ACTION_TIMEOUT orientation=" + label + " action=panel_navigation")
+                                      print("ERR_G4_ACTION_TIMEOUT orientation=" + label + " action=" + active_action)
                                       raise SystemExit(1)
                                   page.close()
                               except SystemExit:
