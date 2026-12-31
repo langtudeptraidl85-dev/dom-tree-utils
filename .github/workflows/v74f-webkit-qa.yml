@@ -556,9 +556,15 @@ jobs:
                                           line = int(coordinates[-1][0]) if coordinates else 0
                                           column = int(coordinates[-1][1]) if coordinates else 0
                                           candidates = (raw_message, stack_head, fallback_text)
-                                          match = next((re.search(r"([A-Za-z_$][A-Za-z0-9_$]{0,63}) is not defined", value)
-                                                        for value in candidates if isinstance(value, str)
-                                                        and re.search(r"([A-Za-z_$][A-Za-z0-9_$]{0,63}) is not defined", value)), None)
+                                          patterns = (
+                                              r"([A-Za-z_$][A-Za-z0-9_$]{0,63}) is not defined",
+                                              r"Can't find variable:\\s*([A-Za-z_$][A-Za-z0-9_$]{0,63})",
+                                              r"Cannot access ['\\\"]([A-Za-z_$][A-Za-z0-9_$]{0,63})['\\\"] before initialization",
+                                              r"([A-Za-z_$][A-Za-z0-9_$]{0,63}) is undefined"
+                                          )
+                                          match = next((found for value in candidates if isinstance(value, str)
+                                                        for pattern in patterns
+                                                        for found in [re.search(pattern, value, re.IGNORECASE)] if found), None)
                                           identifier = match.group(1).replace("$", "_DOLLAR_").upper() if match else "UNKNOWN"
                                           identifier = identifier if re.fullmatch(r"[A-Z0-9_]{1,96}", identifier) else "UNKNOWN"
                                           page_errors.append((type_code, line, column, identifier))
