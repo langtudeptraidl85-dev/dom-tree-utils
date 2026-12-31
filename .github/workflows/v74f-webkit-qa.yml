@@ -773,6 +773,11 @@ jobs:
                                               hostHidden: !!host && host.hidden,
                                               parentHost: !!detail && !!host && detail.parentElement === host,
                                               displayNone: !!detail && getComputedStyle(detail).display === 'none',
+                                              inlineDisplayNone: !!detail && detail.style.display === 'none',
+                                              hostDisplayNone: !!host && getComputedStyle(host).display === 'none',
+                                              mainDisplayNone: !!document.querySelector('body>main') && getComputedStyle(document.querySelector('body>main')).display === 'none',
+                                              ancestorDisplayNone: !!detail && !!detail.parentElement && getComputedStyle(detail.parentElement).display === 'none',
+                                              hiddenAttribute: !!detail && detail.hasAttribute('hidden'),
                                               zeroRect: !rect || rect.width <= 0 || rect.height <= 0
                                           };
                                       }""")
@@ -787,6 +792,11 @@ jobs:
                                                   ("DETAIL_HOST_HIDDEN", detail_diag.get("hostHidden") is True),
                                                   ("DETAIL_PARENT_MISMATCH", detail_diag.get("parentHost") is not True),
                                                   ("DETAIL_DISPLAY_NONE", detail_diag.get("displayNone") is True),
+                                                  ("DETAIL_INLINE_DISPLAY_NONE", detail_diag.get("inlineDisplayNone") is True),
+                                                  ("DETAIL_HOST_DISPLAY_NONE", detail_diag.get("hostDisplayNone") is True),
+                                                  ("DETAIL_MAIN_DISPLAY_NONE", detail_diag.get("mainDisplayNone") is True),
+                                                  ("DETAIL_ANCESTOR_DISPLAY_NONE", detail_diag.get("ancestorDisplayNone") is True),
+                                                  ("DETAIL_HIDDEN_ATTRIBUTE", detail_diag.get("hiddenAttribute") is True),
                                                   ("DETAIL_ZERO_RECT", detail_diag.get("zeroRect") is True)
                                               )
                                               for code, failed in diag_codes:
