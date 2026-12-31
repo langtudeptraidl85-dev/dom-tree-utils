@@ -760,9 +760,44 @@ jobs:
                                       active_action = "search_back"
                                       click_back("#v74fSearchPanel [data-back]")
                                       active_action = "detail_open"
-                                      page.evaluate("window.__V74F_VIEW_CONTROLLER__.open('detail')")
+                                      detail_diag = page.evaluate("""() => {
+                                          const opened = window.__V74F_VIEW_CONTROLLER__.open('detail');
+                                          const detail = document.querySelector('#detailPanel');
+                                          const host = document.querySelector('#v74fChildHost');
+                                          const rect = detail ? detail.getBoundingClientRect() : null;
+                                          return {
+                                              opened: opened === true,
+                                              detailExists: !!detail,
+                                              detailHidden: !!detail && detail.hidden,
+                                              hostExists: !!host,
+                                              hostHidden: !!host && host.hidden,
+                                              parentHost: !!detail && !!host && detail.parentElement === host,
+                                              displayNone: !!detail && getComputedStyle(detail).display === 'none',
+                                              zeroRect: !rect || rect.width <= 0 || rect.height <= 0
+                                          };
+                                      }""")
                                       if not page.locator("#detailPanel").is_visible():
-                                          print("ERR_G4_DETAIL_NOT_VISIBLE orientation=" + label)
+                                          print("ERR_G4_DETAIL_NOT_VISIBLE")
+                                          if isinstance(detail_diag, dict):
+                                              diag_codes = (
+                                                  ("VIEW_OPEN_FALSE", not detail_diag.get("opened")),
+                                                  ("DETAIL_NODE_MISSING", not detail_diag.get("detailExists")),
+                                                  ("DETAIL_HIDDEN", detail_diag.get("detailHidden") is True),
+                                                  ("DETAIL_HOST_MISSING", not detail_diag.get("hostExists")),
+                                                  ("DETAIL_HOST_HIDDEN", detail_diag.get("hostHidden") is True),
+                                                  ("DETAIL_PARENT_MISMATCH", detail_diag.get("parentHost") is not True),
+                                                  ("DETAIL_DISPLAY_NONE", detail_diag.get("displayNone") is True),
+                                                  ("DETAIL_ZERO_RECT", detail_diag.get("zeroRect") is True)
+                                              )
+                                              for code, failed in diag_codes:
+                                                  if failed:
+                                                      print(code)
+                                          if page_errors:
+                                              for error_type, error_line, error_column, error_identifier in page_errors:
+                                                  print("PAGE_ERR_" + error_type + "_LINE_" + str(error_line) +
+                                                        "_COL_" + str(error_column) + "_IDENT_" + error_identifier)
+                                          else:
+                                              print("PAGE_ERR_NONE")
                                           raise SystemExit(1)
                                       if page.locator("#workspacePanel").is_visible():
                                           print("ERR_G4_WORKSPACE_STILL_VISIBLE orientation=" + label)
