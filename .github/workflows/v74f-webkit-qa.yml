@@ -29,7 +29,10 @@ jobs:
     # Browser installation is intentionally absent from every workflow run.
     container:
       image: mcr.microsoft.com/playwright/python:v1.66.1-noble
-    timeout-minutes: 35
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Checkout public runner only
         uses: actions/checkout@v4
@@ -60,6 +63,7 @@ jobs:
           printf 'target_sha=%s\n' "$target" >> "$GITHUB_OUTPUT"
 
       - name: Install pinned Playwright Python package (WebKit preinstalled)
+        timeout-minutes: 3
         env:
           PIP_DISABLE_PIP_VERSION_CHECK: "1"
         run: |
@@ -88,7 +92,6 @@ jobs:
           SOURCE_LOOKUP_PATH: ${{ vars.SOURCE_LOOKUP_PATH }}
           TARGET_SHA: ${{ steps.resolve-target.outputs.target_sha }}
           TRIGGER_FILE: .github/triggers/v74f-artifact.request
-          RUNNER_TEMP: ${{ runner.temp }}
         shell: bash
         run: |
           set -euo pipefail
@@ -619,17 +622,17 @@ jobs:
         run: |
           set +e
           python - <<'PY'
-          import re
+          import os, re
           from pathlib import Path
-          source = Path("${{ runner.temp }}/v74f-gate-log.txt")
+          source = Path(os.environ["RUNNER_TEMP"]) / "v74f-gate-log.txt"
           lines = source.read_text(encoding="utf-8", errors="replace").splitlines() if source.is_file() else []
           safe = re.compile(r"^(?:V74F_[A-Z0-9_]+|ERR_[A-Z0-9_]+(?: (?:orientation=(?:portrait|landscape)|selector=[a-z_]+|action=[a-z_]+|exception=(?:Error|TimeoutError|RuntimeError|AssertionError|ValueError|TypeError|OSError|OtherError)))*)$")
           selected = [line.strip() for line in lines if safe.fullmatch(line.strip())]
           body = ["V7.4f WebKit QA failure — Zero-Leak diagnostic", "", "Run: " + "${{ github.run_id }}", "TARGET_SHA: " + "${{ steps.resolve-target.outputs.target_sha }}", "", "Last safe diagnostic lines (maximum 40):"]
           body.extend(selected[-40:] or ["NO_SAFE_DIAGNOSTIC_MARKERS"])
-          Path("${{ runner.temp }}/v74f-failure-issue.md").write_text("\n".join(body), encoding="utf-8")
+          (Path(os.environ["RUNNER_TEMP"]) / "v74f-failure-issue.md").write_text("\n".join(body), encoding="utf-8")
           PY
-          gh issue comment 1 --body-file "${{ runner.temp }}/v74f-failure-issue.md" >/dev/null 2>&1 || true
+          gh issue comment 1 --body-file "$RUNNER_TEMP/v74f-failure-issue.md" >/dev/null 2>&1 || true
 
       - name: Publish verified immutable HTML artifact
         if: success()
@@ -648,10 +651,10 @@ jobs:
         run: |
           set +e
           python - <<'PY'
-          import json, re
+          import json, os, re
           from pathlib import Path
           try:
-              report_path = Path("${{ runner.temp }}/v74f-quick-zero-leak.json")
+              report_path = Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json"
               if report_path.is_file():
                   raw = report_path.read_text(encoding="utf-8").strip()
                   try:
@@ -672,7 +675,7 @@ jobs:
               print("ERR_REPORT_PREPARE")
           PY
           title='[Zero-Leak Diagnostic] Latest Gate 2 Report'
-          report="${{ runner.temp }}/v74f-quick-zero-leak.json"
+          report="$RUNNER_TEMP/v74f-quick-zero-leak.json"
           if [ ! -s "$report" ]; then
             printf '%s\n' '{"gate":"GATE2","status":"BLOCKED","diagnostic_code":"GATE2_REPORT_NOT_EMITTED","report_origin":"SHELL_FINAL_FALLBACK"}' > "$report"
           fi
@@ -690,5 +693,5 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          find "${{ runner.temp }}" -maxdepth 1 -type d -name 'v74f-webkit-*' -exec rm -rf -- {} +
-          rm -rf -- "${{ runner.temp }}/v74f-publish"
+          find "$RUNNER_TEMP" -maxdepth 1 -type d -name 'v74f-webkit-*' -exec rm -rf -- {} +
+          rm -rf -- "$RUNNER_TEMP/v74f-publish"
