@@ -550,10 +550,15 @@ jobs:
                                           type_code = js_error_types.get(raw_type, "OTHER")
                                           raw_stack = getattr(error, "stack", "")
                                           raw_message = getattr(error, "message", "")
+                                          stack_head = raw_stack.splitlines()[0] if isinstance(raw_stack, str) and raw_stack.splitlines() else ""
+                                          fallback_text = str(error)
                                           coordinates = re.findall(r":([0-9]+):([0-9]+)", raw_stack if isinstance(raw_stack, str) else "")
                                           line = int(coordinates[-1][0]) if coordinates else 0
                                           column = int(coordinates[-1][1]) if coordinates else 0
-                                          match = re.fullmatch(r"([A-Za-z_$][A-Za-z0-9_$]{0,63}) is not defined", raw_message if isinstance(raw_message, str) else "")
+                                          candidates = (raw_message, stack_head, fallback_text)
+                                          match = next((re.search(r"([A-Za-z_$][A-Za-z0-9_$]{0,63}) is not defined", value)
+                                                        for value in candidates if isinstance(value, str)
+                                                        and re.search(r"([A-Za-z_$][A-Za-z0-9_$]{0,63}) is not defined", value)), None)
                                           identifier = match.group(1).replace("$", "_DOLLAR_").upper() if match else "UNKNOWN"
                                           identifier = identifier if re.fullmatch(r"[A-Z0-9_]{1,96}", identifier) else "UNKNOWN"
                                           page_errors.append((type_code, line, column, identifier))
