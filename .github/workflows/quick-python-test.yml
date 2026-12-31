@@ -585,8 +585,25 @@ jobs:
           except SystemExit:
               raise
           except Exception as exc:
-              code = str(exc) if re.fullmatch(r"[A-Z0-9_]{1,96}", str(exc)) else "SAFE_FAILURE"
-              print("PREFLIGHT FAIL " + code)
+              exception_type = type(exc).__name__
+              if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", exception_type):
+                  exception_type = "Exception"
+              lineno = getattr(exc, "lineno", None)
+              offset = getattr(exc, "offset", None)
+              if not isinstance(lineno, int) or lineno < 1: lineno = None
+              if not isinstance(offset, int) or offset < 1: offset = None
+              report = {
+                  "gate": "GATE2", "status": "FAIL",
+                  "diagnostic_code": "ERR_QUICK_" + exception_type.upper(),
+                  "exception_type": exception_type,
+                  "lineno": lineno, "offset": offset,
+                  "report_origin": "PYTHON_EXCEPTION_HANDLER"
+              }
+              report_path = Path(os.environ.get("RUNNER_TEMP", ".")) / "v74f-quick-zero-leak.json"
+              report_path.write_text(json.dumps(report, ensure_ascii=True, separators=(",", ":")) + "\\n", encoding="utf-8")
+              print("PREFLIGHT FAIL " + exception_type
+                    + " lineno=" + (str(lineno) if lineno is not None else "null")
+                    + " offset=" + (str(offset) if offset is not None else "null"))
               raise SystemExit(1)
           PY
             :
@@ -599,25 +616,26 @@ jobs:
           report_path = Path(sys.argv[2])
           exit_code = int(sys.argv[3])
           if not report_path.is_file() or report_path.stat().st_size == 0:
-              fail = re.search(r"(?m)^PREFLIGHT FAIL ([A-Z0-9_]{1,96})$", raw)
-              syntax = "SyntaxError" if "SyntaxError" in raw else "RunnerFailure"
-              line = None
-              offset = None
-              rows = raw.splitlines()
-              for index, row in enumerate(rows):
-                  match = re.search(r'File "<stdin>", line (\d+)', row)
-                  if match:
-                      line = int(match.group(1))
-                      if index + 2 < len(rows) and "^" in rows[index + 2]:
-                          offset = rows[index + 2].find("^") + 1
-                      break
+              fail = re.search(r"(?m)^PREFLIGHT FAIL ([A-Za-z_][A-Za-z0-9_]{0,63}) lineno=(null|\d+) offset=(null|\d+)$", raw)
+              syntax_match = re.search(r"(?m)^SyntaxError\s*:", raw)
+              exception_type = fail.group(1) if fail else ("SyntaxError" if syntax_match else "RunnerFailure")
+              line = int(fail.group(2)) if fail and fail.group(2) != "null" else None
+              offset = int(fail.group(3)) if fail and fail.group(3) != "null" else None
+              if not fail and syntax_match:
+                  rows = raw.splitlines()
+                  for index, row in enumerate(rows):
+                      match = re.search(r'File "<stdin>", line (\d+)', row)
+                      if match:
+                          line = int(match.group(1))
+                          if index + 2 < len(rows) and "^" in rows[index + 2]:
+                              offset = rows[index + 2].find("^") + 1
+                          break
               report = {
                   "gate": "GATE2",
                   "status": "FAIL",
                   "exit_code": exit_code,
-                  "diagnostic_code": fail.group(1) if fail else (
-                      "ERR_QUICK_SCRIPT_SYNTAX" if syntax == "SyntaxError" else "ERR_QUICK_RUNNER_UNCLASSIFIED"),
-                  "exception_type": syntax,
+                  "diagnostic_code": "ERR_QUICK_" + exception_type.upper(),
+                  "exception_type": exception_type,
                   "lineno": line,
                   "offset": offset,
                   "report_origin": "SANITIZED_SHELL_FALLBACK"
