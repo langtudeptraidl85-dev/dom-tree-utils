@@ -513,6 +513,12 @@ jobs:
                   try:
                       from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
                       page_errors = []
+                      js_error_types = {
+                          "Error":"ERROR", "EvalError":"EVAL_ERROR", "RangeError":"RANGE_ERROR",
+                          "ReferenceError":"REFERENCE_ERROR", "SyntaxError":"SYNTAX_ERROR",
+                          "TypeError":"TYPE_ERROR", "URIError":"URI_ERROR",
+                          "AggregateError":"AGGREGATE_ERROR"
+                      }
                       selector_ids = (("header", "header"), ("save_input", "#saveFileInput"),
                                       ("undo", "#undoButton"), ("redo", "#redoButton"),
                                       ("session_save", "#sessionSaveButton"), ("export", "#exportButton"),
@@ -528,16 +534,64 @@ jobs:
                               try:
                                   page = browser.new_page(viewport=viewport, device_scale_factor=1)
                                   def record_pageerror(error):
-                                      raw_error = str(error)
-                                      coordinates = re.findall(r":(\d+):(\d+)", raw_error)
-                                      page_errors.append(int(coordinates[-1][0]) if coordinates else None)
+                                      try:
+                                          raw_type = getattr(error, "name", "")
+                                          type_code = js_error_types.get(raw_type, "OTHER")
+                                          raw_stack = getattr(error, "stack", "")
+                                          coordinates = re.findall(r":(\d+):(\d+)", raw_stack if isinstance(raw_stack, str) else "")
+                                          line = int(coordinates[-1][0]) if coordinates else 0
+                                          column = int(coordinates[-1][1]) if coordinates else 0
+                                          page_errors.append((type_code, line, column))
+                                      except Exception:
+                                          page_errors.append(("OTHER", 0, 0))
                                   page.on("pageerror", record_pageerror)
                                   try:
                                       page.goto(outputs[0][0].as_uri() + "?v74f_qa=1", wait_until="load", timeout=20000)
                                   except PlaywrightTimeoutError:
-                                      print("ERR_G4_ACTION_TIMEOUT orientation=" + label + " action=navigation")
+                                      print("ERR_G4_ACTION_TIMEOUT")
                                       raise SystemExit(1)
-                                  page.wait_for_timeout(250)
+                                  if label == "portrait":
+                                      codec_ready = False
+                                      try:
+                                          page.wait_for_function("() => Boolean(window.__V74F_QA_CODEC__)", timeout=2000)
+                                          codec_ready = True
+                                      except PlaywrightTimeoutError:
+                                          codec_ready = False
+                                      if not codec_ready:
+                                          diagnostics = page.evaluate("""() => {
+                                              const flag = new URLSearchParams(location.search).has('v74f_qa=1') ? 'FLAG_OK' : 'FLAG_MISSING';
+                                              const codec = window.__V74F_QA_CODEC__;
+                                              const names = ['parseSave','serializeSave','structuralRoundTrip','audit'];
+                                              const codes = {
+                                                  parseSave:'MISSING_PARSE_SAVE',
+                                                  serializeSave:'MISSING_SERIALIZE_SAVE',
+                                                  structuralRoundTrip:'MISSING_STRUCTURAL_ROUND_TRIP',
+                                                  audit:'MISSING_AUDIT'
+                                              };
+                                              return {
+                                                  flag,
+                                                  missing: names.filter(name => !codec || typeof codec[name] !== 'function').map(name => codes[name])
+                                              };
+                                          }""")
+                                          flag = diagnostics.get("flag") if isinstance(diagnostics, dict) else "FLAG_MISSING"
+                                          print(flag if flag in {"FLAG_OK","FLAG_MISSING"} else "FLAG_MISSING")
+                                          missing = diagnostics.get("missing", []) if isinstance(diagnostics, dict) else []
+                                          allowed_missing = {"MISSING_PARSE_SAVE","MISSING_SERIALIZE_SAVE",
+                                                             "MISSING_STRUCTURAL_ROUND_TRIP","MISSING_AUDIT"}
+                                          safe_missing = [item for item in missing if item in allowed_missing]
+                                          if safe_missing:
+                                              for item in safe_missing:
+                                                  print(item)
+                                          else:
+                                              print("MISSING_CODEC_OBJECT")
+                                          if page_errors:
+                                              for error_type, error_line, error_column in page_errors:
+                                                  print("PAGE_ERR_" + error_type + "_LINE_" + str(error_line) +
+                                                        "_COL_" + str(error_column))
+                                          else:
+                                              print("PAGE_ERR_NONE")
+                                          print("ERR_G4_CODEC_MISSING")
+                                          raise SystemExit(1)
                                   if label == "portrait":
                                       try:
                                           roundtrip = page.evaluate("""() => {
@@ -670,8 +724,9 @@ jobs:
                                   raise SystemExit(1)
                           browser.close()
                       if page_errors:
-                          line = next((value for value in page_errors if isinstance(value, int)), None)
-                          print("ERR_G4_PAGEERROR" + (" lineno=" + str(line) if line is not None else ""))
+                          for error_type, error_line, error_column in page_errors:
+                              print("PAGE_ERR_" + error_type + "_LINE_" + str(error_line) +
+                                    "_COL_" + str(error_column))
                           raise SystemExit(1)
                   except SystemExit:
                       raise
