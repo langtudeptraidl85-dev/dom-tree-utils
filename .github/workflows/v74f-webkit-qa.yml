@@ -479,7 +479,7 @@ jobs:
                                       page_errors.append(int(coordinates[-1][0]) if coordinates else None)
                                   page.on("pageerror", record_pageerror)
                                   try:
-                                      page.goto(outputs[0][0].as_uri(), wait_until="load", timeout=20000)
+                                      page.goto(outputs[0][0].as_uri() + "?v74f_qa=1", wait_until="load", timeout=20000)
                                   except PlaywrightTimeoutError:
                                       print("ERR_G4_ACTION_TIMEOUT orientation=" + label + " action=navigation")
                                       raise SystemExit(1)
@@ -490,14 +490,16 @@ jobs:
                                               const seed = '<HMBY><header index="1"/><generalinfo><general id="494" qa_probe="before"/></generalinfo><tail size="00000000" hash="00000000"/></HMBY>';
                                               const size = new TextEncoder().encode(seed).length;
                                               const xml = seed.replace('size="00000000"', 'size="' + String(size).padStart(8, '0') + '"');
-                                              if (typeof parseSave !== 'function' || typeof serializeSave !== 'function' || typeof structuralRoundTrip !== 'function' || typeof audit !== 'function') throw new Error('XML_CODEC_API_MISSING');
-                                              const loaded = parseSave(xml);
-                                              const editedXml = xml.replace('qa_probe="before"', 'qa_probe="after"');
+                                              const codec = window.__V74F_QA_CODEC__;
+                                              if (!codec || typeof codec.parseSave !== 'function' || typeof codec.serializeSave !== 'function' || typeof codec.structuralRoundTrip !== 'function' || typeof codec.audit !== 'function') throw new Error('XML_CODEC_QA_BRIDGE_MISSING');
+                                              const loaded = codec.parseSave(xml);
+                                              if (!loaded || loaded.meta.index !== '1') throw new Error('XML_LOAD_FAILED');
+                                              const editedXml = xml.replace('qa_probe="before"', 'qa_probe="edited"');
                                               if (editedXml === xml) throw new Error('XML_EDIT_ANCHOR_MISSING');
-                                              const edited = parseSave(editedXml);
-                                              const exported = serializeSave(edited);
-                                              const report = audit(edited, exported);
-                                              if (!exported.includes('qa_probe="after"') || exported.includes('qa_probe="before"') || !structuralRoundTrip(edited, exported) || report.valid !== true) throw new Error('XML_ROUNDTRIP_INVALID');
+                                              const edited = codec.parseSave(editedXml);
+                                              const exported = codec.serializeSave(edited);
+                                              const report = codec.audit(edited, exported);
+                                              if (!exported.includes('qa_probe="edited"') || exported.includes('qa_probe="before"') || !codec.structuralRoundTrip(edited, exported) || report.valid !== true) throw new Error('XML_ROUNDTRIP_INVALID');
                                               return {loaded: true, edited: true, exported: true};
                                           }""")
                                           if roundtrip != {"loaded": True, "edited": True, "exported": True}:
