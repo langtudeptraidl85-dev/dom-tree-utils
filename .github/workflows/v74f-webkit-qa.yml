@@ -558,8 +558,9 @@ jobs:
                                           candidates = (raw_message, stack_head, fallback_text)
                                           patterns = (
                                               r"([A-Za-z_$][A-Za-z0-9_$]{0,63}) is not defined",
-                                              r"Can't find variable:\\s*([A-Za-z_$][A-Za-z0-9_$]{0,63})",
-                                              r"Cannot access ['\\\"]([A-Za-z_$][A-Za-z0-9_$]{0,63})['\\\"] before initialization",
+                                              r"Can't find variable: *([A-Za-z_$][A-Za-z0-9_$]{0,63})",
+                                              r"Cannot access '([A-Za-z_$][A-Za-z0-9_$]{0,63})' before initialization",
+                                              r'Cannot access "([A-Za-z_$][A-Za-z0-9_$]{0,63})" before initialization',
                                               r"([A-Za-z_$][A-Za-z0-9_$]{0,63}) is undefined"
                                           )
                                           match = next((found for value in candidates if isinstance(value, str)
