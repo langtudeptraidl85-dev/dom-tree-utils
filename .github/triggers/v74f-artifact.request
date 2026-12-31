@@ -1,7 +1,7 @@
-request_id=OWNER-20270101-V74F-DETAIL-CSS-OWNER-RUN143
-purpose=identify-style-element-owner-of-detail-display-none-rule
+request_id=OWNER-20270101-V74F-MOBILE-DETAIL-ROUTE-FIX-RUN144
+purpose=verify-mobile-detail-open-class-toggle-and-complete-four-gates
 created_at=2027-01-01
-nonce=V74F-20270101-DETAIL-CSS-OWNER-143
-target_sha=8cbe8eceb560232827f739834c0eec33e00c25b2
-TARGET_SHA=8cbe8eceb560232827f739834c0eec33e00c25b2
-V74F_PRIVATE_BUILDER_BLOB=1880fd6a6d4ac0b815581f32b09ccca65e6eb112
+nonce=V74F-20270101-MOBILE-DETAIL-144
+target_sha=842d9ea35fd0279faf31a87fd4e760a5902f824d
+TARGET_SHA=842d9ea35fd0279faf31a87fd4e760a5902f824d
+V74F_PRIVATE_BUILDER_BLOB=def4b53cae1fd34fe6181021080d991b244d4ef9
