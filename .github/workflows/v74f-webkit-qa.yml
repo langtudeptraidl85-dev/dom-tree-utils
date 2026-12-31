@@ -399,7 +399,7 @@ jobs:
                               "                offset = int(getattr(syntax, 'offset', 0) or 0)",
                               "            else:",
                               "                frames = traceback.extract_tb(exc.__traceback__)",
-                              "                hits = [frame.lineno for frame in frames if frame.filename.replace('\\\\\\\\', '/').rsplit('/', 1)[-1] == 'patch_v74f.py']",
+                              "                hits = [frame.lineno for frame in frames if frame.filename.rsplit('/', 1)[-1] == 'patch_v74f.py']"
                               "                lineno = hits[-1] if hits else 0",
                               "except BaseException as exc:",
                               "    kind = type(exc).__name__",
@@ -409,7 +409,7 @@ jobs:
                               "        offset = int(getattr(syntax, 'offset', 0) or 0)",
                               "print(kind, lineno, offset, guard_code or '-')",
                           ]
-                          diagnostic_code = "\\n".join(diagnostic_lines) + "\\n"
+                          diagnostic_code = "\n".join(diagnostic_lines) + "\n"
                           import ast
                           ast.parse(diagnostic_code, filename="<gate2-diagnostic>")
                           compile(diagnostic_code, "<gate2-diagnostic>", "exec")
@@ -446,7 +446,7 @@ jobs:
                           ) else "ERR_GATE2_DIAGNOSTIC_FAILURE"
                           gate2_report.write_text(
                               json.dumps({"gate":"GATE2","status":"FAIL","diagnostic_code":safe_gate2_code},
-                                         ensure_ascii=True, separators=(",",":")) + "\\n",
+                                         ensure_ascii=True, separators=(",",":")) + "\n",
                               encoding="utf-8")
                       raise SystemExit(1)
                   try:
