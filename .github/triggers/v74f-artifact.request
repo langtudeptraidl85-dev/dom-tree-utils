@@ -1,7 +1,7 @@
-request_id=OWNER-20270101-V74F-QA-BRIDGE-ORDER-FIX-RUN131
-purpose=verify-main-pipeline-applies-readonly-qa-bridge-before-all-87-patch-guards-and-run-four-gates
+request_id=OWNER-20270101-V74F-STATE-PIN-SYNC-RUN132
+purpose=verify-v74f-state-high-level-and-child-builder-pins-are-synchronized-then-run-four-gates
 created_at=2027-01-01
-nonce=V74F-20270101-QA-BRIDGE-ORDER-FIX-131
-target_sha=edd4f4439d624535e4940fbaad477b9847c51c2d
-TARGET_SHA=edd4f4439d624535e4940fbaad477b9847c51c2d
+nonce=V74F-20270101-STATE-PIN-SYNC-132
+target_sha=a71027158beb73bf86ebf700580810a2f9ba75bd
+TARGET_SHA=a71027158beb73bf86ebf700580810a2f9ba75bd
 V74F_PRIVATE_BUILDER_BLOB=4bf235df9ab7583b46d4a70ff9293d35ea9bde3d
