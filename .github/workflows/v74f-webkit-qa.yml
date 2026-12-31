@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: v74f-webkit-qa
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   private-build-and-webkit:
@@ -36,6 +36,12 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+
+      - name: Cache pinned Playwright pip package
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: playwright-pip-${{ runner.os }}-1.66.1
 
       - name: Resolve exact private TARGET_SHA
         id: resolve-target
@@ -475,6 +481,28 @@ jobs:
                                       print("ERR_G4_ACTION_TIMEOUT orientation=" + label + " action=navigation")
                                       raise SystemExit(1)
                                   page.wait_for_timeout(250)
+                                  if label == "portrait":
+                                      try:
+                                          roundtrip = page.evaluate("""() => {
+                                              const seed = '<HMBY><header index="1"/><generalinfo><general id="494" qa_probe="before"/></generalinfo><tail size="00000000" hash="00000000"/></HMBY>';
+                                              const size = new TextEncoder().encode(seed).length;
+                                              const xml = seed.replace('size="00000000"', 'size="' + String(size).padStart(8, '0') + '"');
+                                              if (typeof parseSave !== 'function' || typeof serializeSave !== 'function' || typeof structuralRoundTrip !== 'function' || typeof audit !== 'function') throw new Error('XML_CODEC_API_MISSING');
+                                              const loaded = parseSave(xml);
+                                              const editedXml = xml.replace('qa_probe="before"', 'qa_probe="after"');
+                                              if (editedXml === xml) throw new Error('XML_EDIT_ANCHOR_MISSING');
+                                              const edited = parseSave(editedXml);
+                                              const exported = serializeSave(edited);
+                                              const report = audit(edited, exported);
+                                              if (!exported.includes('qa_probe="after"') || exported.includes('qa_probe="before"') || !structuralRoundTrip(edited, exported) || report.valid !== true) throw new Error('XML_ROUNDTRIP_INVALID');
+                                              return {loaded: true, edited: true, exported: true};
+                                          }""")
+                                          if roundtrip != {"loaded": True, "edited": True, "exported": True}:
+                                              raise RuntimeError("XML_ROUNDTRIP_INVALID")
+                                          print("V74F_G4_XML_ROUNDTRIP_PASS")
+                                      except Exception:
+                                          print("ERR_G4_XML_ROUNDTRIP")
+                                          raise SystemExit(1)
                                   for selector_id, selector in selector_ids:
                                       if page.locator(selector).count() == 0:
                                           print("ERR_G4_SELECTOR_MISSING orientation=" + label + " selector=" + selector_id)
@@ -513,11 +541,11 @@ jobs:
                                       active_action = "detail_open"
                                       page.evaluate("window.__V74F_VIEW_CONTROLLER__.open('detail')")
                                       if not page.locator("#detailPanel").is_visible():
-                                      print("ERR_G4_DETAIL_NOT_VISIBLE orientation=" + label)
-                                      raise SystemExit(1)
-                                  if page.locator("#workspacePanel").is_visible():
-                                      print("ERR_G4_WORKSPACE_STILL_VISIBLE orientation=" + label)
-                                      raise SystemExit(1)
+                                          print("ERR_G4_DETAIL_NOT_VISIBLE orientation=" + label)
+                                          raise SystemExit(1)
+                                      if page.locator("#workspacePanel").is_visible():
+                                          print("ERR_G4_WORKSPACE_STILL_VISIBLE orientation=" + label)
+                                          raise SystemExit(1)
                                       active_action = "detail_back"
                                       click_back("#detailPanel [data-back]")
                                   except PlaywrightTimeoutError:
