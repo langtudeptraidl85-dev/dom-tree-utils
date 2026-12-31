@@ -368,8 +368,8 @@ def main() -> int:
         checked = subprocess.run(common[:2] + ["--check"] + common[2:] + ["--report", str(check_report)],
                                  cwd=str(root), capture_output=True, text=True, check=False)
         if checked.returncode != 0 or output.exists() or not check_report.is_file():
-            diagnostic = (checked.stderr or "") + "\\n" + (checked.stdout or "")
-            safe_tokens = re.findall(r"\\bERR_[A-Z0-9_]{3,64}\\b", diagnostic)
+            diagnostic = (checked.stderr or "") + "\n" + (checked.stdout or "")
+            safe_tokens = re.findall(r"\bERR_[A-Z0-9_]{3,64}\b", diagnostic)
             print("V74F_CHECK_DIAGNOSTIC " + (safe_tokens[0] if safe_tokens else "NO_SAFE_CODE"))
             raise SafeFailure("PATCH_CHECK_FAILED")
 
