@@ -72,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           set +x
-          python - <<'PY' >/dev/null 2>&1
+          if python - <<'PY' >"$RUNNER_TEMP/v74f-quick-internal.log" 2>&1; then
           # Python compiles the complete heredoc before executing any source-resolution or build stage.
           # HeaderNavAudit is script-scoped so diagnostic parsing cannot terminate the Gate 0/1/2 try suite.
           # Gate 2 revalidates the frozen V7.4e transformation against the current pinned V7.4f builder.
@@ -589,6 +589,45 @@ jobs:
               print("PREFLIGHT FAIL " + code)
               raise SystemExit(1)
           PY
+            :
+          else
+            python_status=$?
+            python - "$RUNNER_TEMP/v74f-quick-internal.log" "$RUNNER_TEMP/v74f-quick-zero-leak.json" "$python_status" <<'PYDIAG'
+          import json, re, sys
+          from pathlib import Path
+          raw = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
+          report_path = Path(sys.argv[2])
+          exit_code = int(sys.argv[3])
+          if not report_path.is_file() or report_path.stat().st_size == 0:
+              fail = re.search(r"(?m)^PREFLIGHT FAIL ([A-Z0-9_]{1,96})$", raw)
+              syntax = "SyntaxError" if "SyntaxError" in raw else "RunnerFailure"
+              line = None
+              offset = None
+              rows = raw.splitlines()
+              for index, row in enumerate(rows):
+                  match = re.search(r'File "<stdin>", line (\d+)', row)
+                  if match:
+                      line = int(match.group(1))
+                      if index + 2 < len(rows) and "^" in rows[index + 2]:
+                          offset = rows[index + 2].find("^") + 1
+                      break
+              report = {
+                  "gate": "GATE2",
+                  "status": "FAIL",
+                  "exit_code": exit_code,
+                  "diagnostic_code": fail.group(1) if fail else (
+                      "ERR_QUICK_SCRIPT_SYNTAX" if syntax == "SyntaxError" else "ERR_QUICK_RUNNER_UNCLASSIFIED"),
+                  "exception_type": syntax,
+                  "lineno": line,
+                  "offset": offset,
+                  "report_origin": "SANITIZED_SHELL_FALLBACK"
+              }
+              report_path.write_text(json.dumps(report, ensure_ascii=True, separators=(",", ":")) + "\n", encoding="utf-8")
+          PYDIAG
+            rm -f -- "$RUNNER_TEMP/v74f-quick-internal.log"
+            exit "$python_status"
+          fi
+          rm -f -- "$RUNNER_TEMP/v74f-quick-internal.log"
 
       - name: Publish sanitized Zero-Leak diagnostic report
         if: always()
@@ -623,3 +662,4 @@ jobs:
           set -euo pipefail
           find "${{ runner.temp }}" -maxdepth 1 -type d -name 'v74f-webkit-*' -exec rm -rf -- {} +
           rm -f -- "${{ runner.temp }}/v74f-quick-zero-leak.json"
+          rm -f -- "${{ runner.temp }}/v74f-quick-internal.log"
