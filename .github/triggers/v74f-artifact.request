@@ -1,3 +1,3 @@
-request_id=OWNER-20261231-V74F-SLICE1-GUARD12-REPAIR
-purpose=verify-unified-search-input-and-f3-anchor-preservation
-target_sha=25d21a54b97f80b92139a08a57bfa3ee1b1c5f6f
+request_id=OWNER-20261231-V74F-SLICE2-RUN100
+purpose=verify-slice2-landscape-scroll-readonly-pagination-zoom-and-technology-preservation
+target_sha=c0ab34851d10b5e3f5a1482da97686a4275cb895
