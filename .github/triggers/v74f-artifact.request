@@ -1,3 +1,5 @@
-request_id=OWNER-20261231-V74F-SLICE2-UNKNOWN-GUARD-REPAIR-RUN102
-purpose=verify-slice2-exact-unknown-status-guard-landscape-scroll-pagination-and-zoom
-target_sha=0a12ea4de7cd4e6bfc9edade40141f6b8737b939
+request_id=OWNER-20261231-V74F-POST-HARNESS-REPAIR
+purpose=controlled-single-WebKit-run-after-click-back-and-Gate2-fallback-repair
+target_sha=00ba5d4a5177f4403785b0231010effb9a94f07c
+TARGET_SHA=00ba5d4a5177f4403785b0231010effb9a94f07c
+V74F_PRIVATE_BUILDER_BLOB=9a9976ffff0075c4fdfe885734812eafdf7505c6
