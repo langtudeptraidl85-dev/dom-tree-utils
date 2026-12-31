@@ -1,7 +1,7 @@
-request_id=OWNER-20270101-V74F-G4-WEBKIT-IDENTIFIER-RUN137
-purpose=extract-referenceerror-identifier-from-webkit-cant-find-variable-message
+request_id=OWNER-20270101-V74F-CODEC-SCOPE-FIX-RUN138
+purpose=verify-qa-codec-bridge-inside-boot-try-scope-after-builder-pin-sync
 created_at=2027-01-01
-nonce=V74F-20270101-WEBKIT-IDENT-137
-target_sha=24698067b7be3e66b45938c3f7243a5e227ab2d3
-TARGET_SHA=24698067b7be3e66b45938c3f7243a5e227ab2d3
-V74F_PRIVATE_BUILDER_BLOB=4bf235df9ab7583b46d4a70ff9293d35ea9bde3d
+nonce=V74F-20270101-CODEC-SCOPE-138
+target_sha=8cbe8eceb560232827f739834c0eec33e00c25b2
+TARGET_SHA=8cbe8eceb560232827f739834c0eec33e00c25b2
+V74F_PRIVATE_BUILDER_BLOB=1880fd6a6d4ac0b815581f32b09ccca65e6eb112
