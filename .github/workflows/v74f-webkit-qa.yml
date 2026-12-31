@@ -511,7 +511,18 @@ jobs:
                   print("V74F_G3_BUILD_PASS")
 
                   try:
+                      import functools, http.server, threading
                       from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+                      class QuietLoopbackHandler(http.server.SimpleHTTPRequestHandler):
+                          def log_message(self, format, *args):
+                              pass
+                      loopback_server = http.server.ThreadingHTTPServer(
+                          ("127.0.0.1", 0),
+                          functools.partial(QuietLoopbackHandler, directory=str(outputs[0][0].parent))
+                      )
+                      threading.Thread(target=loopback_server.serve_forever, daemon=True).start()
+                      loopback_url = ("http://127.0.0.1:" + str(loopback_server.server_port) + "/" +
+                                      urllib.parse.quote(outputs[0][0].name) + "?v74f_qa=1")
                       page_errors = []
                       js_error_types = {
                           "Error":"ERROR", "EvalError":"EVAL_ERROR", "RangeError":"RANGE_ERROR",
@@ -538,15 +549,19 @@ jobs:
                                           raw_type = getattr(error, "name", "")
                                           type_code = js_error_types.get(raw_type, "OTHER")
                                           raw_stack = getattr(error, "stack", "")
-                                          coordinates = re.findall(r":(\d+):(\d+)", raw_stack if isinstance(raw_stack, str) else "")
+                                          raw_message = getattr(error, "message", "")
+                                          coordinates = re.findall(r":(\\d+):(\\d+)", raw_stack if isinstance(raw_stack, str) else "")
                                           line = int(coordinates[-1][0]) if coordinates else 0
                                           column = int(coordinates[-1][1]) if coordinates else 0
-                                          page_errors.append((type_code, line, column))
+                                          match = re.fullmatch(r"([A-Za-z_$][A-Za-z0-9_$]{0,63}) is not defined", raw_message if isinstance(raw_message, str) else "")
+                                          identifier = match.group(1).replace("$", "_DOLLAR_").upper() if match else "UNKNOWN"
+                                          identifier = identifier if re.fullmatch(r"[A-Z0-9_]{1,96}", identifier) else "UNKNOWN"
+                                          page_errors.append((type_code, line, column, identifier))
                                       except Exception:
-                                          page_errors.append(("OTHER", 0, 0))
+                                          page_errors.append(("OTHER", 0, 0, "UNKNOWN"))
                                   page.on("pageerror", record_pageerror)
                                   try:
-                                      page.goto(outputs[0][0].as_uri() + "?v74f_qa=1", wait_until="load", timeout=20000)
+                                      page.goto(loopback_url, wait_until="load", timeout=20000)
                                   except PlaywrightTimeoutError:
                                       print("ERR_G4_ACTION_TIMEOUT")
                                       raise SystemExit(1)
@@ -559,7 +574,7 @@ jobs:
                                           codec_ready = False
                                       if not codec_ready:
                                           diagnostics = page.evaluate("""() => {
-                                              const flag = new URLSearchParams(location.search).has('v74f_qa=1') ? 'FLAG_OK' : 'FLAG_MISSING';
+                                              const flag = new URLSearchParams(location.search).has('v74f_qa') ? 'FLAG_OK' : 'FLAG_MISSING';
                                               const codec = window.__V74F_QA_CODEC__;
                                               const names = ['parseSave','serializeSave','structuralRoundTrip','audit'];
                                               const codes = {
@@ -585,16 +600,16 @@ jobs:
                                           else:
                                               print("MISSING_CODEC_OBJECT")
                                           if page_errors:
-                                              for error_type, error_line, error_column in page_errors:
+                                              for error_type, error_line, error_column, error_identifier in page_errors:
                                                   print("PAGE_ERR_" + error_type + "_LINE_" + str(error_line) +
-                                                        "_COL_" + str(error_column))
+                                                        "_COL_" + str(error_column) + "_IDENT_" + error_identifier)
                                           else:
                                               print("PAGE_ERR_NONE")
                                           print("ERR_G4_CODEC_MISSING")
                                           raise SystemExit(1)
                                       else:
                                           method_diagnostics = page.evaluate("""() => {
-                                              const flag = new URLSearchParams(location.search).has('v74f_qa=1') ? 'FLAG_OK' : 'FLAG_MISSING';
+                                              const flag = new URLSearchParams(location.search).has('v74f_qa') ? 'FLAG_OK' : 'FLAG_MISSING';
                                               const codec = window.__V74F_QA_CODEC__;
                                               const names = ['parseSave','serializeSave','structuralRoundTrip','audit'];
                                               const codes = {
@@ -618,9 +633,9 @@ jobs:
                                               for item in safe_missing:
                                                   print(item)
                                               if page_errors:
-                                                  for error_type, error_line, error_column in page_errors:
+                                                  for error_type, error_line, error_column, error_identifier in page_errors:
                                                       print("PAGE_ERR_" + error_type + "_LINE_" + str(error_line) +
-                                                            "_COL_" + str(error_column))
+                                                            "_COL_" + str(error_column) + "_IDENT_" + error_identifier)
                                               else:
                                                   print("PAGE_ERR_NONE")
                                               print("ERR_G4_CODEC_MISSING")
@@ -757,9 +772,9 @@ jobs:
                                   raise SystemExit(1)
                           browser.close()
                       if page_errors:
-                          for error_type, error_line, error_column in page_errors:
+                          for error_type, error_line, error_column, error_identifier in page_errors:
                               print("PAGE_ERR_" + error_type + "_LINE_" + str(error_line) +
-                                    "_COL_" + str(error_column))
+                                    "_COL_" + str(error_column) + "_IDENT_" + error_identifier)
                           raise SystemExit(1)
                   except SystemExit:
                       raise
