@@ -36,6 +36,7 @@ MAX_HTML_BYTES = 4200000
 EXPECTED_V74E_HEAD = "fc7e424a91cd24796719f0aa6951a0bf916c1f5b"
 HTML_NAME = "Save_Editor_v7.4f.html"
 TIMEOUT = 45
+CURRENT_STAGE = "BOOT"
 
 
 class SafeFailure(Exception):
@@ -285,7 +286,7 @@ def publish_release(html_path: Path, digest: str, size: int, release_token: str,
 
 def main() -> int:
     global OWNER, PRIVATE_REPO, PRIVATE_BRANCH, STATE_PATH, BASELINE_PATH
-    global FROZEN_BUILDER_PATH, LOOKUP_PATH, PATCH_PATH
+    global FROZEN_BUILDER_PATH, LOOKUP_PATH, PATCH_PATH, CURRENT_STAGE
     source_token = token("SOURCE_TOKEN")
     release_token = token("GITHUB_TOKEN")
     OWNER = os.environ.get("SOURCE_OWNER", "").strip()
@@ -308,6 +309,7 @@ def main() -> int:
     run_id = os.environ.get("GITHUB_RUN_ID", "manual")
     temp = Path(tempfile.mkdtemp(prefix="v74f-release-"))
     try:
+        CURRENT_STAGE = "PRIVATE_STATE"
         print("V74F_STAGE_PRIVATE_STATE")
         target_sha = os.environ.get("TARGET_SHA", "").strip()
         if not re.fullmatch(r"[0-9a-f]{40}", target_sha):
@@ -334,6 +336,7 @@ def main() -> int:
         if not isinstance(v74e_head, str) or not re.fullmatch(r"[0-9a-f]{40}", v74e_head):
             raise SafeFailure("V74E_HEAD_PIN_INVALID")
 
+        CURRENT_STAGE = "FETCH_FOUR_PINNED_INPUTS"
         print("V74F_STAGE_FETCH_FOUR_PINNED_INPUTS")
         baseline, baseline_sha = fetch_private_file(BASELINE_PATH, v74e_head, source_token)
         frozen_builder, frozen_sha = fetch_private_file(FROZEN_BUILDER_PATH, v74e_head, source_token)
@@ -355,27 +358,22 @@ def main() -> int:
         check_report = output.with_name("Save_Editor_v7.4f.self-audit.json")
         build_report = output.with_name("Save_Editor_v7.4f.build-audit.json")
 
+        CURRENT_STAGE = "PY_COMPILE"
         print("V74F_STAGE_PY_COMPILE_AND_CHECK")
         import py_compile
         py_compile.compile(str(patch_path), cfile=str(temp / "patch_v74f.pyc"), doraise=True)
+        CURRENT_STAGE = "PATCH_CHECK"
         common = [sys.executable, str(patch_path), "--input", str(baseline_path),
                   "--lookup", str(lookup_path), "--output", str(output)]
         checked = subprocess.run(common[:2] + ["--check"] + common[2:] + ["--report", str(check_report)],
                                  cwd=str(root), capture_output=True, text=True, check=False)
         if checked.returncode != 0 or output.exists() or not check_report.is_file():
             diagnostic = (checked.stderr or "") + "\\n" + (checked.stdout or "")
-            failed_guards = re.search(r"PATCH_GUARDS failed:\\s*([^\\r\\n]+)", diagnostic)
-            if failed_guards:
-                safe_names = re.sub(r"[^A-Za-z0-9_, -]", "", failed_guards.group(1))[:240]
-                print("V74F_CHECK_FAILED_GUARDS " + safe_names)
-            elif "PATCH_GUARD" in diagnostic:
-                guard_match = re.search(r"PATCH_GUARD ([^\\r\\n]+)", diagnostic)
-                safe_guard = re.sub(r"[^A-Za-z0-9_ ,:.-]", "", guard_match.group(1))[:200] if guard_match else "UNKNOWN"
-                print("V74F_CHECK_GUARD " + safe_guard)
-            else:
-                print("V74F_CHECK_NO_AUDIT_REPORT")
+            safe_tokens = re.findall(r"\\bERR_[A-Z0-9_]{3,64}\\b", diagnostic)
+            print("V74F_CHECK_DIAGNOSTIC " + (safe_tokens[0] if safe_tokens else "NO_SAFE_CODE"))
             raise SafeFailure("PATCH_CHECK_FAILED")
 
+        CURRENT_STAGE = "BUILD"
         print("V74F_STAGE_BUILD")
         built = subprocess.run(common[:2] + ["--build"] + common[2:] + ["--report", str(build_report)],
                                cwd=str(root), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
@@ -393,17 +391,21 @@ def main() -> int:
                 or report.get("deterministic_sha256_match") is not True
                 or report.get("output_emitted") is not True):
             raise SafeFailure("BUILT_HTML_SIZE_OR_DETERMINISM_MISMATCH")
+        CURRENT_STAGE = "ZERO_LEAK"
         verify_zero_leak(data, (source_token, release_token),
                          (OWNER, PRIVATE_REPO, PRIVATE_BRANCH, STATE_PATH, PATCH_PATH,
                           BASELINE_PATH, FROZEN_BUILDER_PATH, LOOKUP_PATH))
         print("ZERO_LEAK_SCAN PASS")
         print("EXPECTED_ARTIFACT_SHA256_AND_BYTES PASS")
 
+        CURRENT_STAGE = "PLAYWRIGHT_CHROMIUM"
         print("V74F_STAGE_PLAYWRIGHT_CHROMIUM")
         serve_and_smoke(output, "chromium")
+        CURRENT_STAGE = "PLAYWRIGHT_WEBKIT"
         print("V74F_STAGE_PLAYWRIGHT_WEBKIT")
         serve_and_smoke(output, "webkit")
 
+        CURRENT_STAGE = "PUBLISH_RELEASE"
         print("V74F_STAGE_PUBLISH_IMMUTABLE_RELEASE")
         url = publish_release(output, digest, len(data), release_token, run_id, patch_sha)
         if not url.startswith("https://"):
@@ -422,8 +424,21 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except SafeFailure as exc:
-        print("V74F_AUTOMATION_FAIL " + exc.code, file=sys.stderr)
+        print("V74F_AUTOMATION_FAIL stage=" + CURRENT_STAGE + " code=" + exc.code, file=sys.stderr)
         raise SystemExit(1)
-    except Exception:
-        print("V74F_AUTOMATION_FAIL UNCLASSIFIED", file=sys.stderr)
+    except Exception as exc:
+        wrapped = getattr(exc, "exc_value", None)
+        syntax = exc if isinstance(exc, SyntaxError) else wrapped if isinstance(wrapped, SyntaxError) else None
+        if syntax is not None:
+            line = getattr(syntax, "lineno", 0) or 0
+            offset = getattr(syntax, "offset", 0) or 0
+            safe_line = str(line) if isinstance(line, int) and line > 0 else "NA"
+            safe_offset = str(offset) if isinstance(offset, int) and offset > 0 else "NA"
+            print("V74F_AUTOMATION_FAIL stage=" + CURRENT_STAGE +
+                  " type=SyntaxError lineno=" + safe_line + " offset=" + safe_offset, file=sys.stderr)
+        else:
+            kind = type(exc).__name__
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,48}", kind):
+                kind = "UnknownException"
+            print("V74F_AUTOMATION_FAIL stage=" + CURRENT_STAGE + " type=" + kind, file=sys.stderr)
         raise SystemExit(1)
