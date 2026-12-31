@@ -374,7 +374,7 @@ jobs:
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
                       # Re-run only for a safe exception class + final builder line; suppress all child output.
                       diagnostic_code = (
-                          "import contextlib,io,runpy,sys,traceback\n"
+                          "import contextlib,io,re,runpy,sys,traceback\n"
                           "path=sys.argv[1]; args=sys.argv[2:]\n"
                           "kind='NoException'; lineno=0; offset=0; guard_code=''\\n"
                           "try:\\n"
