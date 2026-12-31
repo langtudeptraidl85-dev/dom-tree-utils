@@ -454,6 +454,7 @@ jobs:
                           browser = p.webkit.launch()
                           for label, viewport in (("portrait", {"width":390,"height":844}),
                                                   ("landscape", {"width":844,"height":390})):
+                              active_action = "navigation"
                               try:
                                   page = browser.new_page(viewport=viewport, device_scale_factor=1)
                                   def record_pageerror(error):
@@ -514,8 +515,12 @@ jobs:
                                   page.close()
                               except SystemExit:
                                   raise
-                              except Exception:
-                                  print("ERR_G4_PORTRAIT_FAIL" if label == "portrait" else "ERR_G4_LANDSCAPE_FAIL")
+                              except Exception as exc:
+                                  code = "ERR_G4_PORTRAIT_FAIL" if label == "portrait" else "ERR_G4_LANDSCAPE_FAIL"
+                                  safe_type = type(exc).__name__
+                                  if safe_type not in {"Error","TimeoutError","RuntimeError","AssertionError","ValueError","TypeError","OSError"}:
+                                      safe_type = "OtherError"
+                                  print(code + " exception=" + safe_type + " action=" + active_action)
                                   raise SystemExit(1)
                           browser.close()
                       if page_errors:
@@ -524,8 +529,11 @@ jobs:
                           raise SystemExit(1)
                   except SystemExit:
                       raise
-                  except Exception:
-                      print("ERR_G4_WEBKIT_RUNTIME")
+                  except Exception as exc:
+                      safe_type = type(exc).__name__
+                      if safe_type not in {"Error","TimeoutError","RuntimeError","AssertionError","ValueError","TypeError","OSError"}:
+                          safe_type = "OtherError"
+                      print("ERR_G4_WEBKIT_RUNTIME exception=" + safe_type)
                       raise SystemExit(1)
                   print("V74F_G4_WEBKIT_PASS")
                   publish_dir = Path(os.environ["RUNNER_TEMP"]) / "v74f-publish"
@@ -562,7 +570,27 @@ jobs:
           print("V74F_WEBKIT_HARNESS_AST_PASS")
           PY
           python -m py_compile "$RUNNER_TEMP/v74f-webkit-main.py"
-          python "$RUNNER_TEMP/v74f-webkit-main.py"
+          python "$RUNNER_TEMP/v74f-webkit-main.py" 2>&1 | tee "$RUNNER_TEMP/v74f-gate-log.txt"
+
+      - name: Publish Zero-Leak final 40-line failure diagnostic to Issue #1
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("${{ runner.temp }}/v74f-gate-log.txt")
+          lines = source.read_text(encoding="utf-8", errors="replace").splitlines() if source.is_file() else []
+          safe = re.compile(r"^(?:V74F_[A-Z0-9_]+|ERR_[A-Z0-9_]+(?: (?:orientation=(?:portrait|landscape)|selector=[a-z_]+|action=[a-z_]+|exception=(?:Error|TimeoutError|RuntimeError|AssertionError|ValueError|TypeError|OSError|OtherError))+)?)$")
+          selected = [line.strip() for line in lines if safe.fullmatch(line.strip())]
+          body = ["V7.4f WebKit QA failure — Zero-Leak diagnostic", "", "Run: " + "${{ github.run_id }}", "TARGET_SHA: " + "${{ steps.resolve-target.outputs.target_sha }}", "", "Last safe diagnostic lines (maximum 40):"]
+          body.extend(selected[-40:] or ["NO_SAFE_DIAGNOSTIC_MARKERS"])
+          Path("${{ runner.temp }}/v74f-failure-issue.md").write_text("\n".join(body), encoding="utf-8")
+          PY
+          gh issue comment 1 --body-file "${{ runner.temp }}/v74f-failure-issue.md" >/dev/null 2>&1 || true
 
       - name: Publish verified immutable HTML artifact
         if: success()
