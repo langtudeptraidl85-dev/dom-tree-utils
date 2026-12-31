@@ -783,7 +783,11 @@ jobs:
                                                   const visit = rules => {
                                                       for (const rule of Array.from(rules || [])) {
                                                           if (rule.selectorText && rule.style && rule.style.display === 'none') {
-                                                              try { if (detail.matches(rule.selectorText)) return 'RULE_MATCHED'; } catch (_) {}
+                                                              try {
+                                                                  if (detail.matches(rule.selectorText)) {
+                                                                      return rule.selectorText.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase().slice(0, 96);
+                                                                  }
+                                                              } catch (_) {}
                                                           }
                                                           if (rule.cssRules) {
                                                               const nested = visit(rule.cssRules);
@@ -819,13 +823,15 @@ jobs:
                                                   ("DETAIL_MAIN_DISPLAY_NONE", detail_diag.get("mainDisplayNone") is True),
                                                   ("DETAIL_ANCESTOR_DISPLAY_NONE", detail_diag.get("ancestorDisplayNone") is True),
                                                   ("DETAIL_HIDDEN_ATTRIBUTE", detail_diag.get("hiddenAttribute") is True),
-                                                  ("DETAIL_CSS_RULE_MATCHED", detail_diag.get("matchingDisplayRule") == "RULE_MATCHED"),
                                                   ("DETAIL_DISPLAY_NONE_NO_RULE", detail_diag.get("matchingDisplayRule") == "RULE_NONE"),
                                                   ("DETAIL_ZERO_RECT", detail_diag.get("zeroRect") is True)
                                               )
                                               for code, failed in diag_codes:
                                                   if failed:
                                                       print(code)
+                                              rule_code = detail_diag.get("matchingDisplayRule")
+                                              if isinstance(rule_code, str) and re.fullmatch(r"[A-Z0-9_]{1,96}", rule_code) and rule_code not in {"RULE_NONE","RULE_NO_DETAIL"}:
+                                                  print("DETAIL_CSS_RULE_" + rule_code)
                                           if page_errors:
                                               for error_type, error_line, error_column, error_identifier in page_errors:
                                                   print("PAGE_ERR_" + error_type + "_LINE_" + str(error_line) +
