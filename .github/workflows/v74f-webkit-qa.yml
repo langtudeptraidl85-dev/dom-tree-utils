@@ -607,7 +607,7 @@ jobs:
           title='[Zero-Leak Diagnostic] Latest Gate 2 Report'
           report="${{ runner.temp }}/v74f-quick-zero-leak.json"
           if [ ! -s "$report" ]; then
-            printf '%s\\n' '{"gate":"GATE2","status":"BLOCKED","diagnostic_code":"GATE2_REPORT_NOT_EMITTED","report_origin":"SHELL_FINAL_FALLBACK"}' > "$report"
+            printf '%s\n' '{"gate":"GATE2","status":"BLOCKED","diagnostic_code":"GATE2_REPORT_NOT_EMITTED","report_origin":"SHELL_FINAL_FALLBACK"}' > "$report"
           fi
           if [ -s "$report" ] && command -v gh >/dev/null 2>&1; then
             issue="$(gh issue list --state all --limit 100 --json number,title --jq '.[] | select(.title == "[Zero-Leak Diagnostic] Latest Gate 2 Report") | .number' 2>/dev/null | head -n 1)"
