@@ -19,9 +19,13 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/v74f-release.yml"
       - "trigger.txt"
   workflow_dispatch:
+    inputs:
+      target_sha:
+        description: "Exact 40-character private source commit SHA"
+        required: true
+        type: string
   schedule:
     - cron: "17 3 * * *"
 
@@ -43,6 +47,22 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+
+      - name: Resolve exact private TARGET_SHA
+        id: resolve-target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TARGET_SHA: ${{ inputs.target_sha || github.event.inputs.target_sha || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            target="$(awk -F= '$1=="TARGET_SHA" {print substr($0,index($0,"=")+1)}' trigger.txt)"
+          else
+            target="$INPUT_TARGET_SHA"
+          fi
+          [[ "$target" =~ ^[0-9a-f]{40}$ ]]
+          printf 'target_sha=%s\n' "$target" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -76,6 +96,7 @@ jobs:
           SOURCE_BASELINE_PATH: ${{ vars.SOURCE_BASELINE_PATH }}
           SOURCE_FROZEN_BUILDER_PATH: ${{ vars.SOURCE_FROZEN_BUILDER_PATH }}
           SOURCE_LOOKUP_PATH: ${{ vars.SOURCE_LOOKUP_PATH }}
+          TARGET_SHA: ${{ steps.resolve-target.outputs.target_sha }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
