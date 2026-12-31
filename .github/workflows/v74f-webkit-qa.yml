@@ -81,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           set +x
-          python - <<'PY'
+          cat > "$RUNNER_TEMP/v74f-webkit-main.py" <<'PY'
           import base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
           from pathlib import Path
 
@@ -473,12 +473,12 @@ jobs:
                                           print("ERR_G4_SELECTOR_MISSING orientation=" + label + " selector=" + selector_id)
                                           raise SystemExit(1)
                                   def click_back(selector):
-                      target = page.locator(selector)
-                      if target.count() != 1:
-                          raise RuntimeError("BACK_SELECTOR_COUNT")
-                      if not target.is_visible():
-                          raise RuntimeError("BACK_NOT_VISIBLE")
-                      target.click()
+                                      target = page.locator(selector)
+                                      if target.count() != 1:
+                                          raise RuntimeError("BACK_SELECTOR_COUNT")
+                                      if not target.is_visible():
+                                          raise RuntimeError("BACK_NOT_VISIBLE")
+                                      target.click()
 
                   # Exercise each full-area panel route; preserve the exact timed-out action ID.
                                   active_action = "intel_open"
@@ -555,6 +555,15 @@ jobs:
               print("ERR_" + safe_code)
               raise SystemExit(1)
           PY
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          source = Path("$RUNNER_TEMP/v74f-webkit-main.py").read_text(encoding="utf-8")
+          ast.parse(source, filename="v74f-webkit-main.py")
+          print("V74F_WEBKIT_HARNESS_AST_PASS")
+          PY
+          python -m py_compile "$RUNNER_TEMP/v74f-webkit-main.py"
+          python "$RUNNER_TEMP/v74f-webkit-main.py"
 
       - name: Publish verified immutable HTML artifact
         if: success()
