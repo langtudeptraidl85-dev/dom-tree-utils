@@ -1,7 +1,7 @@
-request_id=OWNER-20270101-V74F-YAML-REPAIR-RETRY-02
-purpose=verify-gate2-diagnostic-preflight-issue1-http-and-complete-v74f-gates-for-exact-private-head
+request_id=OWNER-20270101-V74F-QA-BRIDGE-ORDER-FIX-RUN131
+purpose=verify-main-pipeline-applies-readonly-qa-bridge-before-all-87-patch-guards-and-run-four-gates
 created_at=2027-01-01
-nonce=V74F-20270101-YAML-INDENT-REPAIR-RETRY-02
-target_sha=5ab27e49524ed38b0d99078874a988bb84ff790b
-TARGET_SHA=5ab27e49524ed38b0d99078874a988bb84ff790b
-V74F_PRIVATE_BUILDER_BLOB=f3938b35f2c6e87cde9d0fdc281a5c70e88b6e77
+nonce=V74F-20270101-QA-BRIDGE-ORDER-FIX-131
+target_sha=edd4f4439d624535e4940fbaad477b9847c51c2d
+TARGET_SHA=edd4f4439d624535e4940fbaad477b9847c51c2d
+V74F_PRIVATE_BUILDER_BLOB=4bf235df9ab7583b46d4a70ff9293d35ea9bde3d
