@@ -97,7 +97,7 @@ jobs:
           set -euo pipefail
           set +x
           cat > "$RUNNER_TEMP/v74f-webkit-main.py" <<'PY'
-          import base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
+          import base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request
           from pathlib import Path
 
           OWNER = os.environ.get("SOURCE_OWNER", "").strip()
@@ -130,6 +130,21 @@ jobs:
               try:
                   with urllib.request.urlopen(req, timeout=40) as response:
                       raw = response.read(12_000_001)
+              except urllib.error.HTTPError as exc:
+                  # Emit only fixed status classes; never include response body or request URL.
+                  status_codes = {
+                      401: "SOURCE_HTTP_401",
+                      403: "SOURCE_HTTP_403",
+                      404: "SOURCE_HTTP_404",
+                      409: "SOURCE_HTTP_409",
+                      422: "SOURCE_HTTP_422",
+                      429: "SOURCE_HTTP_429",
+                      500: "SOURCE_HTTP_500",
+                      502: "SOURCE_HTTP_502",
+                      503: "SOURCE_HTTP_503",
+                      504: "SOURCE_HTTP_504",
+                  }
+                  raise RuntimeError(status_codes.get(exc.code, "SOURCE_HTTP_STATUS_OTHER")) from None
               except Exception:
                   raise RuntimeError("SOURCE_FETCH_FAILED") from None
               if len(raw) > 12_000_000:
@@ -600,9 +615,62 @@ jobs:
           except SystemExit:
               raise
           except Exception as exc:
-              safe_code = str(exc) if str(exc) in {
-                  "TARGET_SHA_REQUIRED", "TARGET_SHA_INVALID"
-              } else "SAFE_FAILURE"
+              safe_code = str(exc)
+              safe_allowlist = {
+                  "SOURCE_FETCH_FAILED",
+                  "SOURCE_HTTP_401",
+                  "SOURCE_HTTP_403",
+                  "SOURCE_HTTP_404",
+                  "SOURCE_HTTP_409",
+                  "SOURCE_HTTP_422",
+                  "SOURCE_HTTP_429",
+                  "SOURCE_HTTP_500",
+                  "SOURCE_HTTP_502",
+                  "SOURCE_HTTP_503",
+                  "SOURCE_HTTP_504",
+                  "SOURCE_HTTP_STATUS_OTHER",
+                  "SOURCE_RESPONSE_TOO_LARGE",
+                  "SOURCE_RESPONSE_INVALID",
+                  "TRIGGER_FILE_REQUIRED",
+                  "TRIGGER_FORMAT_INVALID",
+                  "TARGET_SHA_INVALID",
+                  "BUILDER_BLOB_INVALID",
+                  "TARGET_SHA_REQUIRED",
+                  "STATE_POLICY_OR_PIN_INVALID",
+                  "STATE_SHA_MISMATCH_V74F_PATCH_BLOB_SHA",
+                  "STATE_SHA_MISMATCH_LOOKUP_BLOB_SHA",
+                  "TRIGGER_BUILDER_BLOB_MISMATCH",
+                  "WORKFLOW_SHA_MISMATCH_EXPECTED_BASELINE",
+                  "WORKFLOW_SHA_MISMATCH_EXPECTED_FROZEN_BUILDER",
+                  "WORKFLOW_SHA_MISMATCH_EXPECTED_MASTER_LOOKUP",
+                  "STATE_SHA_MISMATCH_APPROVED_HTML_BLOB",
+                  "STATE_SHA_MISMATCH_MASTER_DICT_BLOB",
+                  "SOURCE_BUILDER_COMMIT_NOT_FOUND",
+                  "SOURCE_SHA_BUILDER_COMMIT_MISMATCH",
+                  "TEMP_TREE_DEPTH_INVALID",
+                  "SOURCE_FILE_METADATA_INVALID_STATE_JSON",
+                  "SOURCE_BLOB_METADATA_MISMATCH_STATE_JSON",
+                  "SOURCE_BLOB_BASE64_INVALID_STATE_JSON",
+                  "SOURCE_BLOB_SHA_MISMATCH_STATE_JSON",
+                  "SOURCE_FILE_METADATA_INVALID_BASELINE_HTML",
+                  "SOURCE_BLOB_METADATA_MISMATCH_BASELINE_HTML",
+                  "SOURCE_BLOB_BASE64_INVALID_BASELINE_HTML",
+                  "SOURCE_BLOB_SHA_MISMATCH_BASELINE_HTML",
+                  "SOURCE_FILE_METADATA_INVALID_FROZEN_BUILDER",
+                  "SOURCE_BLOB_METADATA_MISMATCH_FROZEN_BUILDER",
+                  "SOURCE_BLOB_BASE64_INVALID_FROZEN_BUILDER",
+                  "SOURCE_BLOB_SHA_MISMATCH_FROZEN_BUILDER",
+                  "SOURCE_FILE_METADATA_INVALID_MASTER_LOOKUP",
+                  "SOURCE_BLOB_METADATA_MISMATCH_MASTER_LOOKUP",
+                  "SOURCE_BLOB_BASE64_INVALID_MASTER_LOOKUP",
+                  "SOURCE_BLOB_SHA_MISMATCH_MASTER_LOOKUP",
+                  "SOURCE_FILE_METADATA_INVALID_PATCH_V74F",
+                  "SOURCE_BLOB_METADATA_MISMATCH_PATCH_V74F",
+                  "SOURCE_BLOB_BASE64_INVALID_PATCH_V74F",
+                  "SOURCE_BLOB_SHA_MISMATCH_PATCH_V74F",
+              }
+              if safe_code not in safe_allowlist:
+                  safe_code = "SAFE_FAILURE"
               print("ERR_" + safe_code)
               raise SystemExit(1)
           PY
