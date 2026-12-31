@@ -785,7 +785,12 @@ jobs:
                                                           if (rule.selectorText && rule.style && rule.style.display === 'none') {
                                                               try {
                                                                   if (detail.matches(rule.selectorText)) {
-                                                                      return rule.selectorText.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase().slice(0, 96);
+                                                                      const owner = rule.parentStyleSheet ? rule.parentStyleSheet.ownerNode : null;
+                                                                      return {
+                                                                          selector: rule.selectorText.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase().slice(0, 96),
+                                                                          ownerId: owner && owner.id ? owner.id.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase().slice(0, 64) : 'NO_ID',
+                                                                          ownerTag: owner && owner.tagName ? owner.tagName.toUpperCase() : 'NO_OWNER'
+                                                                      };
                                                                   }
                                                               } catch (_) {}
                                                           }
@@ -829,9 +834,19 @@ jobs:
                                               for code, failed in diag_codes:
                                                   if failed:
                                                       print(code)
-                                              rule_code = detail_diag.get("matchingDisplayRule")
-                                              if isinstance(rule_code, str) and re.fullmatch(r"[A-Z0-9_]{1,96}", rule_code) and rule_code not in {"RULE_NONE","RULE_NO_DETAIL"}:
-                                                  print("DETAIL_CSS_RULE_" + rule_code)
+                                              rule_info = detail_diag.get("matchingDisplayRule")
+                                              if isinstance(rule_info, dict):
+                                                  rule_code = rule_info.get("selector")
+                                                  owner_id = rule_info.get("ownerId")
+                                                  owner_tag = rule_info.get("ownerTag")
+                                                  if isinstance(rule_code, str) and re.fullmatch(r"[A-Z0-9_]{1,96}", rule_code):
+                                                      print("DETAIL_CSS_RULE_" + rule_code)
+                                                  if isinstance(owner_id, str) and re.fullmatch(r"[A-Z0-9_]{1,64}", owner_id):
+                                                      print("DETAIL_CSS_OWNER_" + owner_id)
+                                                  if owner_tag in {"STYLE","LINK"}:
+                                                      print("DETAIL_CSS_OWNER_TAG_" + owner_tag)
+                                              elif isinstance(rule_info, str) and re.fullmatch(r"[A-Z0-9_]{1,96}", rule_info):
+                                                  print("DETAIL_CSS_RULE_" + rule_info)
                                           if page_errors:
                                               for error_type, error_line, error_column, error_identifier in page_errors:
                                                   print("PAGE_ERR_" + error_type + "_LINE_" + str(error_line) +
