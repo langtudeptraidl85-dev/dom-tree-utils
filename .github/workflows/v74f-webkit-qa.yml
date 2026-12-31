@@ -372,63 +372,80 @@ jobs:
                                          cwd=str(root_tmp), stdout=subprocess.PIPE,
                                          stderr=subprocess.PIPE, text=True, check=False)
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
-                      # Re-run only for a safe exception class + final builder line; suppress all child output.
-                      diagnostic_code = (
-                          "import contextlib,io,re,runpy,sys,traceback\n"
-                          "path=sys.argv[1]; args=sys.argv[2:]\n"
-                          "kind='NoException'; lineno=0; offset=0; guard_code=''\\n"
-                          "try:\\n"
-                          " with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):\\n"
-                          "  try:\\n"
-                          "   ns=runpy.run_path(path,run_name='v74f_gate2_diagnostic')\\n"
-                          "   ns['main'](args)\\n"
-                          "  except BaseException as exc:\\n"
-                          "   kind=type(exc).__name__\\n"
-                          "   candidate=str(exc)\\n"
-                          "   if re.fullmatch(r'ERR_GATE2_GUARD_[A-Z0-9_]{1,48}',candidate): guard_code=candidate\\n"
-                          "   syntax=exc if isinstance(exc,SyntaxError) else getattr(exc,'exc_value',None)\\n"
-                          "   if isinstance(syntax,SyntaxError):\\n"
-                          "    lineno=int(getattr(syntax,'lineno',0) or 0)\\n"
-                          "    offset=int(getattr(syntax,'offset',0) or 0)\\n"
-                          "   else:\\n"
-                          "    frames=traceback.extract_tb(exc.__traceback__)\\n"
-                          "    hits=[frame.lineno for frame in frames if frame.filename.replace('\\\\','/').rsplit('/',1)[-1]=='patch_v74f.py']\\n"
-                          "    lineno=hits[-1] if hits else 0\\n"
-                          "except BaseException as exc:\\n"
-                          " kind=type(exc).__name__\\n"
-                          " syntax=exc if isinstance(exc,SyntaxError) else getattr(exc,'exc_value',None)\\n"
-                          " if isinstance(syntax,SyntaxError):\\n"
-                          "  lineno=int(getattr(syntax,'lineno',0) or 0)\\n"
-                          "  offset=int(getattr(syntax,'offset',0) or 0)\\n"
-                          "print(kind,lineno,offset,guard_code or '-')\\n"
-                      )
-                      diagnostic_output = root_tmp / "diagnostic-only.html"
-                      diagnostic_report = root_tmp / "diagnostic-only.json"
-                      diagnostic = subprocess.run(
-                          [sys.executable, "-c", diagnostic_code, str(patch_path)] +
-                          common[2:] + ["--check", "--output", str(diagnostic_output),
-                                        "--report", str(diagnostic_report)],
-                          check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                          text=True, errors="replace")
-                      fields = diagnostic.stdout.strip().split()
-                      if (len(fields) == 4 and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", fields[0])
-                              and all(value.isdigit() for value in fields[1:3])
-                              and (fields[3] == "-" or re.fullmatch(r"ERR_GATE2_GUARD_[A-Z0-9_]{1,48}", fields[3]))):
-                          safe_line = fields[1] if int(fields[1]) > 0 else "NA"
-                          safe_offset = fields[2] if int(fields[2]) > 0 else "NA"
-                          if fields[3] != "-":
-                              print(fields[3])
-                              gate2_code = fields[3]
+                      # Compile the generated diagnostic source before launching its subprocess.
+                      gate2_code = "ERR_GATE2_DIAGNOSTIC_FAILURE"
+                      try:
+                          diagnostic_code = """import contextlib, io, re, runpy, sys, traceback
+path = sys.argv[1]
+args = sys.argv[2:]
+kind = "NoException"
+lineno = 0
+offset = 0
+guard_code = ""
+try:
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        try:
+            ns = runpy.run_path(path, run_name="v74f_gate2_diagnostic")
+            ns["main"](args)
+        except BaseException as exc:
+            kind = type(exc).__name__
+            candidate = str(exc)
+            if re.fullmatch(r"ERR_GATE2_GUARD_[A-Z0-9_]{1,48}", candidate):
+                guard_code = candidate
+            syntax = exc if isinstance(exc, SyntaxError) else getattr(exc, "exc_value", None)
+            if isinstance(syntax, SyntaxError):
+                lineno = int(getattr(syntax, "lineno", 0) or 0)
+                offset = int(getattr(syntax, "offset", 0) or 0)
+            else:
+                frames = traceback.extract_tb(exc.__traceback__)
+                hits = [frame.lineno for frame in frames if frame.filename.replace("\\\\", "/").rsplit("/", 1)[-1] == "patch_v74f.py"]
+                lineno = hits[-1] if hits else 0
+except BaseException as exc:
+    kind = type(exc).__name__
+    syntax = exc if isinstance(exc, SyntaxError) else getattr(exc, "exc_value", None)
+    if isinstance(syntax, SyntaxError):
+        lineno = int(getattr(syntax, "lineno", 0) or 0)
+        offset = int(getattr(syntax, "offset", 0) or 0)
+print(kind, lineno, offset, guard_code or "-")
+"""
+                          import ast
+                          ast.parse(diagnostic_code, filename="<gate2-diagnostic>")
+                          compile(diagnostic_code, "<gate2-diagnostic>", "exec")
+                          diagnostic_output = root_tmp / "diagnostic-only.html"
+                          diagnostic_report = root_tmp / "diagnostic-only.json"
+                          diagnostic = subprocess.run(
+                              [sys.executable, "-c", diagnostic_code, str(patch_path)] +
+                              common[2:] + ["--check", "--output", str(diagnostic_output),
+                                            "--report", str(diagnostic_report)],
+                              check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              text=True, errors="replace")
+                          fields = diagnostic.stdout.strip().split()
+                          if (len(fields) == 4 and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", fields[0])
+                                  and all(value.isdigit() for value in fields[1:3])
+                                  and (fields[3] == "-" or re.fullmatch(r"ERR_GATE2_GUARD_[A-Z0-9_]{1,48}", fields[3]))):
+                              if fields[3] != "-":
+                                  gate2_code = fields[3]
+                                  print(gate2_code)
+                              else:
+                                  gate2_code = "ERR_GATE2_EXCEPTION"
+                                  safe_line = fields[1] if int(fields[1]) > 0 else "NA"
+                                  safe_offset = fields[2] if int(fields[2]) > 0 else "NA"
+                                  print("ERR_GATE2_EXCEPTION type=" + fields[0] + " lineno=" + safe_line + " offset=" + safe_offset)
                           else:
-                              print("ERR_GATE2_EXCEPTION type=" + fields[0] + " lineno=" + safe_line + " offset=" + safe_offset)
-                              gate2_code = "ERR_GATE2_EXCEPTION"
-                      else:
-                          print("ERR_GATE2_EXCEPTION type=DiagnosticFailure lineno=NA offset=NA")
+                              print("ERR_GATE2_DIAGNOSTIC_FAILURE")
+                      except BaseException:
                           gate2_code = "ERR_GATE2_DIAGNOSTIC_FAILURE"
-                      gate2_report = Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json"
-                      gate2_report.write_text(json.dumps({"gate":"GATE2","status":"FAIL",
-                          "diagnostic_code":gate2_code}, ensure_ascii=True, separators=(",",":")) + "\\n",
-                          encoding="utf-8")
+                          print("ERR_GATE2_DIAGNOSTIC_FAILURE")
+                      finally:
+                          gate2_report = Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json"
+                          safe_gate2_code = gate2_code if (
+                              gate2_code in {"ERR_GATE2_EXCEPTION", "ERR_GATE2_DIAGNOSTIC_FAILURE"}
+                              or re.fullmatch(r"ERR_GATE2_GUARD_[A-Z0-9_]{1,48}", gate2_code)
+                          ) else "ERR_GATE2_DIAGNOSTIC_FAILURE"
+                          gate2_report.write_text(
+                              json.dumps({"gate":"GATE2","status":"FAIL","diagnostic_code":safe_gate2_code},
+                                         ensure_ascii=True, separators=(",",":")) + "\n",
+                              encoding="utf-8")
                       raise SystemExit(1)
                   try:
                       audit = json.loads(check_report.read_text(encoding="utf-8"))
@@ -743,51 +760,77 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish latest Gate 2 report to fixed GitHub Issue
+      - name: Publish latest Gate 2 report to fixed GitHub Issue #1 and verify HTTP response
         if: always()
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: \${{ github.repository }}
+          RUN_ID: \${{ github.run_id }}
+          TARGET_SHA: \${{ steps.resolve-target.outputs.target_sha }}
         run: |
-          set +e
+          set -euo pipefail
           python - <<'PY'
-          import json, os, re
+          import json, os, urllib.error, urllib.request
           from pathlib import Path
+          report_path = Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json"
+          allowed = {"PASS", "WARN", "FAIL", "BLOCKED"}
+          if report_path.is_file():
+              try:
+                  source = json.loads(report_path.read_text(encoding="utf-8"))
+                  status = source.get("status", "BLOCKED")
+                  code = source.get("diagnostic_code", "ERR_REPORT_INVALID")
+                  if status not in allowed:
+                      status = "BLOCKED"
+                  if not isinstance(code, str) or not (
+                      code in {"NONE", "ERR_GATE2_EXCEPTION", "ERR_GATE2_DIAGNOSTIC_FAILURE",
+                               "GATE2_REPORT_NOT_EMITTED", "GATE2_REPORT_JSON_INVALID"}
+                      or (code.startswith("ERR_GATE2_GUARD_")
+                          and len(code) <= 64
+                          and all(ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" for ch in code))
+                  ):
+                      code = "ERR_REPORT_INVALID"
+              except Exception:
+                  status, code = "BLOCKED", "GATE2_REPORT_JSON_INVALID"
+          else:
+              status, code = "BLOCKED", "GATE2_REPORT_NOT_EMITTED"
+          body = json.dumps({
+              "gate": "GATE2",
+              "status": status,
+              "diagnostic_code": code,
+              "run_id": os.environ["RUN_ID"],
+              "target_sha": os.environ["TARGET_SHA"]
+          }, ensure_ascii=True, separators=(",", ":"))
+          if os.environ["GITHUB_REPOSITORY"] != "langtudeptraidl85-dev/dom-tree-utils":
+              print("ERR_ISSUE_UPDATE_REPOSITORY_GUARD")
+              raise SystemExit(1)
+          request = urllib.request.Request(
+              "https://api.github.com/repos/langtudeptraidl85-dev/dom-tree-utils/issues/1",
+              data=json.dumps({"body": body}).encode("utf-8"),
+              headers={
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                  "Accept": "application/vnd.github+json",
+                  "Content-Type": "application/json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "v74f-zero-leak-report"
+              },
+              method="PATCH"
+          )
           try:
-              report_path = Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json"
-              if report_path.is_file():
-                  raw = report_path.read_text(encoding="utf-8").strip()
-                  try:
-                      report = json.loads(raw)
-                  except Exception:
-                      report = {"gate":"GATE2","status":"REPORT_INVALID","diagnostic_code":"GATE2_REPORT_JSON_INVALID"}
-              else:
-                  report = {"gate":"GATE2","status":"BLOCKED","diagnostic_code":"GATE2_REPORT_NOT_EMITTED","report_origin":"FINAL_FALLBACK"}
-              status = report.get("status","BLOCKED")
-              if status not in ("PASS","WARN","FAIL","BLOCKED"):
-                  status = "BLOCKED"
-              report = {"gate":"GATE2","status":status,
-                        "diagnostic_code":report.get("diagnostic_code","ERR_REPORT_INVALID")}
-
-              report_path.write_text(json.dumps(report, ensure_ascii=True, separators=(",", ":")) + "\n", encoding="utf-8")
-              print("V74F_REPORT_PREPARED")
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  status_code = response.status
+                  payload = json.loads(response.read().decode("utf-8"))
+          except urllib.error.HTTPError as exc:
+              print("ERR_ISSUE_UPDATE_HTTP_" + str(exc.code))
+              raise SystemExit(1)
           except Exception:
-              print("ERR_REPORT_PREPARE")
+              print("ERR_ISSUE_UPDATE_FAILED")
+              raise SystemExit(1)
+          if status_code != 200 or payload.get("number") != 1 or payload.get("body") != body:
+              print("ERR_ISSUE_UPDATE_RESPONSE_MISMATCH")
+              raise SystemExit(1)
+          print("V74F_ISSUE_1_HTTP_200_BODY_VERIFIED")
           PY
-          title='[Zero-Leak Diagnostic] Latest Gate 2 Report'
-          report="$RUNNER_TEMP/v74f-quick-zero-leak.json"
-          if [ ! -s "$report" ]; then
-            printf '%s\n' '{"gate":"GATE2","status":"BLOCKED","diagnostic_code":"GATE2_REPORT_NOT_EMITTED","report_origin":"SHELL_FINAL_FALLBACK"}' > "$report"
-          fi
-          if [ -s "$report" ] && command -v gh >/dev/null 2>&1; then
-            issue="$(gh issue list --state all --limit 100 --json number,title --jq '.[] | select(.title == "[Zero-Leak Diagnostic] Latest Gate 2 Report") | .number' 2>/dev/null | head -n 1)"
-            if [ -z "$issue" ]; then
-              gh issue create --title "$title" --body-file "$report" >/dev/null 2>&1 || true
-            else
-              gh issue edit "$issue" --body-file "$report" >/dev/null 2>&1 || true
-            fi
-          fi
-          exit 0
 
       - name: Remove all private temporary files
         if: always()
