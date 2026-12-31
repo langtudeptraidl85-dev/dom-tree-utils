@@ -309,10 +309,13 @@ def main() -> int:
     temp = Path(tempfile.mkdtemp(prefix="v74f-release-"))
     try:
         print("V74F_STAGE_PRIVATE_STATE")
-        branch_data = api_json("GET", f"/repos/{OWNER}/{PRIVATE_REPO}/branches/{urllib.parse.quote(PRIVATE_BRANCH, safe='')}", source_token)
-        branch_head = branch_data.get("commit", {}).get("sha", "")
-        if not re.fullmatch(r"[0-9a-f]{40}", branch_head):
-            raise SafeFailure("PRIVATE_BRANCH_HEAD_INVALID")
+        target_sha = os.environ.get("TARGET_SHA", "").strip()
+        if not re.fullmatch(r"[0-9a-f]{40}", target_sha):
+            raise SafeFailure("TARGET_SHA_INVALID")
+        target_commit = api_json("GET", f"/repos/{OWNER}/{PRIVATE_REPO}/commits/{target_sha}", source_token)
+        if target_commit.get("sha") != target_sha:
+            raise SafeFailure("TARGET_SHA_COMMIT_MISMATCH")
+        branch_head = target_sha
         state_bytes, _ = fetch_private_file(STATE_PATH, branch_head, source_token)
         try:
             state = json.loads(state_bytes.decode("utf-8"))
