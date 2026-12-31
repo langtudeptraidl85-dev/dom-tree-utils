@@ -231,28 +231,37 @@ jobs:
                       raise SystemExit(1)
                   print("V74F_V74E_REBUILD_PASS")
 
-                  try:
-                      compile_result = subprocess.run(
-                          [sys.executable, "-m", "py_compile", str(patch_path)],
-                          check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                  compile_probe = (
+                      "import pathlib,sys; "
+                      "p=pathlib.Path(sys.argv[1]); "
+                      "src=p.read_text(encoding='utf-8'); "
+                      "compile(src, '<private-builder>', 'exec')"
+                  )
+                  probe = subprocess.run(
+                      [sys.executable, "-c",
+                       "import pathlib,sys; p=pathlib.Path(sys.argv[1]); "
+                       "src=p.read_text(encoding='utf-8'); "
+                       "compile(src, '<private-builder>', 'exec')",
+                       str(patch_path)],
+                      check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                      text=True, errors="replace")
+                  if probe.returncode != 0:
+                      # Re-run under a tiny handler to emit only SyntaxError metadata.
+                      safe_probe = (
+                          "import pathlib,sys; "
+                          "src=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'); "
+                          "exec('try:\\n compile(src, \\\"<private-builder>\\\", \\\"exec\\\")"
+                          "\\nexcept SyntaxError as e:\\n print(type(e).__name__, e.lineno, e.offset)')"
+                      )
+                      meta = subprocess.run(
+                          [sys.executable, "-c", safe_probe, str(patch_path)],
+                          check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                           text=True, errors="replace")
-                      if compile_result.returncode != 0:
-                          # Emit only exception class and numeric location; never paths or source text.
-                          safe_type = "SyntaxError"
-                          safe_line = "NA"
-                          safe_offset = "NA"
-                          match = re.search(r"(?m)^  File \"<[^>]*>\", line (\\d+)", compile_result.stderr)
-                          if match:
-                              safe_line = match.group(1)
-                          match = re.search(r"(?m)^SyntaxError:", compile_result.stderr)
-                          if match:
-                              safe_type = "SyntaxError"
-                          print("ERR_PY_COMPILE type=" + safe_type + " lineno=" + safe_line + " offset=" + safe_offset)
-                          raise SystemExit(1)
-                  except SystemExit:
-                      raise
-                  except Exception as exc:
-                      print("ERR_PY_COMPILE type=" + type(exc).__name__ + " lineno=NA offset=NA")
+                      fields = meta.stdout.strip().split()
+                      if len(fields) == 3 and fields[0] == "SyntaxError" and all(x.isdigit() for x in fields[1:]):
+                          print("ERR_PY_COMPILE type=SyntaxError lineno=" + fields[1] + " offset=" + fields[2])
+                      else:
+                          print("ERR_PY_COMPILE type=CompileFailure lineno=NA offset=NA")
                       raise SystemExit(1)
                   print("V74F_PY_COMPILE_PASS")
 
