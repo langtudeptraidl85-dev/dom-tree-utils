@@ -472,7 +472,15 @@ jobs:
                                       if page.locator(selector).count() == 0:
                                           print("ERR_G4_SELECTOR_MISSING orientation=" + label + " selector=" + selector_id)
                                           raise SystemExit(1)
-                                  # Exercise each full-area panel route; preserve the exact timed-out action ID.
+                                  def click_back(selector):
+                      target = page.locator(selector)
+                      if target.count() != 1:
+                          raise RuntimeError("BACK_SELECTOR_COUNT")
+                      if not target.is_visible():
+                          raise RuntimeError("BACK_NOT_VISIBLE")
+                      target.click()
+
+                  # Exercise each full-area panel route; preserve the exact timed-out action ID.
                                   active_action = "intel_open"
                                   try:
                                       active_action = "intel_open"
@@ -480,13 +488,13 @@ jobs:
                                       if not page.locator("#v74fIntelPanel").is_visible():
                                           raise RuntimeError("INTEL_ROUTE")
                                       active_action = "intel_back"
-                                      page.get_by_role("button", name="← Quay lại").first.click()
+                                      click_back("#v74fIntelPanel [data-back]")
                                       active_action = "pro_open"
                                       page.locator("#proDrawerButton").click()
                                       if not page.locator("#v74fTierPanel").is_visible():
                                           raise RuntimeError("PRO_ROUTE")
                                       active_action = "pro_back"
-                                      page.get_by_role("button", name="← Quay lại").first.click()
+                                      click_back("#v74fTierPanel [data-back]")
                                       active_action = "search_open"
                                       page.locator("#globalSearchButton").click()
                                       if not page.locator("#v74fSearchPanel").is_visible():
@@ -494,13 +502,13 @@ jobs:
                                       if page.locator("#offlineDataPanel").count() and not page.locator("#offlineDataPanel").is_visible():
                                           raise RuntimeError("SEARCH_CONTENT")
                                       active_action = "search_back"
-                                      page.get_by_role("button", name="← Quay lại").first.click()
+                                      click_back("#v74fSearchPanel [data-back]")
                                       active_action = "detail_open"
                                       page.evaluate("window.__V74F_VIEW_CONTROLLER__.open('detail')")
                                       if not page.locator("#detailPanel").is_visible() or page.locator("#workspacePanel").is_visible():
                                           raise RuntimeError("DETAIL_ROUTE")
                                       active_action = "detail_back"
-                                      page.get_by_role("button", name="← Quay lại").first.click()
+                                      click_back("#detailPanel [data-back]")
                                   except PlaywrightTimeoutError:
                                       print("ERR_G4_ACTION_TIMEOUT orientation=" + label + " action=" + active_action)
                                       raise SystemExit(1)
