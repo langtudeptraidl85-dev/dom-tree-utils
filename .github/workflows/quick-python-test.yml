@@ -522,7 +522,7 @@ jobs:
                   print("GATE 2 PATCH_GUARDS_63 PASS")
                   safe_detail = safe_header_nav_detail(intermediate_path)
                   print("GATE2_DOM_COUNTS " + json.dumps(safe_detail, separators=(",",":")))
-                  openfile_structure = safe_openfile_structure(patch_path, intermediate_path)
+                  openfile_structure = safe_openfile_structure(patch_path, intermediate_path, baseline_path, lookup_path)
                   print("GATE2_OPENFILE_STRUCTURE " + ",".join(openfile_structure["tokens"]))
                   safe_report = {"gate":"GATE2","status":"PASS","guards":len(guards),
                                  "v74e_intermediate_rebuilt":True,"zero_leak":"PASS",
@@ -600,7 +600,7 @@ jobs:
                   "report_origin": "PYTHON_EXCEPTION_HANDLER"
               }
               report_path = Path(os.environ.get("RUNNER_TEMP", ".")) / "v74f-quick-zero-leak.json"
-              report_path.write_text(json.dumps(report, ensure_ascii=True, separators=(",", ":")) + "\\n", encoding="utf-8")
+              report_path.write_text(json.dumps(report, ensure_ascii=True, separators=(",", ":")) + "\n", encoding="utf-8")
               print("PREFLIGHT FAIL " + exception_type
                     + " lineno=" + (str(lineno) if lineno is not None else "null")
                     + " offset=" + (str(offset) if offset is not None else "null"))
