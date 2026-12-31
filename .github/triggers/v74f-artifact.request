@@ -1,8 +1,8 @@
-request_id=OWNER-20270101-V74F-RUN146-ROOT-TO-LEAF-FULL-JOURNEY
-purpose=verify-audited-builder-and-full-synthetic-user-journey-on-portrait-and-landscape
+request_id=OWNER-20270101-V74F-SEARCH-DIAGNOSTIC-BOTH-VIEWPORTS
+purpose=zero-leak-fixed-search-focus-diagnostic-portrait-390x844-landscape-844x390
 created_at=2027-01-01
-nonce=V74F-RUN146-390x844-844x390-FULL-JOURNEY
+nonce=V74F-SEARCH-DIAG-1798757461446
 target_sha=84d6dafaedeb4e67fcb2184cc73bc07d80a45554
 TARGET_SHA=84d6dafaedeb4e67fcb2184cc73bc07d80a45554
 V74F_PRIVATE_BUILDER_BLOB=73eb5c85457481f9d0ccfb9dd4a02d73186fd6bb
-RUN=V74F_RUN146_FULL_USER_JOURNEY
+RUN=V74F_SEARCH_DIAGNOSTIC_BOTH_VIEWPORTS
