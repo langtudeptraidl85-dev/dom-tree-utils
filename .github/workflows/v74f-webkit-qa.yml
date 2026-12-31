@@ -595,15 +595,21 @@ jobs:
                                               }
                                               return {ok: true, auditErrors: []};
                                           }""")
-                                          if (!roundtrip || roundtrip.ok !== true) {
-                                              const allowed = new Set(['ERR_G4_CODEC_MISSING','ERR_G4_PARSE_BEFORE','ERR_G4_PARSE_EDITED','ERR_G4_SERIALIZE','ERR_G4_STRUCTURAL_DIFF','ERR_G4_AUDIT_INVALID']);
-                                              const code = roundtrip && allowed.has(roundtrip.code) ? roundtrip.code : 'ERR_G4_AUDIT_INVALID';
-                                              console.log(code);
-                                              const codes = Array.isArray(roundtrip && roundtrip.auditErrors) ? roundtrip.auditErrors : [];
-                                              if (codes.length) console.log('G4_AUDIT_ERROR_CODES=' + codes.join(','));
-                                              throw new Error(code);
-                                          }
-                                          console.log("V74F_G4_XML_ROUNDTRIP_PASS");
+                                          if not isinstance(roundtrip, dict) or roundtrip.get("ok") is not True:
+                                              allowed = {"ERR_G4_CODEC_MISSING","ERR_G4_PARSE_BEFORE","ERR_G4_PARSE_EDITED","ERR_G4_SERIALIZE","ERR_G4_STRUCTURAL_DIFF","ERR_G4_AUDIT_INVALID"}
+                                              code = roundtrip.get("code") if isinstance(roundtrip, dict) else ""
+                                              if code not in allowed:
+                                                  code = "ERR_G4_AUDIT_INVALID"
+                                              print(code)
+                                              codes = roundtrip.get("auditErrors", []) if isinstance(roundtrip, dict) else []
+                                              safe_codes = [item for item in codes if isinstance(item, str) and re.fullmatch(r"[A-Z0-9_]{1,64}", item)]
+                                              if safe_codes:
+                                                  print("G4_AUDIT_ERROR_CODES=" + ",".join(safe_codes[:20]))
+                                              raise SystemExit(1)
+                                          print("V74F_G4_XML_ROUNDTRIP_PASS")
+                                      except Exception:
+                                          print("ERR_G4_AUDIT_INVALID")
+                                          raise SystemExit(1)
                                   for selector_id, selector in selector_ids:
                                       if page.locator(selector).count() == 0:
                                           print("ERR_G4_SELECTOR_MISSING orientation=" + label + " selector=" + selector_id)
