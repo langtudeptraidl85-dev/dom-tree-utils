@@ -594,6 +594,7 @@ jobs:
                                       ("detail_panel", "#detailPanel"))
                       with sync_playwright() as p:
                           browser = p.webkit.launch()
+                          search_focus_failures = []
                           for label, viewport in (("portrait", {"width":390,"height":844}),
                                                   ("landscape", {"width":844,"height":390})):
                               active_action = "navigation"
@@ -853,16 +854,26 @@ jobs:
                                       page.keyboard.type("7", delay=70)
                                       page.wait_for_timeout(220)
                                       first_focus = page.evaluate("() => document.activeElement === document.querySelector('#globalSearchInput')")
+                                      if not first_focus:
+                                          raise RuntimeError("SEARCH_FOCUS_LOST")
                                       page.keyboard.type("0", delay=70)
                                       page.wait_for_timeout(260)
                                       second_focus = page.evaluate("""() => {
                                           const input=document.querySelector('#globalSearchInput');
-                                          return !!input&&document.activeElement===input&&input.value==='70'&&
-                                              !document.querySelector('#workspacePanel').hidden;
+                                          const workspace=document.querySelector('#workspacePanel');
+                                          return {
+                                              focused:!!input&&document.activeElement===input,
+                                              valueMatches:!!input&&input.value==='70',
+                                              workspaceVisible:!!workspace&&!workspace.hidden
+                                          };
                                       }""")
-                                      page.wait_for_function("() => document.querySelectorAll('#globalSearchResults button').length > 0", timeout=6000)
-                                      if not first_focus or not second_focus:
+                                      if not second_focus["focused"]:
                                           raise RuntimeError("SEARCH_FOCUS_LOST")
+                                      if not second_focus["valueMatches"]:
+                                          raise RuntimeError("SEARCH_INPUT_VALUE_MISMATCH")
+                                      if not second_focus["workspaceVisible"]:
+                                          raise RuntimeError("SEARCH_ROUTE")
+                                      page.wait_for_function("() => document.querySelectorAll('#globalSearchResults button').length > 0", timeout=6000)
                                       click_back("#v74fSearchPanel [data-back]")
 
                                       active_action = "faction_scope_status"
@@ -986,6 +997,13 @@ jobs:
                                       print("ERR_G4_ACTION_TIMEOUT orientation=" + label + " action=" + active_action)
                                       raise SystemExit(1)
                                   except Exception as exc:
+                                      safe_search_codes = {"SEARCH_ROUTE","SEARCH_INPUT_HIDDEN","SEARCH_FOCUS_LOST","SEARCH_INPUT_VALUE_MISMATCH"}
+                                      detail = exc.args[0] if isinstance(exc, RuntimeError) and exc.args else ""
+                                      if active_action == "search_focus" and detail in safe_search_codes:
+                                          search_focus_failures.append((label, detail))
+                                          print("ERR_G4_SEARCH_FOCUS_DIAGNOSTIC orientation=" + label + " code=" + detail)
+                                          page.close()
+                                          continue
                                       safe_type = type(exc).__name__
                                       if safe_type not in {"Error","TimeoutError","RuntimeError","AssertionError","ValueError","TypeError","OSError"}:
                                           safe_type = "OtherError"
@@ -1128,6 +1146,11 @@ jobs:
                                       safe_type = "OtherError"
                                   print(code + " exception=" + safe_type + " action=" + active_action)
                                   raise SystemExit(1)
+                          if search_focus_failures:
+                              for failed_orientation, failed_code in search_focus_failures:
+                                  print("ERR_G4_SEARCH_FOCUS_SUMMARY orientation=" + failed_orientation + " code=" + failed_code)
+                              browser.close()
+                              raise SystemExit(1)
                           browser.close()
                       loopback_server.shutdown()
                       loopback_server.server_close()
