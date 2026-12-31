@@ -778,6 +778,28 @@ jobs:
                                               mainDisplayNone: !!document.querySelector('body>main') && getComputedStyle(document.querySelector('body>main')).display === 'none',
                                               ancestorDisplayNone: !!detail && !!detail.parentElement && getComputedStyle(detail.parentElement).display === 'none',
                                               hiddenAttribute: !!detail && detail.hasAttribute('hidden'),
+                                              matchingDisplayRule: (() => {
+                                                  if (!detail) return 'RULE_NO_DETAIL';
+                                                  const visit = rules => {
+                                                      for (const rule of Array.from(rules || [])) {
+                                                          if (rule.selectorText && rule.style && rule.style.display === 'none') {
+                                                              try { if (detail.matches(rule.selectorText)) return 'RULE_MATCHED'; } catch (_) {}
+                                                          }
+                                                          if (rule.cssRules) {
+                                                              const nested = visit(rule.cssRules);
+                                                              if (nested !== 'RULE_NONE') return nested;
+                                                          }
+                                                      }
+                                                      return 'RULE_NONE';
+                                                  };
+                                                  for (const sheet of Array.from(document.styleSheets || [])) {
+                                                      try {
+                                                          const result = visit(sheet.cssRules);
+                                                          if (result !== 'RULE_NONE') return result;
+                                                      } catch (_) {}
+                                                  }
+                                                  return 'RULE_NONE';
+                                              })(),
                                               zeroRect: !rect || rect.width <= 0 || rect.height <= 0
                                           };
                                       }""")
@@ -797,6 +819,8 @@ jobs:
                                                   ("DETAIL_MAIN_DISPLAY_NONE", detail_diag.get("mainDisplayNone") is True),
                                                   ("DETAIL_ANCESTOR_DISPLAY_NONE", detail_diag.get("ancestorDisplayNone") is True),
                                                   ("DETAIL_HIDDEN_ATTRIBUTE", detail_diag.get("hiddenAttribute") is True),
+                                                  ("DETAIL_CSS_RULE_MATCHED", detail_diag.get("matchingDisplayRule") == "RULE_MATCHED"),
+                                                  ("DETAIL_DISPLAY_NONE_NO_RULE", detail_diag.get("matchingDisplayRule") == "RULE_NONE"),
                                                   ("DETAIL_ZERO_RECT", detail_diag.get("zeroRect") is True)
                                               )
                                               for code, failed in diag_codes:
