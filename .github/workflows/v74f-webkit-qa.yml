@@ -592,6 +592,39 @@ jobs:
                                               print("PAGE_ERR_NONE")
                                           print("ERR_G4_CODEC_MISSING")
                                           raise SystemExit(1)
+                                      else:
+                                          method_diagnostics = page.evaluate("""() => {
+                                              const flag = new URLSearchParams(location.search).has('v74f_qa=1') ? 'FLAG_OK' : 'FLAG_MISSING';
+                                              const codec = window.__V74F_QA_CODEC__;
+                                              const names = ['parseSave','serializeSave','structuralRoundTrip','audit'];
+                                              const codes = {
+                                                  parseSave:'MISSING_PARSE_SAVE',
+                                                  serializeSave:'MISSING_SERIALIZE_SAVE',
+                                                  structuralRoundTrip:'MISSING_STRUCTURAL_ROUND_TRIP',
+                                                  audit:'MISSING_AUDIT'
+                                              };
+                                              return {
+                                                  flag,
+                                                  missing: names.filter(name => !codec || typeof codec[name] !== 'function').map(name => codes[name])
+                                              };
+                                          }""")
+                                          missing = method_diagnostics.get("missing", []) if isinstance(method_diagnostics, dict) else []
+                                          allowed_missing = {"MISSING_PARSE_SAVE","MISSING_SERIALIZE_SAVE",
+                                                             "MISSING_STRUCTURAL_ROUND_TRIP","MISSING_AUDIT"}
+                                          safe_missing = [item for item in missing if item in allowed_missing]
+                                          if safe_missing:
+                                              flag = method_diagnostics.get("flag")
+                                              print(flag if flag in {"FLAG_OK","FLAG_MISSING"} else "FLAG_MISSING")
+                                              for item in safe_missing:
+                                                  print(item)
+                                              if page_errors:
+                                                  for error_type, error_line, error_column in page_errors:
+                                                      print("PAGE_ERR_" + error_type + "_LINE_" + str(error_line) +
+                                                            "_COL_" + str(error_column))
+                                              else:
+                                                  print("PAGE_ERR_NONE")
+                                              print("ERR_G4_CODEC_MISSING")
+                                              raise SystemExit(1)
                                   if label == "portrait":
                                       try:
                                           roundtrip = page.evaluate("""() => {
