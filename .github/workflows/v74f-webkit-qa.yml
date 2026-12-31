@@ -556,9 +556,9 @@ jobs:
               raise SystemExit(1)
           PY
           python - <<'PY'
-          import ast
+          import ast, os
           from pathlib import Path
-          source = Path("$RUNNER_TEMP/v74f-webkit-main.py").read_text(encoding="utf-8")
+          source = (Path(os.environ["RUNNER_TEMP"]) / "v74f-webkit-main.py").read_text(encoding="utf-8")
           ast.parse(source, filename="v74f-webkit-main.py")
           print("V74F_WEBKIT_HARNESS_AST_PASS")
           PY
