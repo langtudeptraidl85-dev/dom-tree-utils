@@ -232,12 +232,12 @@ jobs:
                   print("V74F_V74E_REBUILD_PASS")
 
                   probe_code = (
-                      "import pathlib,sys\\n"
-                      "src=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')\\n"
-                      "try:\\n"
-                      " compile(src, '<private-builder>', 'exec')\\n"
-                      "except SyntaxError as e:\\n"
-                      " print(type(e).__name__, e.lineno, e.offset)\\n"
+                      "import pathlib,sys\n"
+                      "src=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')\n"
+                      "try:\n"
+                      " compile(src, '<private-builder>', 'exec')\n"
+                      "except SyntaxError as e:\n"
+                      " print(type(e).__name__, e.lineno, e.offset)\n"
                   )
                   probe = subprocess.run(
                       [sys.executable, "-c", probe_code, str(patch_path)],
@@ -498,7 +498,7 @@ jobs:
               report = {"gate":"GATE2","status":report.get("status","UNKNOWN"),
                         "diagnostic_code":report.get("diagnostic_code","ERR_REPORT_INVALID")}
 
-              report_path.write_text(json.dumps(report, ensure_ascii=True, separators=(",", ":")) + "\\n", encoding="utf-8")
+              report_path.write_text(json.dumps(report, ensure_ascii=True, separators=(",", ":")) + "\n", encoding="utf-8")
               print("V74F_REPORT_PREPARED")
           except Exception:
               print("ERR_REPORT_PREPARE")
