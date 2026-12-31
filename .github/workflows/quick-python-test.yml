@@ -658,13 +658,14 @@ jobs:
 
       - name: Publish latest Gate 2 report to fixed GitHub Issue
         if: always()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           report="${{ runner.temp }}/v74f-quick-zero-leak.json"
           if [ ! -s "$report" ]; then
-            printf '%s\n' '{"gate":2,"status":0,"diagnostic_code":0,"header_nav":{"html_bytes":0,"header_count":0,"nav_count":0}}' > "$report"
+            printf '%s\n' '{"gate":"GATE2","status":"BLOCKED","diagnostic_code":"GATE2_REPORT_NOT_EMITTED","report_origin":"FINAL_FALLBACK"}' > "$report"
           fi
           title='[Zero-Leak Diagnostic] Latest Gate 2 Report'
           issue="$(gh issue list --state all --limit 100 --json number,title --jq '.[] | select(.title == "[Zero-Leak Diagnostic] Latest Gate 2 Report") | .number' | head -n 1)"
