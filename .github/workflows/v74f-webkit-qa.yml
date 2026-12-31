@@ -545,23 +545,65 @@ jobs:
                                               const size = new TextEncoder().encode(seed).length;
                                               const xml = seed.replace('size="00000000"', 'size="' + String(size).padStart(8, '0') + '"');
                                               const codec = window.__V74F_QA_CODEC__;
-                                              if (!codec || typeof codec.parseSave !== 'function' || typeof codec.serializeSave !== 'function' || typeof codec.structuralRoundTrip !== 'function' || typeof codec.audit !== 'function') throw new Error('XML_CODEC_QA_BRIDGE_MISSING');
-                                              const loaded = codec.parseSave(xml);
-                                              if (!loaded || loaded.meta.index !== '1') throw new Error('XML_LOAD_FAILED');
+                                              const required = ['parseSave', 'serializeSave', 'structuralRoundTrip', 'audit'];
+                                              if (!codec || required.some(name => typeof codec[name] !== 'function')) {
+                                                  return {ok: false, code: 'ERR_G4_CODEC_MISSING', auditErrors: []};
+                                              }
+                                              let loaded;
+                                              try {
+                                                  loaded = codec.parseSave(xml);
+                                                  if (!loaded || !loaded.meta || loaded.meta.index !== '1') throw new Error('PARSE_RESULT_INVALID');
+                                              } catch (_) {
+                                                  return {ok: false, code: 'ERR_G4_PARSE_BEFORE', auditErrors: []};
+                                              }
                                               const editedXml = xml.replace('qa_probe="before"', 'qa_probe="edited"');
-                                              if (editedXml === xml) throw new Error('XML_EDIT_ANCHOR_MISSING');
-                                              const edited = codec.parseSave(editedXml);
-                                              const exported = codec.serializeSave(edited);
-                                              const report = codec.audit(edited, exported);
-                                              if (!exported.includes('qa_probe="edited"') || exported.includes('qa_probe="before"') || !codec.structuralRoundTrip(edited, exported) || report.valid !== true) throw new Error('XML_ROUNDTRIP_INVALID');
-                                              return {loaded: true, edited: true, exported: true};
+                                              if (editedXml === xml) return {ok: false, code: 'ERR_G4_PARSE_EDITED', auditErrors: []};
+                                              let edited;
+                                              try {
+                                                  edited = codec.parseSave(editedXml);
+                                              } catch (_) {
+                                                  return {ok: false, code: 'ERR_G4_PARSE_EDITED', auditErrors: []};
+                                              }
+                                              let exported;
+                                              try {
+                                                  exported = codec.serializeSave(edited);
+                                                  if (typeof exported !== 'string' || !exported.includes('qa_probe="edited"') || exported.includes('qa_probe="before"')) throw new Error('SERIALIZED_OUTPUT_INVALID');
+                                              } catch (_) {
+                                                  return {ok: false, code: 'ERR_G4_SERIALIZE', auditErrors: []};
+                                              }
+                                              try {
+                                                  if (codec.structuralRoundTrip(edited, exported) !== true) {
+                                                      return {ok: false, code: 'ERR_G4_STRUCTURAL_DIFF', auditErrors: []};
+                                                  }
+                                              } catch (_) {
+                                                  return {ok: false, code: 'ERR_G4_STRUCTURAL_DIFF', auditErrors: []};
+                                              }
+                                              let report;
+                                              try {
+                                                  report = codec.audit(edited, exported);
+                                              } catch (_) {
+                                                  return {ok: false, code: 'ERR_G4_AUDIT_INVALID', auditErrors: []};
+                                              }
+                                              const rawErrors = Array.isArray(report && report.errors) ? report.errors : [];
+                                              const auditErrors = rawErrors.map(item => {
+                                                  const candidate = typeof item === 'string' ? item :
+                                                      (item && typeof item.code === 'string' ? item.code : '');
+                                                  return /^[A-Z0-9_]{1,64}$/.test(candidate) ? candidate : '';
+                                              }).filter(Boolean).slice(0, 20);
+                                              if (!report || report.valid !== true) {
+                                                  return {ok: false, code: 'ERR_G4_AUDIT_INVALID', auditErrors};
+                                              }
+                                              return {ok: true, auditErrors: []};
                                           }""")
-                                          if roundtrip != {"loaded": True, "edited": True, "exported": True}:
-                                              raise RuntimeError("XML_ROUNDTRIP_INVALID")
-                                          print("V74F_G4_XML_ROUNDTRIP_PASS")
-                                      except Exception:
-                                          print("ERR_G4_XML_ROUNDTRIP")
-                                          raise SystemExit(1)
+                                          if (!roundtrip || roundtrip.ok !== true) {
+                                              const allowed = new Set(['ERR_G4_CODEC_MISSING','ERR_G4_PARSE_BEFORE','ERR_G4_PARSE_EDITED','ERR_G4_SERIALIZE','ERR_G4_STRUCTURAL_DIFF','ERR_G4_AUDIT_INVALID']);
+                                              const code = roundtrip && allowed.has(roundtrip.code) ? roundtrip.code : 'ERR_G4_AUDIT_INVALID';
+                                              console.log(code);
+                                              const codes = Array.isArray(roundtrip && roundtrip.auditErrors) ? roundtrip.auditErrors : [];
+                                              if (codes.length) console.log('G4_AUDIT_ERROR_CODES=' + codes.join(','));
+                                              throw new Error(code);
+                                          }
+                                          console.log("V74F_G4_XML_ROUNDTRIP_PASS");
                                   for selector_id, selector in selector_ids:
                                       if page.locator(selector).count() == 0:
                                           print("ERR_G4_SELECTOR_MISSING orientation=" + label + " selector=" + selector_id)
