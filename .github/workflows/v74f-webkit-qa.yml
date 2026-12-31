@@ -523,6 +523,61 @@ jobs:
                       threading.Thread(target=loopback_server.serve_forever, daemon=True).start()
                       loopback_url = ("http://127.0.0.1:" + str(loopback_server.server_port) + "/" +
                                       urllib.parse.quote(outputs[0][0].name) + "?v74f_qa=1")
+                      # Generate a fully synthetic, anonymized multi-module save in runner temp only.
+                      fixture_path = outputs[0][0].parent / "v74f-synthetic-anon.xml"
+                      ability_values = ",".join(str(i) for i in range(30))
+                      skill_values = ",".join(str(i + 1) for i in range(19))
+                      skill_exp_values = ",".join("0" for _ in range(19))
+                      interest_values = ",".join(str(i) for i in range(9))
+                      zero30 = ",".join("0" for _ in range(30))
+                      zero15 = ",".join("0" for _ in range(15))
+                      zero6 = ",".join("0" for _ in range(6))
+                      zero3 = ",".join("0" for _ in range(3))
+                      zero51 = ",".join("0" for _ in range(51))
+                      general_rows = []
+                      for index in range(12):
+                          gid = 7000 + index
+                          general_rows.append(
+                              f'<general id="{gid}" loyalty="90" exp="120" prestige="10000" notoriety="0" '
+                              f'health="100" hp="100" birth="180" deathyear="0" deathmonth="0" entryyear="200" '
+                              f'marrytc="0" connectstate="0" campid="900" cityid="8000" specialskill="0" '
+                              f'icon="1" official="0" officialtype="0" personalstate="0">'
+                              f'<ability>{ability_values}</ability><skill>{skill_values}</skill>'
+                              f'<skillexp>{skill_exp_values}</skillexp><item>{zero6}</item><extitem>{zero3}</extitem>'
+                              f'<interest>{interest_values}</interest><dynamicability>{zero30}</dynamicability>'
+                              f'<abilityexp>{zero30}</abilityexp><relation><wife id="7001">1</wife>'
+                              f'<brother id="7002">2</brother></relation><strdesc>QA anonymized biography.</strdesc></general>'
+                          )
+                      city_rows = []
+                      for index in range(12):
+                          cid = 8000 + index
+                          city_rows.append(
+                              f'<city id="{cid}" camp="900" money="{1000 + index}" food="{2000 + index}" '
+                              f'people="3000" soldiers="400" safety="80" agri="70" busi="60" irrig="50" '
+                              f'intellige="40" defence="30"><citycostinfo>{zero51}</citycostinfo></city>'
+                          )
+                      camp_xml = (
+                          f'<camp id="900" active="1" color="0" leader="7000" capital="8000" '
+                          f'ds="1" im="1" gov="1" intel="1" camppolicy="1">'
+                          f'<extitem>{zero15}</extitem><items><item id="910001" count="2"/></items>'
+                          f'<techs>1,2,3</techs></camp>'
+                      )
+                      fixture_xml = (
+                          '<?xml version="1.0" encoding="UTF-8"?>'
+                          '<HMBY><header index="1" year="215"/>'
+                          '<generalinfo>' + "".join(general_rows) + '</generalinfo>'
+                          '<cityinfo>' + "".join(city_rows) + '</cityinfo>'
+                          '<campinfo>' + camp_xml + '</campinfo>'
+                          '<tail size="00000000" hash="00000000"/></HMBY>'
+                      )
+                      fixture_bytes = fixture_xml.encode("utf-8")
+                      fixture_xml = fixture_xml.replace('size="00000000"', f'size="{len(fixture_bytes):08d}"', 1)
+                      fixture_bytes = fixture_xml.encode("utf-8")
+                      fixture_path.write_bytes(fixture_bytes)
+                      original_tail_match = re.search(rb"<tail\b[^>]*>", fixture_bytes)
+                      if not original_tail_match or len(fixture_bytes) > 99999999:
+                          raise RuntimeError("SYNTHETIC_FIXTURE_TAIL_INVALID")
+                      original_tail_tag = original_tail_match.group(0)
                       page_errors = []
                       js_error_types = {
                           "Error":"ERROR", "EvalError":"EVAL_ERROR", "RangeError":"RANGE_ERROR",
@@ -735,6 +790,207 @@ jobs:
                                       if not target.is_visible():
                                           raise RuntimeError("BACK_NOT_VISIBLE")
                                       target.click()
+
+                                  # Full user journey on a generated synthetic save; no OWNER XML enters Public CI.
+                                  active_action = "fixture_upload"
+                                  try:
+                                      page.set_input_files("#saveFileInput", str(fixture_path))
+                                      page.wait_for_function(
+                                          "() => (document.querySelector('#v74fStatusText')?.textContent || '').includes('v74f-synthetic-anon.xml')",
+                                          timeout=15000
+                                      )
+                                      if page.locator("#recordList .record").count() < 10:
+                                          raise RuntimeError("FIXTURE_GENERAL_LIST_EMPTY")
+                                      if not page.locator("#status").count():
+                                          raise RuntimeError("STATUS_NODE_MISSING")
+
+                                      active_action = "topbar_density"
+                                      topbar_diag = page.evaluate("""() => {
+                                          const appbar=document.querySelector('header .appbar');
+                                          const toolbar=appbar?.querySelector('.toolbar');
+                                          const visible=[...(toolbar?.children||[])].filter(el=>{
+                                              const r=el.getBoundingClientRect();
+                                              return getComputedStyle(el).display!=='none'&&r.width>0&&r.height>0&&el.tagName!=='INPUT';
+                                          });
+                                          const xs=new Set(visible.map(el=>Math.round(el.getBoundingClientRect().left)));
+                                          const list=document.querySelector('#recordList'),panel=document.querySelector('#workspacePanel');
+                                          const pr=panel?.getBoundingClientRect();
+                                          const visibleRows=[...(list?.querySelectorAll('.record')||[])].filter(el=>{
+                                              const r=el.getBoundingClientRect();
+                                              return r.height>0&&pr&&r.top>=pr.top&&r.bottom<=Math.min(pr.bottom,innerHeight);
+                                          }).length;
+                                          const copy=document.querySelector('#v74fCopyReport');
+                                          return {
+                                              flexWrap:appbar?getComputedStyle(appbar).flexWrap:'',
+                                              columns:xs.size,visibleControls:visible.length,
+                                              rowGap:list?getComputedStyle(list).rowGap:'',
+                                              cardHeight:list?.querySelector('.record')?.getBoundingClientRect().height||0,
+                                              cardPadding:list?.querySelector('.record')?getComputedStyle(list.querySelector('.record')).padding:'',
+                                              visibleRows,
+                                              copyWhiteSpace:copy?getComputedStyle(copy).whiteSpace:''
+                                          };
+                                      }""")
+                                      expected_columns = 4 if label == "portrait" else 8
+                                      minimum_rows = 4 if label == "portrait" else 2
+                                      if (not isinstance(topbar_diag, dict) or topbar_diag.get("visibleControls") != 8
+                                              or topbar_diag.get("columns") != expected_columns
+                                              or topbar_diag.get("flexWrap") != ("wrap" if label == "portrait" else "nowrap")):
+                                          raise RuntimeError("TOPBAR_LAYOUT")
+                                      if (topbar_diag.get("rowGap") != "6px" or topbar_diag.get("cardHeight") not in (40, 42)
+                                              or topbar_diag.get("visibleRows", 0) < minimum_rows):
+                                          raise RuntimeError("COMPACT_LIST_DENSITY")
+                                      if topbar_diag.get("copyWhiteSpace") != "nowrap":
+                                          raise RuntimeError("COPY_REPORT_WRAP")
+
+                                      active_action = "search_focus"
+                                      page.locator("#globalSearchButton").click()
+                                      if not page.locator("#v74fSearchPanel").is_visible():
+                                          raise RuntimeError("SEARCH_ROUTE")
+                                      search_input = page.locator("#globalSearchInput")
+                                      if not search_input.is_visible():
+                                          raise RuntimeError("SEARCH_INPUT_HIDDEN")
+                                      search_input.click()
+                                      page.keyboard.type("7", delay=70)
+                                      page.wait_for_timeout(220)
+                                      first_focus = page.evaluate("() => document.activeElement === document.querySelector('#globalSearchInput')")
+                                      page.keyboard.type("0", delay=70)
+                                      page.wait_for_timeout(260)
+                                      second_focus = page.evaluate("""() => {
+                                          const input=document.querySelector('#globalSearchInput');
+                                          return !!input&&document.activeElement===input&&input.value==='70'&&
+                                              !document.querySelector('#workspacePanel').hidden;
+                                      }""")
+                                      page.wait_for_function("() => document.querySelectorAll('#globalSearchResults button').length > 0", timeout=6000)
+                                      if not first_focus or not second_focus:
+                                          raise RuntimeError("SEARCH_FOCUS_LOST")
+                                      click_back("#v74fSearchPanel [data-back]")
+
+                                      active_action = "faction_scope_status"
+                                      page.locator("#v74fBottomDock [data-module='factions']").click()
+                                      page.locator("#recordList .record").first.click()
+                                      faction_status = page.locator("#v74fStatusText").inner_text()
+                                      if "Phe 900" not in faction_status or "12 tướng" not in faction_status or "12 thành" not in faction_status:
+                                          raise RuntimeError("STATUS_FACTION_SCOPE")
+                                      click_back("#detailPanel [data-back]")
+
+                                      active_action = "city_density"
+                                      page.locator("#v74fBottomDock [data-module='cities']").click()
+                                      city_density = page.evaluate("""() => {
+                                          const list=document.querySelector('#recordList'),panel=document.querySelector('#workspacePanel'),pr=panel?.getBoundingClientRect();
+                                          return [...(list?.querySelectorAll('.record')||[])].filter(el=>{
+                                              const r=el.getBoundingClientRect();
+                                              return r.height>0&&pr&&r.top>=pr.top&&r.bottom<=Math.min(pr.bottom,innerHeight);
+                                          }).length;
+                                      }""")
+                                      if page.locator("#recordList .record").count() < 10 or city_density < minimum_rows:
+                                          raise RuntimeError("CITY_LIST_DENSITY")
+
+                                      active_action = "general_detail_tabs"
+                                      page.locator("#v74fBottomDock [data-module='generals']").click()
+                                      page.locator("#recordList .record").first.click()
+                                      if not page.locator("#detailPanel").is_visible():
+                                          raise RuntimeError("GENERAL_DETAIL_HIDDEN")
+                                      tab_buttons = page.locator("#editorFields .detail-tabs .detail-tab")
+                                      tab_panels = page.locator("#editorFields [data-detail-tab]")
+                                      if tab_buttons.count() != 7 or tab_panels.count() != 7:
+                                          raise RuntimeError("GENERAL_TAB_COUNT")
+                                      for tab_index in range(7):
+                                          tab_buttons.nth(tab_index).click()
+                                          panel = tab_panels.nth(tab_index)
+                                          if not panel.is_visible() or not panel.inner_text().strip():
+                                              print("ERR_G4_GENERAL_TAB_EMPTY orientation=" + label + " tab=" + str(tab_index + 1))
+                                              raise SystemExit(1)
+                                          rect = panel.bounding_box()
+                                          if not rect or rect.get("width", 0) <= 0 or rect.get("height", 0) <= 0:
+                                              print("ERR_G4_GENERAL_TAB_ZERO_RECT orientation=" + label + " tab=" + str(tab_index + 1))
+                                              raise SystemExit(1)
+                                      if page.locator("#detailPanel [data-back]").count() != 1:
+                                          raise RuntimeError("DUPLICATE_DETAIL_BACK")
+                                      if page.locator("#editorFields .editor-field").filter(has_text="prestige · thuộc tính XML").count() != 1:
+                                          raise RuntimeError("PRESTIGE_RAW_LABEL")
+                                      if page.locator("#editorFields .editor-field").filter(has_text="notoriety · thuộc tính XML").count() != 1:
+                                          raise RuntimeError("NOTORIETY_RAW_LABEL")
+                                      if page.locator("#editorFields .editor-field .v74f-cap-button").count() != 0:
+                                          raise RuntimeError("SCALAR_FIELD_WRONG_CAP")
+
+                                      active_action = "ability_cap_scope"
+                                      tab_buttons.first.click()
+                                      ability_inputs = page.locator('#editorFields [data-vector-field="ability"] input')
+                                      if ability_inputs.count() != 30:
+                                          raise RuntimeError("ABILITY_VECTOR_COUNT")
+                                      if page.locator('#editorFields [data-vector-field="ability"] .v74f-cap-button').count() != 30:
+                                          raise RuntimeError("ABILITY_CAP_BADGE_COUNT")
+                                      first_ability = ability_inputs.first
+                                      original_ability = first_ability.input_value()
+                                      first_ability.fill("257")
+                                      if not first_ability.evaluate("(el) => el.classList.contains('v74f-invalid')"):
+                                          raise RuntimeError("ABILITY_257_NOT_REJECTED")
+                                      first_ability.fill("256")
+                                      if first_ability.evaluate("(el) => el.classList.contains('v74f-invalid')"):
+                                          raise RuntimeError("ABILITY_256_REJECTED")
+                                      first_ability.fill("-1")
+                                      if not first_ability.evaluate("(el) => el.classList.contains('v74f-invalid')"):
+                                          raise RuntimeError("ABILITY_NEGATIVE_NOT_REJECTED")
+                                      first_ability.fill(original_ability)
+
+                                      active_action = "edit_undo_draft"
+                                      loyalty = page.locator('#editorFields .editor-field input[aria-label="Trung thành"]')
+                                      if loyalty.count() != 1:
+                                          raise RuntimeError("LOYALTY_INPUT_MISSING")
+                                      loyalty.fill("91")
+                                      loyalty.dispatch_event("change")
+                                      page.wait_for_function(
+                                          "() => document.querySelector('#editorFields .editor-field input[aria-label=\"Trung thành\"]')?.value === '91'",
+                                          timeout=5000
+                                      )
+                                      if not page.locator("#undoButton").is_enabled():
+                                          raise RuntimeError("UNDO_NOT_ENABLED")
+                                      page.locator("#undoButton").click()
+                                      page.wait_for_function(
+                                          "() => document.querySelector('#editorFields .editor-field input[aria-label=\"Trung thành\"]')?.value === '90'",
+                                          timeout=5000
+                                      )
+                                      loyalty = page.locator('#editorFields .editor-field input[aria-label="Trung thành"]')
+                                      loyalty.fill("92")
+                                      loyalty.dispatch_event("change")
+                                      page.wait_for_function(
+                                          "() => document.querySelector('#sessionSaveButton')?.disabled === false",
+                                          timeout=5000
+                                      )
+                                      page.locator("#sessionSaveButton").click()
+                                      page.wait_for_function(
+                                          "() => document.querySelector('#sessionSaveButton')?.disabled === true",
+                                          timeout=5000
+                                      )
+
+                                      active_action = "export_tail_roundtrip"
+                                      page.evaluate("""() => {
+                                          try { Object.defineProperty(navigator,'share',{value:undefined,configurable:true}); } catch (_) {}
+                                      }""")
+                                      with page.expect_download(timeout=20000) as download_info:
+                                          page.locator("#exportButton").click()
+                                      exported = download_info.value
+                                      exported_path = fixture_path.with_name("v74f-export-" + label + ".xml")
+                                      exported.save_as(str(exported_path))
+                                      exported_bytes = exported_path.read_bytes()
+                                      exported_tail = re.search(rb"<tail\b[^>]*>", exported_bytes)
+                                      exported_general = re.search(rb'<general\b(?=[^>]*\bid="7000")[\s\S]*?</general>', exported_bytes)
+                                      if not exported_tail or exported_tail.group(0) != original_tail_tag:
+                                          raise RuntimeError("EXPORT_TAIL_CHANGED")
+                                      if not exported_general or b'loyalty="92"' not in exported_general.group(0):
+                                          raise RuntimeError("EXPORT_EDIT_MISSING")
+                                      print("V74F_G4_FULL_USER_JOURNEY_PASS orientation=" + label)
+                                  except SystemExit:
+                                      raise
+                                  except PlaywrightTimeoutError:
+                                      print("ERR_G4_ACTION_TIMEOUT orientation=" + label + " action=" + active_action)
+                                      raise SystemExit(1)
+                                  except Exception as exc:
+                                      safe_type = type(exc).__name__
+                                      if safe_type not in {"Error","TimeoutError","RuntimeError","AssertionError","ValueError","TypeError","OSError"}:
+                                          safe_type = "OtherError"
+                                      print("ERR_G4_FULL_JOURNEY orientation=" + label + " action=" + active_action + " exception=" + safe_type)
+                                      raise SystemExit(1)
 
                   # Exercise each full-area panel route; preserve the exact timed-out action ID.
                                   active_action = "intel_open"
