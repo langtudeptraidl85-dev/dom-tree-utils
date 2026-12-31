@@ -684,7 +684,7 @@ jobs:
                   "SOURCE_BLOB_SHA_MISMATCH_PATCH_V74F",
               }
               guard_code = (safe_code.startswith("ERR_GATE2_GUARD_")
-                             and len(safe_code) > len("ERR_GATE2_GUARD_")
+                             and len("ERR_GATE2_GUARD_") < len(safe_code) <= 64
                              and all(char in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" for char in safe_code))
               if not guard_code and safe_code not in safe_allowlist:
                   safe_code = "SAFE_FAILURE"
