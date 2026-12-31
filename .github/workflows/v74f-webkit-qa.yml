@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - '.github/triggers/v74f-artifact.request'
-      - 'trigger.txt'
   workflow_dispatch:
     inputs:
       target_sha:
@@ -43,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "push" ]; then
-            target="$(awk -F= '$1=="TARGET_SHA" {print substr($0,index($0,"=")+1)}' trigger.txt)"
+            target="$(awk -F= '$1=="TARGET_SHA" {print substr($0,index($0,"=")+1)}' .github/triggers/v74f-artifact.request)"
           else
             target="$INPUT_TARGET_SHA"
           fi
@@ -75,7 +74,7 @@ jobs:
           SOURCE_FROZEN_BUILDER_PATH: ${{ vars.SOURCE_FROZEN_BUILDER_PATH }}
           SOURCE_LOOKUP_PATH: ${{ vars.SOURCE_LOOKUP_PATH }}
           TARGET_SHA: ${{ steps.resolve-target.outputs.target_sha }}
-          TRIGGER_FILE: trigger.txt
+          TRIGGER_FILE: .github/triggers/v74f-artifact.request
           RUNNER_TEMP: ${{ runner.temp }}
         shell: bash
         run: |
@@ -593,8 +592,11 @@ jobs:
                   except Exception:
                       report = {"gate":"GATE2","status":"REPORT_INVALID","diagnostic_code":"GATE2_REPORT_JSON_INVALID"}
               else:
-                  report = {"gate":"GATE2","status":"REPORT_UNAVAILABLE","diagnostic_code":"GATE2_REPORT_NOT_EMITTED"}
-              report = {"gate":"GATE2","status":report.get("status","UNKNOWN"),
+                  report = {"gate":"GATE2","status":"BLOCKED","diagnostic_code":"GATE2_REPORT_NOT_EMITTED","report_origin":"FINAL_FALLBACK"}
+              status = report.get("status","BLOCKED")
+              if status not in ("PASS","WARN","FAIL","BLOCKED"):
+                  status = "BLOCKED"
+              report = {"gate":"GATE2","status":status,
                         "diagnostic_code":report.get("diagnostic_code","ERR_REPORT_INVALID")}
 
               report_path.write_text(json.dumps(report, ensure_ascii=True, separators=(",", ":")) + "\n", encoding="utf-8")
@@ -604,6 +606,9 @@ jobs:
           PY
           title='[Zero-Leak Diagnostic] Latest Gate 2 Report'
           report="${{ runner.temp }}/v74f-quick-zero-leak.json"
+          if [ ! -s "$report" ]; then
+            printf '%s\\n' '{"gate":"GATE2","status":"BLOCKED","diagnostic_code":"GATE2_REPORT_NOT_EMITTED","report_origin":"SHELL_FINAL_FALLBACK"}' > "$report"
+          fi
           if [ -s "$report" ] && command -v gh >/dev/null 2>&1; then
             issue="$(gh issue list --state all --limit 100 --json number,title --jq '.[] | select(.title == "[Zero-Leak Diagnostic] Latest Gate 2 Report") | .number' 2>/dev/null | head -n 1)"
             if [ -z "$issue" ]; then
