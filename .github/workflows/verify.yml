@@ -38,6 +38,8 @@ on:
     paths-ignore:
       - ".github/workflows/v74e-static-only.yml"
       - ".github/workflows/verify.yml"
+      - ".github/workflows/v74f-webkit-qa.yml"
+      - ".github/triggers/v74f-artifact.request"
       - "ci_shards.py"
       - "source_bridge.py"
       - "auto_manifest_sync.py"
