@@ -1,7 +1,7 @@
-request_id=OWNER-20261231-V74F-PORTRAIT-DIAG-RETRY-03
-purpose=single-WebKit-rerun-with-fixed-safe-diagnostic-filter-and-split-detail-route-assertions
-created_at=2026-12-31T21:05:00+07:00
-nonce=V74F-20261231-210500-03
+request_id=OWNER-20261231-V74F-RUN120-DOCKER-XML-01
+purpose=run120-docker-webkit-cache-portrait-landscape-xml-roundtrip-same-browser
+created_at=2026-12-31T22:00:00+07:00
+nonce=V74F-20261231-RUN120-220000-01
 target_sha=07d4f8675b91fa26f138385e47ff09f040a983dd
 TARGET_SHA=07d4f8675b91fa26f138385e47ff09f040a983dd
 V74F_PRIVATE_BUILDER_BLOB=9a9976ffff0075c4fdfe885734812eafdf7505c6
