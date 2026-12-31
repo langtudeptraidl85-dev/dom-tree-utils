@@ -372,42 +372,44 @@ jobs:
                                          cwd=str(root_tmp), stdout=subprocess.PIPE,
                                          stderr=subprocess.PIPE, text=True, check=False)
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
-                      # Compile the generated diagnostic source before launching its subprocess.
+                      # Keep generated diagnostic source on indented YAML-safe physical lines.
                       gate2_code = "ERR_GATE2_DIAGNOSTIC_FAILURE"
                       try:
-                          diagnostic_code = """import contextlib, io, re, runpy, sys, traceback
-path = sys.argv[1]
-args = sys.argv[2:]
-kind = "NoException"
-lineno = 0
-offset = 0
-guard_code = ""
-try:
-    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-        try:
-            ns = runpy.run_path(path, run_name="v74f_gate2_diagnostic")
-            ns["main"](args)
-        except BaseException as exc:
-            kind = type(exc).__name__
-            candidate = str(exc)
-            if re.fullmatch(r"ERR_GATE2_GUARD_[A-Z0-9_]{1,48}", candidate):
-                guard_code = candidate
-            syntax = exc if isinstance(exc, SyntaxError) else getattr(exc, "exc_value", None)
-            if isinstance(syntax, SyntaxError):
-                lineno = int(getattr(syntax, "lineno", 0) or 0)
-                offset = int(getattr(syntax, "offset", 0) or 0)
-            else:
-                frames = traceback.extract_tb(exc.__traceback__)
-                hits = [frame.lineno for frame in frames if frame.filename.replace("\\\\", "/").rsplit("/", 1)[-1] == "patch_v74f.py"]
-                lineno = hits[-1] if hits else 0
-except BaseException as exc:
-    kind = type(exc).__name__
-    syntax = exc if isinstance(exc, SyntaxError) else getattr(exc, "exc_value", None)
-    if isinstance(syntax, SyntaxError):
-        lineno = int(getattr(syntax, "lineno", 0) or 0)
-        offset = int(getattr(syntax, "offset", 0) or 0)
-print(kind, lineno, offset, guard_code or "-")
-"""
+                          diagnostic_lines = [
+                              "import contextlib, io, re, runpy, sys, traceback",
+                              "path = sys.argv[1]",
+                              "args = sys.argv[2:]",
+                              "kind = 'NoException'",
+                              "lineno = 0",
+                              "offset = 0",
+                              "guard_code = ''",
+                              "try:",
+                              "    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):",
+                              "        try:",
+                              "            ns = runpy.run_path(path, run_name='v74f_gate2_diagnostic')",
+                              "            ns['main'](args)",
+                              "        except BaseException as exc:",
+                              "            kind = type(exc).__name__",
+                              "            candidate = str(exc)",
+                              "            if re.fullmatch(r'ERR_GATE2_GUARD_[A-Z0-9_]{1,48}', candidate):",
+                              "                guard_code = candidate",
+                              "            syntax = exc if isinstance(exc, SyntaxError) else getattr(exc, 'exc_value', None)",
+                              "            if isinstance(syntax, SyntaxError):",
+                              "                lineno = int(getattr(syntax, 'lineno', 0) or 0)",
+                              "                offset = int(getattr(syntax, 'offset', 0) or 0)",
+                              "            else:",
+                              "                frames = traceback.extract_tb(exc.__traceback__)",
+                              "                hits = [frame.lineno for frame in frames if frame.filename.replace('\\\\\\\\', '/').rsplit('/', 1)[-1] == 'patch_v74f.py']",
+                              "                lineno = hits[-1] if hits else 0",
+                              "except BaseException as exc:",
+                              "    kind = type(exc).__name__",
+                              "    syntax = exc if isinstance(exc, SyntaxError) else getattr(exc, 'exc_value', None)",
+                              "    if isinstance(syntax, SyntaxError):",
+                              "        lineno = int(getattr(syntax, 'lineno', 0) or 0)",
+                              "        offset = int(getattr(syntax, 'offset', 0) or 0)",
+                              "print(kind, lineno, offset, guard_code or '-')",
+                          ]
+                          diagnostic_code = "\\n".join(diagnostic_lines) + "\\n"
                           import ast
                           ast.parse(diagnostic_code, filename="<gate2-diagnostic>")
                           compile(diagnostic_code, "<gate2-diagnostic>", "exec")
@@ -444,7 +446,7 @@ print(kind, lineno, offset, guard_code or "-")
                           ) else "ERR_GATE2_DIAGNOSTIC_FAILURE"
                           gate2_report.write_text(
                               json.dumps({"gate":"GATE2","status":"FAIL","diagnostic_code":safe_gate2_code},
-                                         ensure_ascii=True, separators=(",",":")) + "\n",
+                                         ensure_ascii=True, separators=(",",":")) + "\\n",
                               encoding="utf-8")
                       raise SystemExit(1)
                   try:
