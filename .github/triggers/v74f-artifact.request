@@ -1,3 +1,3 @@
-request_id=OWNER-20261231-V74F-SLICE1
-purpose=incremental-topbar-three-tier-shell-copy-report
-target_sha=bd3238eea15695eaa016eee019583f2d18cf9f71
+request_id=OWNER-20261231-V74F-SLICE1-GUARD12-FIX
+purpose=fix-f2-unified-search-focus-guard
+target_sha=99f16d5eb6cefeda7a3834ea77fcae23c1177d24
