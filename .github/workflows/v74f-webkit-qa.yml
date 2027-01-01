@@ -893,6 +893,47 @@ jobs:
                                           raise RuntimeError("D_GENERAL_BBOX_INVALID")
                                       print("V74F_D_GENERAL_BBOX_PASS samples=8")
                                       print("V74F_D_INITIAL_TOTALS_PASS generals=1907 cities=130")
+                                      page.locator("#recordList .record").first.click()
+                                      readonly_diag = page.evaluate("""() => ({
+                                          shellVersion:window.HMBY_PRO_SHELL?.version || '',
+                                          readOnly:window.HMBY_PRO_SHELL?.snapshot?.().readOnly === true,
+                                          firstInputDisabled:document.querySelector('#editorFields input')?.disabled === true,
+                                          exportDisabled:document.querySelector('#exportButton')?.disabled === true,
+                                          saveDisabled:document.querySelector('#sessionSaveButton')?.disabled === true,
+                                          copyErrorLabel:document.querySelector('#v74fCopyReport')?.textContent?.trim() || ''
+                                      })""")
+                                      if readonly_diag.get("shellVersion") != "1.0.0" or readonly_diag.get("readOnly") is not True or readonly_diag.get("firstInputDisabled") is not True or readonly_diag.get("exportDisabled") is not True or readonly_diag.get("saveDisabled") is not True or readonly_diag.get("copyErrorLabel") != "Chép lỗi":
+                                          raise RuntimeError("E_READONLY_DEFAULT_GUARD")
+                                      page.locator("#proDrawerButton").click()
+                                      page.wait_for_function("() => document.querySelector('#v74fTierPanel')?.hidden === false", timeout=3000)
+                                      page.locator("#v74fHealthCheckButton").click()
+                                      page.wait_for_function("() => document.querySelector('#v74fHealthCheckStatus')?.dataset.status === 'pass'", timeout=5000)
+                                      page.locator("#v74fReadOnlyToggle").uncheck()
+                                      page.wait_for_function("() => document.querySelector('#detailPanel')?.hidden === false && document.querySelector('#editorFields input')?.disabled === false", timeout=3000)
+                                      unlocked_diag = page.evaluate("""() => ({
+                                          readOnly:window.HMBY_PRO_SHELL?.snapshot?.().readOnly === true,
+                                          exportDisabled:document.querySelector('#exportButton')?.disabled === true,
+                                          inputDisabled:document.querySelector('#editorFields input')?.disabled === true
+                                      })""")
+                                      if unlocked_diag.get("readOnly") is not False or unlocked_diag.get("exportDisabled") is not False or unlocked_diag.get("inputDisabled") is not False:
+                                          raise RuntimeError("E_READONLY_UNLOCK_FAILED")
+                                      shell_mount = page.evaluate("""() => window.HMBY_PRO_SHELL.mount({root:document.querySelector('#v74fChildHost')})""")
+                                      if not isinstance(shell_mount, dict) or shell_mount.get("ok") is not True:
+                                          raise RuntimeError("E_PRO_SHELL_MOUNT")
+                                      shell_open = page.evaluate("() => window.HMBY_PRO_SHELL.dispatch('open-pro')")
+                                      if not isinstance(shell_open, dict) or shell_open.get("ok") is not True:
+                                          raise RuntimeError("E_PRO_SHELL_DISPATCH")
+                                      shell_snapshot = page.evaluate("() => window.HMBY_PRO_SHELL.snapshot()")
+                                      if shell_snapshot.get("route") != "pro" or shell_snapshot.get("readOnly") is not False or any(key in shell_snapshot for key in ("raw","xml","token","path")):
+                                          raise RuntimeError("E_PRO_SHELL_SNAPSHOT")
+                                      if page.get_by_role("button", name="Tẩy bánh răng").is_enabled() or page.get_by_role("button", name="Gắn bánh răng").is_enabled():
+                                          raise RuntimeError("E_LOCKED_GEAR_ENABLED")
+                                      page.evaluate("() => window.HMBY_PRO_SHELL.dispatch('close')")
+                                      page.evaluate("() => window.HMBY_PRO_SHELL.dispatch('open-guide')")
+                                      if page.locator("#v74fQuickTestCard li").count() != 5:
+                                          raise RuntimeError("E_HELP_30S_CARD")
+                                      page.evaluate("() => window.HMBY_PRO_SHELL.dispatch('close')")
+                                      print("V74F_E_READONLY_HEALTH_SHELL_PASS")
                                       if not page.locator("#status").count():
                                           raise RuntimeError("STATUS_NODE_MISSING")
 
@@ -1316,7 +1357,11 @@ jobs:
                                           raise RuntimeError("EXPORT_SLOT_CONFIRM_NOT_VISIBLE")
                                       try:
                                           with page.expect_download(timeout=12000) as download_info:
-                                              page.locator("#v74e-slot-dialog [data-slot-confirm]").click()
+                                              mini_diff_lines = page.locator("#v74fMiniDiffPreview p").all_inner_texts()
+                                      if len(mini_diff_lines) != 3 or not mini_diff_lines[0].startswith("Thêm: ") or not mini_diff_lines[1].startswith("Sửa: ") or not mini_diff_lines[2].startswith("Xóa: "):
+                                          raise RuntimeError("E_MINI_DIFF_THREE_LINES")
+                                      print("V74F_E_MINI_DIFF_PASS lines=3")
+                                      page.locator("#v74e-slot-dialog [data-slot-confirm]").click()
                                           export_download = download_info.value
                                       except PlaywrightTimeoutError:
                                           export_diag = page.evaluate("""() => ({
