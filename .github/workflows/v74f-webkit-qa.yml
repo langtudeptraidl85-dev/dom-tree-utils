@@ -1247,6 +1247,11 @@ jobs:
                                           const parent = panel?.parentElement || null;
                                           const parentStyle = parent ? getComputedStyle(parent) : null;
                                           const parentRect = parent ? parent.getBoundingClientRect() : null;
+                                          const offline = document.querySelector('#offlineDataPanel');
+                                          const offlineStyle = offline ? getComputedStyle(offline) : null;
+                                          const offlineRect = offline ? offline.getBoundingClientRect() : null;
+                                          const input = document.querySelector('#globalSearchInput');
+                                          const inputRect = input ? input.getBoundingClientRect() : null;
                                           return {
                                               controllerCurrent: window.__V74F_VIEW_CONTROLLER__?.current || 'missing',
                                               panelHidden: panel?.hidden !== false,
@@ -1261,6 +1266,16 @@ jobs:
                                               parentDisplay: parentStyle?.display || 'missing',
                                               parentVisibility: parentStyle?.visibility || 'missing',
                                               parentRect: parentRect ? {x:Math.round(parentRect.x),y:Math.round(parentRect.y),width:Math.round(parentRect.width),height:Math.round(parentRect.height)} : null,
+                                              offlineExists: !!offline,
+                                              offlineHidden: offline?.hidden === true,
+                                              offlineDisplay: offlineStyle?.display || 'missing',
+                                              offlineVisibility: offlineStyle?.visibility || 'missing',
+                                              offlineRect: offlineRect ? {x:Math.round(offlineRect.x),y:Math.round(offlineRect.y),width:Math.round(offlineRect.width),height:Math.round(offlineRect.height)} : null,
+                                              offlineParentId: offline?.parentElement?.id || '',
+                                              inputExists: !!input,
+                                              inputHidden: input?.hidden === true,
+                                              inputDisplay: input ? getComputedStyle(input).display : 'missing',
+                                              inputRect: inputRect ? {x:Math.round(inputRect.x),y:Math.round(inputRect.y),width:Math.round(inputRect.width),height:Math.round(inputRect.height)} : null,
                                               hostHidden: host?.hidden !== false,
                                               workspaceHidden: workspace?.hidden !== false,
                                               searchButtonDisabled: document.querySelector('#globalSearchButton')?.disabled === true
