@@ -537,41 +537,57 @@ jobs:
                       zero3 = ",".join("0" for _ in range(3))
                       zero51 = ",".join("0" for _ in range(51))
                       general_rows = []
-                      for index in range(12):
+                      for index in range(1907):
                           gid = 7000 + index
+                          camp_id = 900 if index < 12 else 901 + ((index - 12) % 29)
+                          city_id = 8000 if camp_id == 900 else 8011 + (camp_id - 900)
+                          item_values = "0,0,5,0,0,0" if index < 82 else zero6
+                          cof_xml = (f'<cof count="2">{100 + (index % 100)},{200 + (index % 100)},</cof>'
+                                     if index < 1080 else "")
                           general_rows.append(
                               f'<general id="{gid}" loyalty="90" exp="120" prestige="10000" notoriety="0" '
                               f'health="100" hp="100" birth="180" deathyear="0" deathmonth="0" entryyear="200" '
-                              f'marrytc="0" connectstate="0" campid="900" cityid="8000" specialskill="0" '
+                              f'marrytc="0" connectstate="0" campid="{camp_id}" cityid="{city_id}" specialskill="0" '
                               f'icon="1" official="0" officialtype="0" personalstate="0">'
                               f'<ability>{ability_values}</ability><skill>{skill_values}</skill>'
-                              f'<skillexp>{skill_exp_values}</skillexp><item>{zero6}</item><extitem>{zero3}</extitem>'
-                              f'<interest>{interest_values}</interest><dynamicability>{zero30}</dynamicability>'
+                              f'<skillexp>{skill_exp_values}</skillexp><item>{item_values}</item><extitem>{zero3}</extitem>'
+                              f'{cof_xml}<interest>{interest_values}</interest><dynamicability>{zero30}</dynamicability>'
                               f'<abilityexp>{zero30}</abilityexp><relation><wife id="7001">1</wife>'
                               f'<brother id="7002">2</brother></relation><strdesc>QA anonymized biography.</strdesc></general>'
                           )
                       city_rows = []
-                      for index in range(12):
+                      for index in range(130):
                           cid = 8000 + index
+                          camp_id = 900 if index < 12 else 901 + ((index - 12) % 29)
                           city_rows.append(
-                              f'<city id="{cid}" camp="900" money="{1000 + index}" food="{2000 + index}" '
+                              f'<city id="{cid}" camp="{camp_id}" money="{1000 + index}" food="{2000 + index}" '
                               f'people="3000" soldiers="400" safety="80" agri="70" busi="60" irrig="50" '
                               f'intellige="40" defence="30"><citycostinfo>{zero51}</citycostinfo></city>'
                           )
-                      camp_xml = (
-                          f'<camp id="900" active="1" color="0" leader="7000" capital="8000" '
-                          f'ds="1" im="1" gov="1" intel="1" camppolicy="1">'
-                          f'<extitem>{zero15}</extitem><items><item id="910001" count="2"/></items>'
-                          f'<techs>1,2,3</techs></camp>'
-                      )
+                      camp_rows = []
+                      for index in range(30):
+                          camp_id = 900 + index
+                          leader_id = 7000 if index == 0 else 7011 + index
+                          capital_id = 8000 if index == 0 else 8011 + index
+                          items_xml = '<items><item id="910001" count="2"/></items>' if index == 0 else '<items></items>'
+                          camp_rows.append(
+                              f'<camp id="{camp_id}" active="1" color="0" leader="{leader_id}" capital="{capital_id}" '
+                              f'ds="1" im="1" gov="1" intel="1" camppolicy="1">'
+                              f'<extitem>{zero15}</extitem>{items_xml}<techs>1,2,3</techs></camp>'
+                          )
                       fixture_xml = (
                           '<?xml version="1.0" encoding="UTF-8"?>'
                           '<HMBY><header index="1" year="215"/>'
                           '<generalinfo>' + "".join(general_rows) + '</generalinfo>'
                           '<cityinfo>' + "".join(city_rows) + '</cityinfo>'
-                          '<campinfo>' + camp_xml + '</campinfo>'
+                          '<campinfo>' + "".join(camp_rows) + '</campinfo>'
                           '<tail size="00000000" hash="00000000"/></HMBY>'
                       )
+                      cof_trailing_count = len(re.findall(r'<cof\b[^>]*>[^<]*,</cof>', fixture_xml))
+                      item_nonzero_count = sum(index < 82 for index in range(len(general_rows)))
+                      if (len(general_rows), len(city_rows), len(camp_rows), item_nonzero_count, cof_trailing_count) != (1907, 130, 30, 82, 1080):
+                          raise RuntimeError("D_FIXTURE_COUNTS_INVALID")
+                      print("V74F_D_FIXTURE_COUNTS generals=1907 cities=130 camps=30 item_nonzero=82 cof_trailing=1080")
                       fixture_bytes = fixture_xml.encode("utf-8")
                       fixture_xml = fixture_xml.replace('size="00000000"', f'size="{len(fixture_bytes):08d}"', 1)
                       fixture_bytes = fixture_xml.encode("utf-8")
