@@ -1061,13 +1061,24 @@ jobs:
                                       active_action = "export_tail_roundtrip"
                                       page.evaluate("""() => {
                                           try { Object.defineProperty(navigator,'share',{value:undefined,configurable:true}); } catch (_) {}
+                                          const nativeCreateObjectURL=URL.createObjectURL.bind(URL);
+                                          window.__V74F_QA_EXPORT_BLOB__=null;
+                                          window.__V74F_QA_EXPORT_NAME__='';
+                                          URL.createObjectURL=(blob)=>{window.__V74F_QA_EXPORT_BLOB__=blob;return nativeCreateObjectURL(blob);};
+                                          const nativeAnchorClick=HTMLAnchorElement.prototype.click;
+                                          HTMLAnchorElement.prototype.click=function(){window.__V74F_QA_EXPORT_NAME__=this.download||'';return nativeAnchorClick.call(this);};
                                       }""")
-                                      with page.expect_download(timeout=20000) as download_info:
-                                          page.locator("#exportButton").click()
-                                      exported = download_info.value
-                                      exported_path = fixture_path.with_name("v74f-export-" + label + ".xml")
-                                      exported.save_as(str(exported_path))
-                                      exported_bytes = exported_path.read_bytes()
+                                      page.locator("#exportButton").click()
+                                      try:
+                                          page.wait_for_function("() => window.__V74F_QA_EXPORT_BLOB__ instanceof Blob", timeout=8000)
+                                      except PlaywrightTimeoutError:
+                                          export_status = page.locator("#status").get_attribute("data-reason") or "missing"
+                                          raise RuntimeError("EXPORT_BLOB_NOT_CREATED_" + re.sub(r"[^A-Za-z0-9_]", "", export_status)[:32])
+                                      exported_text = page.evaluate("async () => await window.__V74F_QA_EXPORT_BLOB__.text()")
+                                      exported_bytes = exported_text.encode("utf-8")
+                                      exported_name = page.evaluate("() => window.__V74F_QA_EXPORT_NAME__")
+                                      if exported_name != "tk_1.xml":
+                                          raise RuntimeError("EXPORT_FILENAME_MISMATCH")
                                       exported_tail = re.search(rb"<tail\b[^>]*>", exported_bytes)
                                       exported_general = re.search(rb'<general\b(?=[^>]*\bid="7000")[\s\S]*?</general>', exported_bytes)
                                       if not exported_tail or exported_tail.group(0) != original_tail_tag:
