@@ -616,7 +616,8 @@ jobs:
                                                          typeof navigator.canShare !== 'function',
                                           blobSeen: false,
                                           blobTextReady: false,
-                                          exportClickSeen: false
+                                          exportClickSeen: false,
+                                          urlHookInstalled: false
                                       };
                                       document.addEventListener('click', event => {
                                           const target = event.target;
@@ -627,7 +628,7 @@ jobs:
                                       }, true);
                                       window.__LAST_EXPORT_XML__ = null;
                                       const nativeCreate = URL.createObjectURL.bind(URL);
-                                      URL.createObjectURL = function(blob) {
+                                      const hookedCreate = function(blob) {
                                           if (blob && (blob.type || '').toLowerCase().includes('xml')) {
                                               window.__V74F_EXPORT_HARNESS__.blobSeen = true;
                                               if (typeof blob.text === 'function') {
@@ -646,6 +647,8 @@ jobs:
                                           }
                                           return nativeCreate(blob);
                                       };
+                                      URL.createObjectURL = hookedCreate;
+                                      window.__V74F_EXPORT_HARNESS__.urlHookInstalled = URL.createObjectURL === hookedCreate;
                                   })();
                                   """)
                                   def record_pageerror(error):
@@ -1124,6 +1127,7 @@ jobs:
                                               clickSeen: window.__V74F_EXPORT_HARNESS__?.exportClickSeen === true,
                                               blobSeen: window.__V74F_EXPORT_HARNESS__?.blobSeen === true,
                                               blobTextReady: window.__V74F_EXPORT_HARNESS__?.blobTextReady === true,
+                                              urlHookInstalled: window.__V74F_EXPORT_HARNESS__?.urlHookInstalled === true,
                                               statusError: (document.querySelector('#status')?.textContent || '').includes('Export bị chặn:'),
                                               statusExported: (document.querySelector('#status')?.textContent || '').includes('Đã tạo bản xuất')
                                           })""")
@@ -1131,10 +1135,14 @@ jobs:
                                               raise RuntimeError("EXPORT_DIAGNOSTIC_INVALID")
                                           if export_diag.get("statusError"):
                                               raise RuntimeError("EXPORT_COPY_CAUGHT_ERROR")
+                                          if export_diag.get("statusExported"):
+                                              raise RuntimeError("EXPORT_SUCCESS_STATUS_WITHOUT_DOWNLOAD_EVENT")
                                           if export_diag.get("blobSeen"):
                                               raise RuntimeError("EXPORT_BLOB_CREATED_DOWNLOAD_NOT_EMITTED")
                                           if not export_diag.get("clickSeen"):
                                               raise RuntimeError("EXPORT_CLICK_NOT_OBSERVED")
+                                          if export_diag.get("urlHookInstalled") is not True:
+                                              raise RuntimeError("EXPORT_URL_HOOK_NOT_INSTALLED")
                                           raise RuntimeError("EXPORT_CLICK_NO_BLOB")
                                       export_path = export_download.path()
                                       if not export_path:
