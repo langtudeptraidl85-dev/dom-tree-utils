@@ -918,16 +918,17 @@ jobs:
                                               const buttons=[...document.querySelectorAll('#editorFields .detail-tabs .detail-tab')];
                                               const panels=[...document.querySelectorAll('#editorFields [data-detail-tab]')];
                                               const active=buttons.filter(el=>el.getAttribute('aria-current')==='page');
-                                              const visible=panels.filter(el=>{
+                                              const unhidden=panels.filter(el=>!el.hidden);
+                                              const visible=unhidden.filter(el=>{
                                                   const style=getComputedStyle(el),rect=el.getBoundingClientRect();
-                                                  return !el.hidden&&style.display!=='none'&&style.visibility!=='hidden'&&rect.width>0&&rect.height>0;
+                                                  return style.display!=='none'&&style.visibility!=='hidden'&&rect.width>0&&rect.height>0;
                                               });
-                                              const panel=visible.length===1?visible[0]:null;
+                                              const panel=unhidden.length===1?unhidden[0]:null;
                                               const rect=panel?.getBoundingClientRect();
                                               return {
                                                   activeButtons:active.length,
                                                   visible:visible.length,
-                                                  panelKey:panel?.getAttribute('data-detail-tab')||'',
+                                                  panelKey:unhidden.map(el=>el.getAttribute('data-detail-tab')||'missing').join(',')||'none',
                                                   textLen:panel?(panel.innerText||'').trim().length:0,
                                                   hiddenOthers:panels.filter(el=>el!==panel&&el.hidden).length,
                                                   width:rect?.width||0,height:rect?.height||0
