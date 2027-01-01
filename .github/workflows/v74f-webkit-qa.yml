@@ -96,6 +96,8 @@ jobs:
         run: |
           set -euo pipefail
           set +x
+          mkdir -p "$RUNNER_TEMP"
+          printf '%s\n' '{"gate":"GATE2","status":"BLOCKED","diagnostic_code":"GATE2_NOT_REACHED","report_origin":"PREINITIALIZED_SAFE_FALLBACK"}' > "$RUNNER_TEMP/v74f-quick-zero-leak.json"
           cat > "$RUNNER_TEMP/v74f-webkit-main.py" <<'PY'
           import base64, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request
           from pathlib import Path
@@ -874,6 +876,7 @@ jobs:
                                       if not second_focus["workspaceVisible"]:
                                           raise RuntimeError("SEARCH_ROUTE")
                                       page.wait_for_function("() => document.querySelectorAll('#globalSearchResults button').length > 0", timeout=6000)
+                                      print("SEARCH_FOCUS_PASS orientation=" + label)
                                       click_back("#v74fSearchPanel [data-back]")
 
                                       active_action = "faction_scope_status"
