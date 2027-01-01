@@ -914,25 +914,40 @@ jobs:
                                           button = tab_buttons.nth(tab_index)
                                           button.click()
                                           button_target = (button.inner_text().strip() + "|aria-current=" + str(button.get_attribute("aria-current")))
-                                          active_buttons = page.locator("#editorFields .detail-tabs .detail-tab[aria-current='page']")
-                                          visible_panels = page.locator("#editorFields [data-detail-tab]:visible")
-                                          visible_count = visible_panels.count()
-                                          panel = visible_panels.first if visible_count == 1 else tab_panels.first
-                                          panel_key = panel.get_attribute("data-detail-tab") or ""
-                                          text_len = len(panel.inner_text().strip()) if visible_count == 1 else 0
-                                          rect = panel.bounding_box() if visible_count == 1 else None
-                                          other_panels_hidden = page.locator("#editorFields [data-detail-tab][hidden]").count() == 6
+                                          panel_diag = page.evaluate("""() => {
+                                              const buttons=[...document.querySelectorAll('#editorFields .detail-tabs .detail-tab')];
+                                              const panels=[...document.querySelectorAll('#editorFields [data-detail-tab]')];
+                                              const active=buttons.filter(el=>el.getAttribute('aria-current')==='page');
+                                              const visible=panels.filter(el=>{
+                                                  const style=getComputedStyle(el),rect=el.getBoundingClientRect();
+                                                  return !el.hidden&&style.display!=='none'&&style.visibility!=='hidden'&&rect.width>0&&rect.height>0;
+                                              });
+                                              const panel=visible.length===1?visible[0]:null;
+                                              const rect=panel?.getBoundingClientRect();
+                                              return {
+                                                  activeButtons:active.length,
+                                                  visible:visible.length,
+                                                  panelKey:panel?.getAttribute('data-detail-tab')||'',
+                                                  textLen:panel?(panel.innerText||'').trim().length:0,
+                                                  hiddenOthers:panels.filter(el=>el!==panel&&el.hidden).length,
+                                                  width:rect?.width||0,height:rect?.height||0
+                                              };
+                                          }""")
+                                          active_buttons_count = panel_diag["activeButtons"]
+                                          visible_count = panel_diag["visible"]
+                                          panel_key = panel_diag["panelKey"]
+                                          text_len = panel_diag["textLen"]
+                                          other_panels_hidden = panel_diag["hiddenOthers"] == 6
                                           valid = (
                                               button.get_attribute("aria-current") == "page"
-                                              and active_buttons.count() == 1
+                                              and active_buttons_count == 1
                                               and visible_count == 1
                                               and panel_key in expected_panel_keys
                                               and panel_key not in seen_panel_keys
                                               and other_panels_hidden
                                               and text_len > 0
-                                              and rect is not None
-                                              and rect.get("width", 0) > 0
-                                              and rect.get("height", 0) > 0
+                                              and panel_diag["width"] > 0
+                                              and panel_diag["height"] > 0
                                           )
                                           if not valid:
                                               print("G4_TAB_DIAG orientation=" + label
