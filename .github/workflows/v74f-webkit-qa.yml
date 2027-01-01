@@ -1080,7 +1080,7 @@ jobs:
                                                   workspaceVisible:document.querySelector('#workspacePanel')?.hidden === false
                                               };
                                           }""")
-                                          if (module_diag.get("total") != expected_total or module_diag.get("activeModule") != module_name or module_diag.get("titleLength",0) < 1 or not module_diag.get("workspaceVisible"):
+                                          if (module_diag.get("total") != expected_total or module_diag.get("activeModule") != module_name or module_diag.get("titleLength",0) < 1 or not module_diag.get("workspaceVisible")):
                                               raise RuntimeError("D_MODULE_COVERAGE")
                                           print("V74F_D_MODULE_PASS module=" + module_name + " records=" + str(expected_total))
                                           if module_name == "treasures":
