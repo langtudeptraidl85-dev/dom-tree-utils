@@ -933,14 +933,27 @@ jobs:
 
                                       active_action = "faction_scope_status"
                                       page.locator("#v74fBottomDock [data-module='factions']").click()
-                                      faction_module_diag = page.evaluate("""() => ({
-                                          active: window.state?.active || 'missing',
-                                          recordCount: document.querySelectorAll('#recordList .record').length,
-                                          workspaceHidden: document.querySelector('#workspacePanel')?.hidden === true,
-                                          detailHidden: document.querySelector('#detailPanel')?.hidden === true
-                                      })""")
+                                      faction_module_diag = page.evaluate("""() => {
+                                          const button = document.querySelector("#v74fBottomDock [data-module='factions']");
+                                          const title = document.querySelector('#moduleTitle');
+                                          const controller = window.__V74F_VIEW_CONTROLLER__;
+                                          const list = document.querySelector('#recordList');
+                                          const rect = list?.getBoundingClientRect();
+                                          return {
+                                              controllerCurrent: controller?.current || 'missing',
+                                              buttonActive: button?.classList.contains('active') === true,
+                                              moduleTitleFaction: /phe|faction/i.test(title?.textContent || ''),
+                                              moduleTitleLength: title?.textContent?.length || 0,
+                                              recordCount: document.querySelectorAll('#recordList .record').length,
+                                              workspaceHidden: document.querySelector('#workspacePanel')?.hidden === true,
+                                              workspaceDisplay: document.querySelector('#workspacePanel') ? getComputedStyle(document.querySelector('#workspacePanel')).display : 'missing',
+                                              detailHidden: document.querySelector('#detailPanel')?.hidden === true,
+                                              listRect: rect ? {x:Math.round(rect.x),y:Math.round(rect.y),width:Math.round(rect.width),height:Math.round(rect.height)} : null
+                                          };
+                                      }""")
                                       print("V74F_FACTION_MODULE_DIAG " + json.dumps(faction_module_diag, sort_keys=True, separators=(",", ":")))
                                       page.locator("#recordList .record").first.click()
+                                      page.wait_for_timeout(100)
                                       faction_status = page.locator("#v74fStatusText").inner_text()
                                       faction_status_diag = {
                                           "statusLength": len(faction_status),
