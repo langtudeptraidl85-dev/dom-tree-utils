@@ -1060,7 +1060,11 @@ jobs:
 
                                       active_action = "export_tail_roundtrip"
                                       page.evaluate("""() => {
-                                          try { Object.defineProperty(navigator,'share',{value:undefined,configurable:true}); } catch (_) {}
+                                          for (const method of ['share','canShare']) {
+                                              try { Object.defineProperty(navigator,method,{value:undefined,configurable:true,writable:true}); } catch (_) {}
+                                              try { Object.defineProperty(Object.getPrototypeOf(navigator),method,{value:undefined,configurable:true,writable:true}); } catch (_) {}
+                                          }
+                                          window.__V74F_QA_SHARE_DISABLED__=(typeof navigator.share!=='function'&&typeof navigator.canShare!=='function');
                                           const nativeCreateObjectURL=URL.createObjectURL.bind(URL);
                                           window.__V74F_QA_EXPORT_BLOB__=null;
                                           window.__V74F_QA_EXPORT_NAME__='';
