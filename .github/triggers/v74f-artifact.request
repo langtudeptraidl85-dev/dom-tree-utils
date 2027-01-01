@@ -1,7 +1,7 @@
-request_id=OWNER-20270101-V74F-RUN172-EXPORT-DIAGNOSTIC
-purpose=identify-bounded-export-failure-after-General-skills-tab-content-assertions-pass
+request_id=OWNER-20270101-V74F-RUN173-WEB-SHARE-STUB
+purpose=verify-skills-and-export-after-disabling-both-native-Web-Share-APIs-in-WebKit
 created_at=2027-01-01
-nonce=V74F-RUN172-286F77B9-20270101
+nonce=V74F-RUN173-286F77B9-20270101
 TARGET_SHA=13917437f3e62be4b54eb0b685854bc7c96c1459
 V74F_PRIVATE_BUILDER_BLOB=286f77b982237ae2abaad73a5ef6e2bc96f6caec
-RUN=V74F_SLICE_C_RUN172_EXPORT_DIAGNOSTIC
+RUN=V74F_SLICE_C_RUN173_WEB_SHARE_STUB
