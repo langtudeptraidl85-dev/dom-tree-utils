@@ -1253,6 +1253,7 @@ jobs:
                                       }""")
                                       if not isinstance(search_route_diag, dict):
                                           raise RuntimeError("SEARCH_ROUTE_DIAGNOSTIC_INVALID")
+                                      print("V74F_SEARCH_ROUTE_DIAG " + json.dumps(search_route_diag, sort_keys=True, separators=(",", ":")))
                                       if search_route_diag.get("controllerCurrent") != "search":
                                           raise RuntimeError("SEARCH_ROUTE_CONTROLLER_NOT_SEARCH")
                                       if search_route_diag.get("panelHidden") is True:
