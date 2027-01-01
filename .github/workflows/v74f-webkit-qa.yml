@@ -1242,10 +1242,25 @@ jobs:
                                           const panel = document.querySelector('#v74fSearchPanel');
                                           const host = document.querySelector('#v74fChildHost');
                                           const workspace = document.querySelector('#workspacePanel');
+                                          const style = panel ? getComputedStyle(panel) : null;
+                                          const rect = panel ? panel.getBoundingClientRect() : null;
+                                          const parent = panel?.parentElement || null;
+                                          const parentStyle = parent ? getComputedStyle(parent) : null;
+                                          const parentRect = parent ? parent.getBoundingClientRect() : null;
                                           return {
                                               controllerCurrent: window.__V74F_VIEW_CONTROLLER__?.current || 'missing',
                                               panelHidden: panel?.hidden !== false,
-                                              panelDisplay: panel ? getComputedStyle(panel).display : 'missing',
+                                              panelDisplay: style?.display || 'missing',
+                                              panelVisibility: style?.visibility || 'missing',
+                                              panelOpacity: style?.opacity || 'missing',
+                                              panelRect: rect ? {x:Math.round(rect.x),y:Math.round(rect.y),width:Math.round(rect.width),height:Math.round(rect.height)} : null,
+                                              panelClientRects: panel?.getClientRects().length || 0,
+                                              parentTag: parent?.tagName || 'missing',
+                                              parentId: parent?.id || '',
+                                              parentHidden: parent?.hidden === true,
+                                              parentDisplay: parentStyle?.display || 'missing',
+                                              parentVisibility: parentStyle?.visibility || 'missing',
+                                              parentRect: parentRect ? {x:Math.round(parentRect.x),y:Math.round(parentRect.y),width:Math.round(parentRect.width),height:Math.round(parentRect.height)} : null,
                                               hostHidden: host?.hidden !== false,
                                               workspaceHidden: workspace?.hidden !== false,
                                               searchButtonDisabled: document.querySelector('#globalSearchButton')?.disabled === true
