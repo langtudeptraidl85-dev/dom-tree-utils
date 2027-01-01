@@ -1060,29 +1060,24 @@ jobs:
 
                                       active_action = "export_tail_roundtrip"
                                       page.evaluate("""() => {
-                                          for (const method of ['share','canShare']) {
-                                              try { Object.defineProperty(navigator,method,{value:undefined,configurable:true,writable:true}); } catch (_) {}
-                                              try { Object.defineProperty(Object.getPrototypeOf(navigator),method,{value:undefined,configurable:true,writable:true}); } catch (_) {}
-                                          }
-                                          window.__V74F_QA_SHARE_DISABLED__=(typeof navigator.share!=='function'&&typeof navigator.canShare!=='function');
-                                          const nativeCreateObjectURL=URL.createObjectURL.bind(URL);
-                                          window.__V74F_QA_EXPORT_BLOB__=null;
-                                          window.__V74F_QA_EXPORT_NAME__='';
-                                          URL.createObjectURL=(blob)=>{window.__V74F_QA_EXPORT_BLOB__=blob;return nativeCreateObjectURL(blob);};
-                                          const nativeAnchorClick=HTMLAnchorElement.prototype.click;
-                                          HTMLAnchorElement.prototype.click=function(){window.__V74F_QA_EXPORT_NAME__=this.download||'';return nativeAnchorClick.call(this);};
+                                          const NativeFile=window.File;
+                                          window.__V74F_QA_EXPORT_FILE__=null;
+                                          window.File=new Proxy(NativeFile,{
+                                              construct(target,args){
+                                                  const file=Reflect.construct(target,args,target);
+                                                  window.__V74F_QA_EXPORT_FILE__=file;
+                                                  return file;
+                                              }
+                                          });
                                       }""")
-                                      if not page.evaluate("() => window.__V74F_QA_SHARE_DISABLED__"):
-                                          raise RuntimeError("EXPORT_SHARE_NOT_DISABLED")
                                       page.locator("#exportButton").click()
                                       try:
-                                          page.wait_for_function("() => window.__V74F_QA_EXPORT_BLOB__ instanceof Blob", timeout=8000)
+                                          page.wait_for_function("() => window.__V74F_QA_EXPORT_FILE__ && typeof window.__V74F_QA_EXPORT_FILE__.text === 'function'", timeout=8000)
                                       except PlaywrightTimeoutError:
-                                          export_status = page.locator("#status").get_attribute("data-reason") or "missing"
-                                          raise RuntimeError("EXPORT_BLOB_NOT_CREATED_" + re.sub(r"[^A-Za-z0-9_]", "", export_status)[:32])
-                                      exported_text = page.evaluate("async () => await window.__V74F_QA_EXPORT_BLOB__.text()")
+                                          raise RuntimeError("EXPORT_FILE_NOT_CREATED")
+                                      exported_text = page.evaluate("async () => await window.__V74F_QA_EXPORT_FILE__.text()")
                                       exported_bytes = exported_text.encode("utf-8")
-                                      exported_name = page.evaluate("() => window.__V74F_QA_EXPORT_NAME__")
+                                      exported_name = page.evaluate("() => window.__V74F_QA_EXPORT_FILE__.name")
                                       if exported_name != "tk_1.xml":
                                           raise RuntimeError("EXPORT_FILENAME_MISMATCH")
                                       exported_tail = re.search(rb"<tail\b[^>]*>", exported_bytes)
