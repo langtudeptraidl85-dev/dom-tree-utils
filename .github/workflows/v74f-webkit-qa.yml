@@ -604,6 +604,7 @@ jobs:
                                   page = browser.new_page(viewport=viewport, device_scale_factor=1)
                                   page.add_init_script("""
                                   (() => {
+                                      window.__V74F_QA_EXPORT_TRACE__ = true;
                                       const defineOff = (target, key) => {
                                           try { Object.defineProperty(target, key, { value: undefined, configurable: true }); } catch (_) {}
                                       };
@@ -617,6 +618,7 @@ jobs:
                                           blobSeen: false,
                                           blobTextReady: false,
                                           exportClickSeen: false,
+                                          exportClickTargetId: '',
                                           urlHookInstalled: false
                                       };
                                       document.addEventListener('click', event => {
@@ -624,6 +626,7 @@ jobs:
                                           if (target && (target.id === 'exportButton' ||
                                               (typeof target.closest === 'function' && target.closest('#exportButton')))) {
                                               window.__V74F_EXPORT_HARNESS__.exportClickSeen = true;
+                                              window.__V74F_EXPORT_HARNESS__.exportClickTargetId = target.id || target.tagName || '';
                                           }
                                       }, true);
                                       window.__LAST_EXPORT_XML__ = null;
@@ -1108,12 +1111,24 @@ jobs:
                                       )
 
                                       active_action = "export_tail_roundtrip"
-                                      pre_export = page.evaluate("""() => ({
-                                          shareDisabled: window.__V74F_EXPORT_HARNESS__?.shareDisabled === true &&
-                                                         typeof navigator.share !== 'function' &&
-                                                         typeof navigator.canShare !== 'function',
-                                          buttonDisabled: document.querySelector('#exportButton')?.disabled !== false
-                                      })""")
+                                      pre_export = page.evaluate("""() => {
+                                          const button = document.querySelector('#exportButton');
+                                          const rect = button?.getBoundingClientRect();
+                                          const cx = rect ? rect.left + rect.width / 2 : -1;
+                                          const cy = rect ? rect.top + rect.height / 2 : -1;
+                                          const hit = cx >= 0 ? document.elementFromPoint(cx, cy) : null;
+                                          return {
+                                              shareDisabled: window.__V74F_EXPORT_HARNESS__?.shareDisabled === true &&
+                                                             typeof navigator.share !== 'function' &&
+                                                             typeof navigator.canShare !== 'function',
+                                              buttonDisabled: button?.disabled !== false,
+                                              buttonText: button?.textContent?.trim() || '',
+                                              buttonRect: rect ? {x:rect.x,y:rect.y,width:rect.width,height:rect.height} : null,
+                                              centerHitId: hit?.id || '',
+                                              centerHitTag: hit?.tagName || '',
+                                              centerHitIsButton: !!button && (hit === button || button.contains(hit))
+                                          };
+                                      }""")
                                       if not isinstance(pre_export, dict) or pre_export.get("shareDisabled") is not True:
                                           raise RuntimeError("EXPORT_SHARE_NOT_DISABLED")
                                       if pre_export.get("buttonDisabled") is True:
@@ -1125,6 +1140,8 @@ jobs:
                                       except PlaywrightTimeoutError:
                                           export_diag = page.evaluate("""() => ({
                                               clickSeen: window.__V74F_EXPORT_HARNESS__?.exportClickSeen === true,
+                                              clickTargetId: window.__V74F_EXPORT_HARNESS__?.exportClickTargetId || '',
+                                              handlerTrace: window.__V74F_EXPORT_TRACE__ || null,
                                               blobSeen: window.__V74F_EXPORT_HARNESS__?.blobSeen === true,
                                               blobTextReady: window.__V74F_EXPORT_HARNESS__?.blobTextReady === true,
                                               urlHookInstalled: window.__V74F_EXPORT_HARNESS__?.urlHookInstalled === true,
@@ -1135,6 +1152,13 @@ jobs:
                                               raise RuntimeError("EXPORT_DIAGNOSTIC_INVALID")
                                           if export_diag.get("statusError"):
                                               raise RuntimeError("EXPORT_COPY_CAUGHT_ERROR")
+                                          handler_trace = export_diag.get("handlerTrace")
+                                          if not isinstance(handler_trace, dict) or handler_trace.get("entry") is not True:
+                                              raise RuntimeError("EXPORT_HANDLER_NOT_ENTERED")
+                                          if handler_trace.get("guard") == "missing_state":
+                                              raise RuntimeError("EXPORT_HANDLER_MISSING_STATE")
+                                          if handler_trace.get("guard") == "session_save_rejected":
+                                              raise RuntimeError("EXPORT_HANDLER_SESSION_SAVE_REJECTED")
                                           if export_diag.get("statusExported"):
                                               raise RuntimeError("EXPORT_SUCCESS_STATUS_WITHOUT_DOWNLOAD_EVENT")
                                           if export_diag.get("blobSeen"):
