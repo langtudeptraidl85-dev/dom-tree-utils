@@ -1,7 +1,7 @@
-request_id=OWNER-20270101-V74F-RUN192-D-MODULES-BBOX-ROTATION
-purpose=verify-D-fixture-2char-search-five-modules-readonly-treasure-bboxes-and-rotation-draft-state
+request_id=OWNER-20270101-V74F-RUN193-D-SYNTAX-FIX
+purpose=rerun-D-fixture-modules-search-bbox-rotation-after-harness-syntax-fix
 created_at=2027-01-01
-nonce=V74F-RUN192-C1A7CDC1-0EED894C-20270101
+nonce=V74F-RUN193-C1A7CDC1-ECAE910E-20270101
 TARGET_SHA=94eec93c069be946c4cd5c93068795d462453a6f
 V74F_PRIVATE_BUILDER_BLOB=c1a7cdc156f19e2716af7b4b92b20f58809aaed4
-RUN=V74F_SLICE_D_RUN192_MODULES_BBOX_ROTATION
+RUN=V74F_SLICE_D_RUN193_SYNTAX_FIX
