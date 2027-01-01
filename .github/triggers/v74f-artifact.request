@@ -1,7 +1,7 @@
-request_id=OWNER-20270101-V74F-RUN170-VECTOR-INPUT-ORDER
-purpose=verify-skills-panel-after-attaching-vector-input-before-immediate-validation
+request_id=OWNER-20270101-V74F-RUN171-EXPORT-BLOB-CAPTURE
+purpose=verify-skills-panel-and-export-blob-in-synthetic-WebKit-without-download-event-dependency
 created_at=2027-01-01
-nonce=V74F-RUN170-286F77B9-20270101
+nonce=V74F-RUN171-286F77B9-20270101
 TARGET_SHA=13917437f3e62be4b54eb0b685854bc7c96c1459
 V74F_PRIVATE_BUILDER_BLOB=286f77b982237ae2abaad73a5ef6e2bc96f6caec
-RUN=V74F_SLICE_C_RUN170_VECTOR_INPUT_ORDER
+RUN=V74F_SLICE_C_RUN171_EXPORT_BLOB_CAPTURE
