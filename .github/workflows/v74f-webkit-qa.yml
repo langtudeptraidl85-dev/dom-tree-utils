@@ -952,8 +952,34 @@ jobs:
                                           };
                                       }""")
                                       print("V74F_FACTION_MODULE_DIAG " + json.dumps(faction_module_diag, sort_keys=True, separators=(",", ":")))
+                                      page.evaluate("""() => {
+                                          window.__V74F_RECORD_CLICK__ = {seen:false,targetTag:'',targetClass:''};
+                                          document.querySelector('#recordList')?.addEventListener('click', event => {
+                                              window.__V74F_RECORD_CLICK__ = {
+                                                  seen:true,
+                                                  targetTag:event.target?.tagName || '',
+                                                  targetClass:typeof event.target?.className === 'string' ? event.target.className.slice(0,48) : ''
+                                              };
+                                          }, true);
+                                      }""")
                                       page.locator("#recordList .record").first.click()
                                       page.wait_for_timeout(100)
+                                      faction_after_click = page.evaluate("""() => {
+                                          const detail = document.querySelector('#detailPanel');
+                                          const rect = detail?.getBoundingClientRect();
+                                          return {
+                                              controllerCurrent: window.__V74F_VIEW_CONTROLLER__?.current || 'missing',
+                                              clickSeen: window.__V74F_RECORD_CLICK__?.seen === true,
+                                              clickTargetTag: window.__V74F_RECORD_CLICK__?.targetTag || '',
+                                              clickTargetClass: window.__V74F_RECORD_CLICK__?.targetClass || '',
+                                              detailHidden: detail?.hidden === true,
+                                              detailDisplay: detail ? getComputedStyle(detail).display : 'missing',
+                                              detailRect: rect ? {x:Math.round(rect.x),y:Math.round(rect.y),width:Math.round(rect.width),height:Math.round(rect.height)} : null,
+                                              hostHidden: document.querySelector('#v74fChildHost')?.hidden === true,
+                                              statusLength: document.querySelector('#v74fStatusText')?.textContent?.length || 0
+                                          };
+                                      }""")
+                                      print("V74F_FACTION_AFTER_CLICK " + json.dumps(faction_after_click, sort_keys=True, separators=(",", ":")))
                                       faction_status = page.locator("#v74fStatusText").inner_text()
                                       faction_status_diag = {
                                           "statusLength": len(faction_status),
