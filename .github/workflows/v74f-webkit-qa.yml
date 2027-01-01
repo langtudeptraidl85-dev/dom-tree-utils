@@ -1099,6 +1099,11 @@ jobs:
                                           print("ERR_G4_SEARCH_FOCUS_DIAGNOSTIC orientation=" + label + " code=" + detail)
                                           page.close()
                                           continue
+                                      if active_action == "export_tail_roundtrip" and isinstance(exc, RuntimeError):
+                                          export_code = str(exc).split("_")
+                                          if export_code and export_code[0] == "EXPORT":
+                                              safe_export_code = re.sub(r"[^A-Z0-9_]", "", str(exc))[:64]
+                                              print("ERR_" + safe_export_code)
                                       safe_type = type(exc).__name__
                                       if safe_type not in {"Error","TimeoutError","RuntimeError","AssertionError","ValueError","TypeError","OSError"}:
                                           safe_type = "OtherError"
