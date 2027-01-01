@@ -971,6 +971,9 @@ jobs:
                                           const statusText = document.querySelector('#v74fStatusText');
                                           const statusStyle = statusRow ? getComputedStyle(statusRow) : null;
                                           const statusRect = statusRow ? statusRow.getBoundingClientRect() : null;
+                                          const header = document.querySelector('body>header');
+                                          const headerStyle = header ? getComputedStyle(header) : null;
+                                          const headerRect = header ? header.getBoundingClientRect() : null;
                                           return {
                                               controllerCurrent: window.__V74F_VIEW_CONTROLLER__?.current || 'missing',
                                               clickSeen: window.__V74F_RECORD_CLICK__?.seen === true,
@@ -984,7 +987,16 @@ jobs:
                                               statusInnerLength: statusText?.innerText?.length || 0,
                                               statusRowDisplay: statusStyle?.display || 'missing',
                                               statusRowVisibility: statusStyle?.visibility || 'missing',
-                                              statusRowRect: statusRect ? {x:Math.round(statusRect.x),y:Math.round(statusRect.y),width:Math.round(statusRect.width),height:Math.round(statusRect.height)} : null
+                                              statusRowHeight: statusStyle?.height || 'missing',
+                                              statusRowMinHeight: statusStyle?.minHeight || 'missing',
+                                              statusRowMaxHeight: statusStyle?.maxHeight || 'missing',
+                                              statusRowFlexShrink: statusStyle?.flexShrink || 'missing',
+                                              statusRowOffsetHeight: statusRow?.offsetHeight || 0,
+                                              statusRowRect: statusRect ? {x:Math.round(statusRect.x),y:Math.round(statusRect.y),width:Math.round(statusRect.width),height:Math.round(statusRect.height)} : null,
+                                              headerDisplay: headerStyle?.display || 'missing',
+                                              headerHeight: headerStyle?.height || 'missing',
+                                              headerOverflow: headerStyle?.overflow || 'missing',
+                                              headerRect: headerRect ? {x:Math.round(headerRect.x),y:Math.round(headerRect.y),width:Math.round(headerRect.width),height:Math.round(headerRect.height)} : null
                                           };
                                       }""")
                                       print("V74F_FACTION_AFTER_CLICK " + json.dumps(faction_after_click, sort_keys=True, separators=(",", ":")))
