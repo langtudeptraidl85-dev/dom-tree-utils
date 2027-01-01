@@ -1133,9 +1133,16 @@ jobs:
                                           raise RuntimeError("EXPORT_SHARE_NOT_DISABLED")
                                       if pre_export.get("buttonDisabled") is True:
                                           raise RuntimeError("EXPORT_BUTTON_DISABLED")
+                                      page.locator("#exportButton").click()
+                                      page.wait_for_function(
+                                          "() => document.querySelector('#v74e-slot-dialog')?.hidden === false",
+                                          timeout=5000
+                                      )
+                                      if not page.locator("#v74e-slot-dialog [data-slot-confirm]").is_visible():
+                                          raise RuntimeError("EXPORT_SLOT_CONFIRM_NOT_VISIBLE")
                                       try:
                                           with page.expect_download(timeout=12000) as download_info:
-                                              page.locator("#exportButton").click()
+                                              page.locator("#v74e-slot-dialog [data-slot-confirm]").click()
                                           export_download = download_info.value
                                       except PlaywrightTimeoutError:
                                           export_diag = page.evaluate("""() => ({
