@@ -908,16 +908,51 @@ jobs:
                                       tab_panels = page.locator("#editorFields [data-detail-tab]")
                                       if tab_buttons.count() != 7 or tab_panels.count() != 7:
                                           raise RuntimeError("GENERAL_TAB_COUNT")
+                                      expected_panel_keys = {"stats", "skills", "traits", "equipment", "personal", "relations", "biography"}
+                                      seen_panel_keys = set()
                                       for tab_index in range(7):
-                                          tab_buttons.nth(tab_index).click()
-                                          panel = tab_panels.nth(tab_index)
-                                          if not panel.is_visible() or not panel.inner_text().strip():
-                                              print("ERR_G4_GENERAL_TAB_EMPTY orientation=" + label + " tab=" + str(tab_index + 1))
+                                          button = tab_buttons.nth(tab_index)
+                                          button.click()
+                                          button_target = (button.inner_text().strip() + "|aria-current=" + str(button.get_attribute("aria-current")))
+                                          active_buttons = page.locator("#editorFields .detail-tabs .detail-tab[aria-current='page']")
+                                          visible_panels = page.locator("#editorFields [data-detail-tab]:visible")
+                                          visible_count = visible_panels.count()
+                                          panel = visible_panels.first if visible_count == 1 else tab_panels.first
+                                          panel_key = panel.get_attribute("data-detail-tab") or ""
+                                          text_len = len(panel.inner_text().strip()) if visible_count == 1 else 0
+                                          rect = panel.bounding_box() if visible_count == 1 else None
+                                          other_panels_hidden = page.locator("#editorFields [data-detail-tab][hidden]").count() == 6
+                                          valid = (
+                                              button.get_attribute("aria-current") == "page"
+                                              and active_buttons.count() == 1
+                                              and visible_count == 1
+                                              and panel_key in expected_panel_keys
+                                              and panel_key not in seen_panel_keys
+                                              and other_panels_hidden
+                                              and text_len > 0
+                                              and rect is not None
+                                              and rect.get("width", 0) > 0
+                                              and rect.get("height", 0) > 0
+                                          )
+                                          if not valid:
+                                              print("G4_TAB_DIAG orientation=" + label
+                                                    + " buttons=" + str(tab_buttons.count())
+                                                    + " panels=" + str(tab_panels.count())
+                                                    + " button_target=" + button_target
+                                                    + " panel_key=" + panel_key
+                                                    + " visible=" + str(visible_count)
+                                                    + " text_len=" + str(text_len))
                                               raise SystemExit(1)
-                                          rect = panel.bounding_box()
-                                          if not rect or rect.get("width", 0) <= 0 or rect.get("height", 0) <= 0:
-                                              print("ERR_G4_GENERAL_TAB_ZERO_RECT orientation=" + label + " tab=" + str(tab_index + 1))
-                                              raise SystemExit(1)
+                                          seen_panel_keys.add(panel_key)
+                                      if seen_panel_keys != expected_panel_keys:
+                                          print("G4_TAB_DIAG orientation=" + label
+                                                + " buttons=" + str(tab_buttons.count())
+                                                + " panels=" + str(tab_panels.count())
+                                                + " button_target=coverage"
+                                                + " panel_key=" + ",".join(sorted(seen_panel_keys))
+                                                + " visible=" + str(page.locator("#editorFields [data-detail-tab]:visible").count())
+                                                + " text_len=0")
+                                          raise SystemExit(1)
                                       if page.locator("#detailPanel [data-back]").count() != 1:
                                           raise RuntimeError("DUPLICATE_DETAIL_BACK")
                                       if page.locator("#editorFields .editor-field").filter(has_text="prestige · thuộc tính XML").count() != 1:
