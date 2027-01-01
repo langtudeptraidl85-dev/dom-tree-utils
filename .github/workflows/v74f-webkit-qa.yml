@@ -1237,8 +1237,32 @@ jobs:
                                       click_back("#v74fTierPanel [data-back]")
                                       active_action = "search_open"
                                       page.locator("#globalSearchButton").click()
+                                      page.wait_for_timeout(250)
+                                      search_route_diag = page.evaluate("""() => {
+                                          const panel = document.querySelector('#v74fSearchPanel');
+                                          const host = document.querySelector('#v74fChildHost');
+                                          const workspace = document.querySelector('#workspacePanel');
+                                          return {
+                                              controllerCurrent: window.__V74F_VIEW_CONTROLLER__?.current || 'missing',
+                                              panelHidden: panel?.hidden !== false,
+                                              panelDisplay: panel ? getComputedStyle(panel).display : 'missing',
+                                              hostHidden: host?.hidden !== false,
+                                              workspaceHidden: workspace?.hidden !== false,
+                                              searchButtonDisabled: document.querySelector('#globalSearchButton')?.disabled === true
+                                          };
+                                      }""")
+                                      if not isinstance(search_route_diag, dict):
+                                          raise RuntimeError("SEARCH_ROUTE_DIAGNOSTIC_INVALID")
+                                      if search_route_diag.get("controllerCurrent") != "search":
+                                          raise RuntimeError("SEARCH_ROUTE_CONTROLLER_NOT_SEARCH")
+                                      if search_route_diag.get("panelHidden") is True:
+                                          raise RuntimeError("SEARCH_ROUTE_PANEL_HIDDEN")
+                                      if search_route_diag.get("hostHidden") is True:
+                                          raise RuntimeError("SEARCH_ROUTE_HOST_HIDDEN")
+                                      if search_route_diag.get("workspaceHidden") is True:
+                                          raise RuntimeError("SEARCH_ROUTE_WORKSPACE_HIDDEN")
                                       if not page.locator("#v74fSearchPanel").is_visible():
-                                          raise RuntimeError("SEARCH_ROUTE")
+                                          raise RuntimeError("SEARCH_ROUTE_NOT_VISIBLE")
                                       if page.locator("#offlineDataPanel").count() and not page.locator("#offlineDataPanel").is_visible():
                                           raise RuntimeError("SEARCH_CONTENT")
                                       active_action = "search_back"
