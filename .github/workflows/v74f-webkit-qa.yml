@@ -1072,6 +1072,8 @@ jobs:
                                           const nativeAnchorClick=HTMLAnchorElement.prototype.click;
                                           HTMLAnchorElement.prototype.click=function(){window.__V74F_QA_EXPORT_NAME__=this.download||'';return nativeAnchorClick.call(this);};
                                       }""")
+                                      if not page.evaluate("() => window.__V74F_QA_SHARE_DISABLED__"):
+                                          raise RuntimeError("EXPORT_SHARE_NOT_DISABLED")
                                       page.locator("#exportButton").click()
                                       try:
                                           page.wait_for_function("() => window.__V74F_QA_EXPORT_BLOB__ instanceof Blob", timeout=8000)
