@@ -925,13 +925,26 @@ jobs:
                                               });
                                               const panel=unhidden.length===1?unhidden[0]:null;
                                               const rect=panel?.getBoundingClientRect();
+                                              const style=panel?getComputedStyle(panel):null;
+                                              let ancestorDisplayNone=false,ancestorHidden=false;
+                                              for(let node=panel;node;node=node.parentElement){
+                                                  const ancestorStyle=getComputedStyle(node);
+                                                  if(ancestorStyle.display==='none')ancestorDisplayNone=true;
+                                                  if(node.hidden||ancestorStyle.visibility==='hidden')ancestorHidden=true;
+                                              }
+                                              const host=panel?.parentElement;
                                               return {
                                                   activeButtons:active.length,
                                                   visible:visible.length,
                                                   panelKey:unhidden.map(el=>el.getAttribute('data-detail-tab')||'missing').join(',')||'none',
-                                                  textLen:panel?(panel.innerText||'').trim().length:0,
+                                                  textLen:panel?(panel.textContent||'').trim().length:0,
+                                                  innerTextLen:panel?(panel.innerText||'').trim().length:0,
                                                   hiddenOthers:panels.filter(el=>el!==panel&&el.hidden).length,
-                                                  width:rect?.width||0,height:rect?.height||0
+                                                  width:rect?.width||0,height:rect?.height||0,
+                                                  display:style?.display||'none',visibility:style?.visibility||'hidden',
+                                                  parentDisplay:host?getComputedStyle(host).display:'missing',
+                                                  ancestorDisplayNone,ancestorHidden,
+                                                  fallback:!!panel?.querySelector('.v74f-readonly-block')
                                               };
                                           }""")
                                           active_buttons_count = panel_diag["activeButtons"]
@@ -957,7 +970,16 @@ jobs:
                                                     + " button_target=" + button_target
                                                     + " panel_key=" + panel_key
                                                     + " visible=" + str(visible_count)
-                                                    + " text_len=" + str(text_len))
+                                                     + " text_len=" + str(text_len)
+                                                     + " inner_text_len=" + str(panel_diag["innerTextLen"])
+                                                     + " display=" + panel_diag["display"]
+                                                     + " visibility=" + panel_diag["visibility"]
+                                                     + " parent_display=" + panel_diag["parentDisplay"]
+                                                     + " width=" + str(int(panel_diag["width"]))
+                                                     + " height=" + str(int(panel_diag["height"]))
+                                                     + " ancestor_display_none=" + ("1" if panel_diag["ancestorDisplayNone"] else "0")
+                                                     + " ancestor_hidden=" + ("1" if panel_diag["ancestorHidden"] else "0")
+                                                     + " fallback=" + ("1" if panel_diag["fallback"] else "0"))
                                               raise SystemExit(1)
                                           seen_panel_keys.add(panel_key)
                                       if seen_panel_keys != expected_panel_keys:
@@ -1333,7 +1355,7 @@ jobs:
           from pathlib import Path
           source = Path(os.environ["RUNNER_TEMP"]) / "v74f-gate-log.txt"
           lines = source.read_text(encoding="utf-8", errors="replace").splitlines() if source.is_file() else []
-          safe = re.compile(r"^(?:V74F_[A-Z0-9_]+|ERR_[A-Z0-9_]+(?: (?:orientation=(?:portrait|landscape)|selector=[a-z_]+|action=[a-z_]+|exception=(?:Error|TimeoutError|RuntimeError|AssertionError|ValueError|TypeError|OSError|OtherError)))*)$")
+          safe = re.compile(r"^(?:V74F_[A-Z0-9_]+|ERR_[A-Z0-9_]+(?: (?:orientation=(?:portrait|landscape)|selector=[a-z_]+|action=[a-z_]+|exception=(?:Error|TimeoutError|RuntimeError|AssertionError|ValueError|TypeError|OSError|OtherError)|buttons=\\d+|panels=\\d+|button_target=[^|]{1,48}|panel_key=[a-z_,]{1,80}|visible=\\d+|text_len=\\d+|inner_text_len=\\d+|display=(?:none|block|grid|flex|inline|contents)|visibility=(?:hidden|visible|collapse)|parent_display=(?:none|block|grid|flex|inline|contents|missing)|width=\\d+|height=\\d+|ancestor_display_none=[01]|ancestor_hidden=[01]|fallback=[01]))*)$")
           selected = [line.strip() for line in lines if safe.fullmatch(line.strip())]
           body = ["V7.4f WebKit QA failure — Zero-Leak diagnostic", "", "Run: " + "${{ github.run_id }}", "TARGET_SHA: " + "${{ steps.resolve-target.outputs.target_sha }}", "", "Last safe diagnostic lines (maximum 40):"]
           body.extend(selected[-40:] or ["NO_SAFE_DIAGNOSTIC_MARKERS"])
