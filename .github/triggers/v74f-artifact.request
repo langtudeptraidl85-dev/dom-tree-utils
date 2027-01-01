@@ -1,8 +1,8 @@
-request_id=OWNER-20270101-V74F-RUN151-TAB-KEY-DIAG
-purpose=zero-leak-key-based-general-tab-panel-bijection-and-search-focus-portrait-landscape
+request_id=OWNER-20270101-V74F-RUN152-DOM-VISIBILITY
+purpose=verify-runtime-detail-tab-panel-key-pairing-using-dom-hidden-style-and-bounds
 created_at=2027-01-01
-nonce=V74F-RUN151-TAB-KEY-DIAG-20270101
+nonce=V74F-RUN152-DOM-VISIBILITY-20270101
 target_sha=8e5c937618d2755368f13e98872b01e49144cc94
 TARGET_SHA=8e5c937618d2755368f13e98872b01e49144cc94
 V74F_PRIVATE_BUILDER_BLOB=11dbc03eb73d5709bcbd1137819766d33a134b24
-RUN=V74F_SLICE_C_RUN151_KEYED_TAB_DIAGNOSTICS
+RUN=V74F_SLICE_C_RUN152_DOM_VISIBILITY_DIAG
