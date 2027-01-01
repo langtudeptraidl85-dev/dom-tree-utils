@@ -967,6 +967,10 @@ jobs:
                                       faction_after_click = page.evaluate("""() => {
                                           const detail = document.querySelector('#detailPanel');
                                           const rect = detail?.getBoundingClientRect();
+                                          const statusRow = document.querySelector('#v74fStatusRow');
+                                          const statusText = document.querySelector('#v74fStatusText');
+                                          const statusStyle = statusRow ? getComputedStyle(statusRow) : null;
+                                          const statusRect = statusRow ? statusRow.getBoundingClientRect() : null;
                                           return {
                                               controllerCurrent: window.__V74F_VIEW_CONTROLLER__?.current || 'missing',
                                               clickSeen: window.__V74F_RECORD_CLICK__?.seen === true,
@@ -976,7 +980,11 @@ jobs:
                                               detailDisplay: detail ? getComputedStyle(detail).display : 'missing',
                                               detailRect: rect ? {x:Math.round(rect.x),y:Math.round(rect.y),width:Math.round(rect.width),height:Math.round(rect.height)} : null,
                                               hostHidden: document.querySelector('#v74fChildHost')?.hidden === true,
-                                              statusLength: document.querySelector('#v74fStatusText')?.textContent?.length || 0
+                                              statusLength: statusText?.textContent?.length || 0,
+                                              statusInnerLength: statusText?.innerText?.length || 0,
+                                              statusRowDisplay: statusStyle?.display || 'missing',
+                                              statusRowVisibility: statusStyle?.visibility || 'missing',
+                                              statusRowRect: statusRect ? {x:Math.round(statusRect.x),y:Math.round(statusRect.y),width:Math.round(statusRect.width),height:Math.round(statusRect.height)} : null
                                           };
                                       }""")
                                       print("V74F_FACTION_AFTER_CLICK " + json.dumps(faction_after_click, sort_keys=True, separators=(",", ":")))
