@@ -933,9 +933,23 @@ jobs:
 
                                       active_action = "faction_scope_status"
                                       page.locator("#v74fBottomDock [data-module='factions']").click()
+                                      faction_module_diag = page.evaluate("""() => ({
+                                          active: window.state?.active || 'missing',
+                                          recordCount: document.querySelectorAll('#recordList .record').length,
+                                          workspaceHidden: document.querySelector('#workspacePanel')?.hidden === true,
+                                          detailHidden: document.querySelector('#detailPanel')?.hidden === true
+                                      })""")
+                                      print("V74F_FACTION_MODULE_DIAG " + json.dumps(faction_module_diag, sort_keys=True, separators=(",", ":")))
                                       page.locator("#recordList .record").first.click()
                                       faction_status = page.locator("#v74fStatusText").inner_text()
-                                      if "Phe 900" not in faction_status or "12 tướng" not in faction_status or "12 thành" not in faction_status:
+                                      faction_status_diag = {
+                                          "statusLength": len(faction_status),
+                                          "hasFaction900": "Phe 900" in faction_status,
+                                          "has12Generals": "12 tướng" in faction_status,
+                                          "has12Cities": "12 thành" in faction_status
+                                      }
+                                      print("V74F_FACTION_STATUS_DIAG " + json.dumps(faction_status_diag, sort_keys=True, separators=(",", ":")))
+                                      if not all(faction_status_diag.values()):
                                           raise RuntimeError("STATUS_FACTION_SCOPE")
                                       click_back("#detailPanel [data-back]")
 
