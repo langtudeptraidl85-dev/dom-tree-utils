@@ -541,9 +541,14 @@ jobs:
                           gid = 7000 + index
                           camp_id = 900 if index < 12 else 901 + ((index - 12) % 29)
                           city_id = 8000 if camp_id == 900 else 8011 + (camp_id - 900)
-                          item_values = "0,0,5,0,0,0" if index < 82 else zero6
+                          if index < 4 or 8 <= index < 86:
+                              item_vector = [0, 0, 0, 0, 0, 0]
+                              item_vector[index % 6] = index + 1
+                              item_values = ",".join(str(value) for value in item_vector)
+                          else:
+                              item_values = zero6
                           cof_xml = (f'<cof count="2">{100 + (index % 100)},{200 + (index % 100)},</cof>'
-                                     if index < 1080 else "")
+                                     if index < 4 or 8 <= index < 1084 else "")
                           general_rows.append(
                               f'<general id="{gid}" loyalty="90" exp="120" prestige="10000" notoriety="0" '
                               f'health="100" hp="100" birth="180" deathyear="0" deathmonth="0" entryyear="200" '
@@ -584,7 +589,7 @@ jobs:
                           '<tail size="00000000" hash="00000000"/></HMBY>'
                       )
                       cof_trailing_count = len(re.findall(r'<cof\b[^>]*>[^<]*,</cof>', fixture_xml))
-                      item_nonzero_count = sum(index < 82 for index in range(len(general_rows)))
+                      item_nonzero_count = sum(index < 4 or 8 <= index < 86 for index in range(len(general_rows)))
                       if (len(general_rows), len(city_rows), len(camp_rows), item_nonzero_count, cof_trailing_count) != (1907, 130, 30, 82, 1080):
                           raise RuntimeError("D_FIXTURE_COUNTS_INVALID")
                       print("V74F_D_FIXTURE_COUNTS generals=1907 cities=130 camps=30 item_nonzero=82 cof_trailing=1080")
@@ -872,6 +877,22 @@ jobs:
                                       )
                                       if page.locator("#recordList .record").count() < 10:
                                           raise RuntimeError("FIXTURE_GENERAL_LIST_EMPTY")
+                                      initial_module_diag = page.evaluate("""() => ({
+                                          generalTotal: Number((document.querySelector('#countMain')?.textContent || '').replace(/[^0-9]/g,'')),
+                                          firstPageRows: document.querySelectorAll('#recordList .record').length,
+                                          statusHasGeneralCount: (document.querySelector('#v74fStatusText')?.textContent || '').includes('1.907 tướng'),
+                                          statusHasCityCount: (document.querySelector('#v74fStatusText')?.textContent || '').includes('130 thành')
+                                      })""")
+                                      if initial_module_diag.get("generalTotal") != 1907 or not initial_module_diag.get("statusHasGeneralCount") or not initial_module_diag.get("statusHasCityCount"):
+                                          raise RuntimeError("D_GENERAL_CITY_TOTALS")
+                                      bbox_samples = page.evaluate("""() => [...document.querySelectorAll('#recordList .record')].slice(0,8).map((el,index) => {
+                                          const rect=el.getBoundingClientRect();
+                                          return {index,width:Math.round(rect.width),height:Math.round(rect.height)};
+                                      })""")
+                                      if len(bbox_samples) != 8 or any(row["width"] <= 0 or row["height"] <= 0 for row in bbox_samples):
+                                          raise RuntimeError("D_GENERAL_BBOX_INVALID")
+                                      print("V74F_D_GENERAL_BBOX_PASS samples=8")
+                                      print("V74F_D_INITIAL_TOTALS_PASS generals=1907 cities=130")
                                       if not page.locator("#status").count():
                                           raise RuntimeError("STATUS_NODE_MISSING")
 
@@ -944,6 +965,10 @@ jobs:
                                       if not second_focus["workspaceVisible"]:
                                           raise RuntimeError("SEARCH_ROUTE")
                                       page.wait_for_function("() => document.querySelectorAll('#globalSearchResults button').length > 0", timeout=6000)
+                                      two_char_results = page.locator("#globalSearchResults button").count()
+                                      if two_char_results < 1:
+                                          raise RuntimeError("D_TWO_CHAR_SEARCH_EMPTY")
+                                      print("V74F_D_TWO_CHAR_SEARCH_PASS query=70 results=" + str(two_char_results))
                                       print("SEARCH_FOCUS_PASS orientation=" + label)
                                       click_back("#v74fSearchPanel [data-back]")
 
@@ -1039,6 +1064,36 @@ jobs:
                                       }""")
                                       if page.locator("#recordList .record").count() < 10 or city_density < minimum_rows:
                                           raise RuntimeError("CITY_LIST_DENSITY")
+                                      module_expectations = (("generals",1907),("cities",130),("factions",30),("technology",30),("treasures",82))
+                                      for module_name, expected_total in module_expectations:
+                                          active_action = "d_module_" + module_name
+                                          page.locator("#v74fBottomDock [data-module='" + module_name + "']").click()
+                                          page.wait_for_timeout(60)
+                                          module_diag = page.evaluate("""() => {
+                                              const button = document.querySelector('#v74fBottomDock .module.active');
+                                              const title = document.querySelector('#moduleTitle');
+                                              const raw = document.querySelector('#countMain')?.textContent || '';
+                                              return {
+                                                  total:Number(raw.replace(/[^0-9]/g,'')),
+                                                  activeModule:button?.dataset.module || '',
+                                                  titleLength:title?.textContent?.trim().length || 0,
+                                                  workspaceVisible:document.querySelector('#workspacePanel')?.hidden === false
+                                              };
+                                          }""")
+                                          if (module_diag.get("total") != expected_total or module_diag.get("activeModule") != module_name or module_diag.get("titleLength",0) < 1 or not module_diag.get("workspaceVisible"):
+                                              raise RuntimeError("D_MODULE_COVERAGE")
+                                          print("V74F_D_MODULE_PASS module=" + module_name + " records=" + str(expected_total))
+                                          if module_name == "treasures":
+                                              if page.locator("#recordList .record").count() < 1:
+                                                  raise RuntimeError("D_TREASURE_FIXTURE_EMPTY")
+                                              page.locator("#recordList .record").first.click()
+                                              page.wait_for_timeout(60)
+                                              writable_treasure_fields = page.locator("#editorFields input:not([disabled])").count()
+                                              if writable_treasure_fields:
+                                                  raise RuntimeError("D_TREASURE_NOT_READONLY")
+                                              print("V74F_D_TREASURE_READONLY_PASS")
+                                              click_back("#detailPanel [data-back]")
+                                      page.locator("#v74fBottomDock [data-module='generals']").click()
 
                                       active_action = "general_detail_tabs"
                                       page.locator("#v74fBottomDock [data-module='generals']").click()
@@ -1193,6 +1248,36 @@ jobs:
                                           "() => document.querySelector('#sessionSaveButton')?.disabled === false",
                                           timeout=5000
                                       )
+                                      active_action = "d_rotation_state_preservation"
+                                      page.locator("#editorFields .detail-tabs .detail-tab").nth(1).click()
+                                      rotation_before = page.evaluate("""() => ({
+                                          tab:document.querySelector('#editorFields .detail-tabs .detail-tab[aria-current="page"]')?.textContent?.trim() || '',
+                                          detailText:document.querySelector('#detailPanel')?.textContent || '',
+                                          loyalty:document.querySelector('#editorFields .editor-field input[aria-label="Trung thành"]')?.value || '',
+                                          draftEnabled:document.querySelector('#sessionSaveButton')?.disabled === false,
+                                          detailVisible:document.querySelector('#detailPanel')?.hidden === false
+                                      })""")
+                                      alternate_size = {"portrait": {"width":844,"height":390}, "landscape": {"width":390,"height":844}}[label]
+                                      original_size = {"portrait": {"width":390,"height":844}, "landscape": {"width":844,"height":390}}[label]
+                                      for rotation_size in (alternate_size, original_size):
+                                          page.set_viewport_size(rotation_size)
+                                          page.wait_for_timeout(150)
+                                          rotation_after = page.evaluate("""() => ({
+                                              tab:document.querySelector('#editorFields .detail-tabs .detail-tab[aria-current="page"]')?.textContent?.trim() || '',
+                                              detailText:document.querySelector('#detailPanel')?.textContent || '',
+                                              loyalty:document.querySelector('#editorFields .editor-field input[aria-label="Trung thành"]')?.value || '',
+                                              draftEnabled:document.querySelector('#sessionSaveButton')?.disabled === false,
+                                              detailVisible:document.querySelector('#detailPanel')?.hidden === false,
+                                              controllerCurrent:window.__V74F_VIEW_CONTROLLER__?.current || 'missing'
+                                          })""")
+                                          if (rotation_after.get("tab") != rotation_before.get("tab") or
+                                                  rotation_after.get("detailText") != rotation_before.get("detailText") or
+                                                  rotation_after.get("loyalty") != "92" or
+                                                  rotation_after.get("draftEnabled") is not True or
+                                                  rotation_after.get("detailVisible") is not True or
+                                                  rotation_after.get("controllerCurrent") != "detail"):
+                                              raise RuntimeError("D_ROTATION_STATE_LOST")
+                                      print("V74F_D_ROTATION_STATE_PASS orientation=" + label)
                                       page.locator("#sessionSaveButton").click()
                                       page.wait_for_function(
                                           "() => document.querySelector('#sessionSaveButton')?.disabled === true",
