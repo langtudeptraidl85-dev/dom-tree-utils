@@ -659,10 +659,10 @@ jobs:
                                   page.add_init_script("""
                                   (() => {
                                       window.__V74F_QA_EXPORT_TRACE__ = true;
-                                      window.__V74F_EXPORT_WRITE_TRACE__ = [];
+                                      window.__V74F_EXPORT_WRITE_TRACE__ = ['init'];
                                       const traceExportWrite = (kind, value, node) => {
                                           if (!node || node.id !== 'exportButton') return;
-                                          const frames = String(new Error().stack || '').split('\n').slice(2, 9).map(frame => {
+                                          const frames = String(new Error().stack || '').split('\\n').slice(2, 9).map(frame => {
                                               let match = frame.match(/^\s*([^@]*)@.*?:(\d+):(\d+)\s*$/);
                                               if (!match) match = frame.match(/^\s*at\s+([^\s(]+)?\s*\(?[^)]*:(\d+):(\d+)\)?\s*$/);
                                               if (!match) return 'anonymous';
@@ -692,6 +692,16 @@ jobs:
                                       Element.prototype.removeAttribute = function(name) {
                                           if (String(name).toLowerCase() === 'disabled') traceExportWrite('removeAttribute', false, this);
                                           return nativeRemoveAttribute.call(this, name);
+                                      };
+                                      const nativeToggleAttribute = Element.prototype.toggleAttribute;
+                                      Element.prototype.toggleAttribute = function(name, force) {
+                                          if (String(name).toLowerCase() === 'disabled') traceExportWrite('toggleAttribute', force === undefined ? 'toggle' : !!force, this);
+                                          return nativeToggleAttribute.call(this, name, force);
+                                      };
+                                      const nativeSetAttributeNS = Element.prototype.setAttributeNS;
+                                      Element.prototype.setAttributeNS = function(namespace, name, value) {
+                                          if (String(name).toLowerCase() === 'disabled') traceExportWrite('setAttributeNS', value, this);
+                                          return nativeSetAttributeNS.call(this, namespace, name, value);
                                       };
                                       const defineOff = (target, key) => {
                                           try { Object.defineProperty(target, key, { value: undefined, configurable: true }); } catch (_) {}
