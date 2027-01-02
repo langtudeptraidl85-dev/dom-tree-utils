@@ -1180,7 +1180,15 @@ jobs:
                                       page.evaluate("""() => {
                                           const input=document.querySelector("#globalSearchInput");
                                           if(!input)throw new Error("SEARCH_INPUT_MISSING");
-                                          const probe={node:input,events:[]};
+                                          const routeEvents=[];
+                                          const controller=window.__V74F_VIEW_CONTROLLER__;
+                                          if(controller){
+                                              const originalOpen=controller.open;
+                                              controller.open=function(name){routeEvents.push("open:"+name);return originalOpen.call(this,name);};
+                                              const originalClose=controller.close;
+                                              controller.close=function(){routeEvents.push("close");return originalClose.call(this);};
+                                          }
+                                          const probe={node:input,events:[],routeEvents};
                                           input.addEventListener("focus",()=>probe.events.push("focus"));
                                           input.addEventListener("blur",()=>probe.events.push("blur"));
                                           input.addEventListener("input",()=>probe.events.push("input"));
@@ -1199,7 +1207,8 @@ jobs:
                                               const eventMask=(events.includes("focus")?1:0)|(events.includes("blur")?2:0)|(events.includes("input")?4:0)|(events.includes("focusin")?8:0)|(events.includes("focusout")?16:0);
                                               const activeId=active?.id||"";
                                               const activeCode=activeId==="globalSearchInput"?"INPUT":activeId==="v74fCopyReport"?"COPY":activeId==="globalSearchButton"?"SEARCH_BUTTON":activeId==="workspacePanel"?"WORKSPACE":activeId==="v74fSearchPanel"?"SEARCH_PANEL":active===document.body?"BODY":"OTHER";
-                                              return {sameNode:probe.node===input,connected:!!input?.isConnected,activeCode,inputCount:document.querySelectorAll("#globalSearchInput").length,valueLength:input?.value?.length||0,panelHidden:document.querySelector("#v74fSearchPanel")?.hidden===true,hostHidden:document.querySelector("#v74fChildHost")?.hidden===true,eventMask};
+                                              const current=window.__V74F_VIEW_CONTROLLER__?.current||"missing";
+                                              return {sameNode:probe.node===input,connected:!!input?.isConnected,activeCode,inputCount:document.querySelectorAll("#globalSearchInput").length,valueLength:input?.value?.length||0,panelHidden:document.querySelector("#v74fSearchPanel")?.hidden===true,hostHidden:document.querySelector("#v74fChildHost")?.hidden===true,eventMask,current,routeEvents:probe.routeEvents||[]};
                                           }""")
                                           print("V74F_E_SEARCH_FOCUS_SAME_NODE_" + ("1" if focus_diag.get("sameNode") else "0"))
                                           print("V74F_E_SEARCH_FOCUS_CONNECTED_" + ("1" if focus_diag.get("connected") else "0"))
@@ -1209,6 +1218,8 @@ jobs:
                                           print("V74F_E_SEARCH_FOCUS_PANEL_HIDDEN_" + ("1" if focus_diag.get("panelHidden") else "0"))
                                           print("V74F_E_SEARCH_FOCUS_HOST_HIDDEN_" + ("1" if focus_diag.get("hostHidden") else "0"))
                                           print("V74F_E_SEARCH_FOCUS_EVENT_MASK_" + str(focus_diag.get("eventMask",0)))
+                                          print("V74F_E_SEARCH_ROUTE_CURRENT_" + str(focus_diag.get("current","missing")).upper())
+                                          print("V74F_E_SEARCH_ROUTE_EVENTS_" + "_".join(str(x).replace(":","_").upper() for x in focus_diag.get("routeEvents",[])))
                                           raise RuntimeError("SEARCH_FOCUS_LOST")
                                       print("V74F_E_SEARCH_FOCUS_PASS")
                                       page.keyboard.type("0", delay=70)
