@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN244-SEARCH-ROUTE-STACK
-purpose=capture exact JavaScript caller line and column that opens the detail route during search input typing
+request_id=OWNER-20270102-V74F-RUN245-SEARCH-CALLSITE
+purpose=map the sanitized generated-HTML call token at the exact WebKit route stack line 1557 column 371; no source line or private lookup data emitted
 created_at=2027-01-02
-nonce=V74F-RUN244-SEARCH-ROUTE-STACK
+nonce=V74F_RUN245_SEARCH_CALLSITE
 TARGET_SHA=05d7c560bac1a51d65c59a229a8bfe91ab842661
 V74F_PRIVATE_BUILDER_BLOB=007d623629848fdb39b61d8c3e9f216118004d05
-RUN=V74F_RUN244_SEARCH_ROUTE_STACK
+RUN=V74F_RUN245_SEARCH_CALLSITE
