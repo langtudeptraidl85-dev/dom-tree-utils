@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN239-PRIVATE-RELEASE
-purpose=verify Safe Lock unlock route and publish the verified HTML only to the Private repository release; never upload private lookup content to Public artifacts
+request_id=OWNER-20270102-V74F-RUN240-PRO-SHELL-GUARD
+purpose=verify the Safe Lock and Pro-shell journey; test disabled Pro controls through DOM state; publish only to Private release; purge all legacy Public HTML artifacts
 created_at=2027-01-02
-nonce=V74F-RUN239-PRIVATE-RELEASE
+nonce=V74F-RUN240-PRO-SHELL-GUARD
 TARGET_SHA=05d7c560bac1a51d65c59a229a8bfe91ab842661
 V74F_PRIVATE_BUILDER_BLOB=007d623629848fdb39b61d8c3e9f216118004d05
-RUN=V74F_RUN239_PRIVATE_RELEASE
+RUN=V74F_RUN240_PRO_SHELL_GUARD
