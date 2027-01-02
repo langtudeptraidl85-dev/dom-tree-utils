@@ -983,7 +983,16 @@ jobs:
                                           saveDisabled:document.querySelector('#sessionSaveButton')?.disabled === true,
                                           copyErrorLabel:document.querySelector('#v74fCopyReport')?.textContent?.trim() || ''
                                       })""")
-                                      if readonly_diag.get("shellVersion") != "1.0.0" or readonly_diag.get("readOnly") is not True or readonly_diag.get("firstInputDisabled") is not True or readonly_diag.get("exportDisabled") is not True or readonly_diag.get("saveDisabled") is not True or readonly_diag.get("copyErrorLabel") != "Chép lỗi":
+                                      readonly_failures = [key.upper() for key, ok in {
+                                          "SHELL_VERSION": readonly_diag.get("shellVersion") == "1.0.0",
+                                          "READ_ONLY": readonly_diag.get("readOnly") is True,
+                                          "FIRST_INPUT_DISABLED": readonly_diag.get("firstInputDisabled") is True,
+                                          "EXPORT_DISABLED": readonly_diag.get("exportDisabled") is True,
+                                          "SAVE_DISABLED": readonly_diag.get("saveDisabled") is True,
+                                          "COPY_ERROR_LABEL": readonly_diag.get("copyErrorLabel") == "Chép lỗi"
+                                      }.items() if not ok]
+                                      if readonly_failures:
+                                          print("ERR_G4_READONLY_FIELDS_" + "_".join(readonly_failures))
                                           raise RuntimeError("E_READONLY_DEFAULT_GUARD")
                                       page.locator("#proDrawerButton").click()
                                       page.wait_for_function("() => document.querySelector('#v74fTierPanel')?.hidden === false", timeout=3000)
