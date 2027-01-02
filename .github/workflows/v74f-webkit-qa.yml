@@ -805,10 +805,10 @@ jobs:
                                               boot_name = "OTHER"
                                           print("BOOT_ERROR_" + boot_name)
                                           safe_message = diagnostics.get("bootMessageSafe", "") if isinstance(diagnostics, dict) else ""
-                                          if isinstance(safe_message, str) and re.fullmatch(r"[A-Za-z0-9_$ .:'"(),?\\-]{0,240}", safe_message):
+                                          if isinstance(safe_message, str) and re.fullmatch(r'[A-Za-z0-9_$ .:\'"(),?\\-]{0,240}', safe_message):
                                               print("BOOT_DETAIL_MESSAGE_" + (safe_message or "EMPTY"))
                                           safe_stack = diagnostics.get("bootStackSafe", "") if isinstance(diagnostics, dict) else ""
-                                          if isinstance(safe_stack, str) and re.fullmatch(r"[A-Za-z0-9_$ .:'"(),?\\-\\[\\]]{0,480}", safe_stack):
+                                          if isinstance(safe_stack, str) and re.fullmatch(r'[A-Za-z0-9_$ .:\'"(),?\\-\\[\\]]{0,480}', safe_stack):
                                               print("BOOT_DETAIL_STACK_" + (safe_stack or "EMPTY"))
                                           boot_token = diagnostics.get("bootMessageToken", "OTHER") if isinstance(diagnostics, dict) else "OTHER"
                                           if not isinstance(boot_token, str) or not re.fullmatch(r"(?:OTHER|DUPLICATE_DECLARATION|READ_NULLISH_PROPERTY|SYNTAX_UNEXPECTED|STACK_OVERFLOW|TDZ_[A-Za-z0-9_$]{1,48}|NOT_DEFINED_[A-Za-z0-9_$]{1,48}|NOT_CALLABLE_[A-Za-z0-9_$]{1,48})", boot_token):
