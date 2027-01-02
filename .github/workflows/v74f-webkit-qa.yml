@@ -1184,9 +1184,23 @@ jobs:
                                           const controller=window.__V74F_VIEW_CONTROLLER__;
                                           if(controller){
                                               const originalOpen=controller.open;
-                                              controller.open=function(name){routeEvents.push("open:"+name);return originalOpen.call(this,name);};
+                                              controller.open=function(name){
+                                                  const frames=String(new Error().stack||"").split("\\n").slice(2,8).map(frame=>{
+                                                      let m=frame.match(/^\\s*([^@]*)@.*?:(\\d+):(\\d+)\\s*$/);
+                                                      if(!m)m=frame.match(/^\\s*at\\s+([^\\s(]+)?\\s*\\(?[^)]*:(\\d+):(\\d+)\\)?\\s*$/);
+                                                      if(!m)return "anonymous";
+                                                      const fn=/^[A-Za-z_$][A-Za-z0-9_$]{0,63}$/.test(m[1]||"")?m[1]:"anonymous";
+                                                      return fn+":"+m[2]+":"+m[3];
+                                                  });
+                                                  routeEvents.push("open:"+name+":"+frames.join(">"));
+                                                  return originalOpen.call(this,name);
+                                              };
                                               const originalClose=controller.close;
-                                              controller.close=function(){routeEvents.push("close");return originalClose.call(this);};
+                                              controller.close=function(){
+                                                  const frames=String(new Error().stack||"").split("\\n").slice(2,8).map(frame=>frame.split("@")[0]||"anonymous");
+                                                  routeEvents.push("close:"+frames.join(">"));
+                                                  return originalClose.call(this);
+                                              };
                                           }
                                           const probe={node:input,events:[],routeEvents};
                                           input.addEventListener("focus",()=>probe.events.push("focus"));
