@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN216-G4-BOOT-API
-purpose=emit safe API presence/function booleans and caught boot error name for missing Gate4 QA codec bridge
+request_id=OWNER-20270102-V74F-RUN217-G4-NAV-STAGES
+purpose=isolate Gate4 failure among page_create/init_script/goto/codec_wait and emit bounded navigation status
 created_at=2027-01-02
-nonce=V74F-RUN216-51630B09-BOOTAPI-20270102
-TARGET_SHA=a14a2dc4b1856f35e14f7059ed72e1c3f0853385
+nonce=V74F-RUN217-51630B09-NAVSTAGES-20270102
+TARGET_SHA=d724263219c67f519552ba856af6c234d358a645
 V74F_PRIVATE_BUILDER_BLOB=51630b0939d568e2dd6ebf13c85e4311fc9be7e7
-RUN=V74F_RUN216_G4_BOOT_API_DIAGNOSTIC
+RUN=V74F_RUN217_G4_NAV_STAGE_DIAGNOSTIC
