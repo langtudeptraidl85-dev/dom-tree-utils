@@ -1,8 +1,8 @@
-request_id=OWNER-20270102-V74G-STICKY-PARENT-RETRY
-purpose=rerun V7.4g after correcting sticky scroll guard indentation; verify all four gates and private release
+request_id=OWNER-20270102-V74G-STICKY-OFFSET-ASSERTION
+purpose=rerun V7.4g with correct sticky assertion: after mid-scroll category/input must sit at scroll-host top+34px/+70px
 created_at=2027-01-02
-nonce=V74G_RUN9_STICKY_PARENT
+nonce=V74G_RUN10_STICKY_OFFSETS
 TARGET_SHA=ce1f253fe54f21e3c94b935eb6ea82b39979b6c2
 V74G_PRIVATE_BUILDER_BLOB=0f143f6992601316f3c2b1f53558567312368a7c
 OUTPUT_HTML=Save_Editor_v7.4g.html
-RUN=V74G_RUN9_STICKY_PARENT
+RUN=V74G_RUN10_STICKY_OFFSETS
