@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN197-HARNESS-AST-RETEST
-purpose=retest E safety builder after correcting Mini-Diff WebKit harness Python indentation; require AST and all gates
+request_id=OWNER-20270102-V74F-RUN198-SYNTAX-ORIGIN
+purpose=identify allowlisted SyntaxError filename/message from Gate2 after harness syntax repair; no speculative builder changes
 created_at=2027-01-02
-nonce=V74F-RUN197-DB2F87A1-HARNESSFIX-20270102
-TARGET_SHA=c5c13a80ae13613d86a00314a2d49582ff5d20d1
+nonce=V74F-RUN198-DB2F87A1-SYNTAX-ORIGIN-20270102
+TARGET_SHA=c452d4873a3ba3707b52a751337cd3f5015bb71b
 V74F_PRIVATE_BUILDER_BLOB=db2f87a19ed6cc9eea9896dacc8784e722de6b3a
-RUN=V74F_RUN197_HARNESS_SYNTAX_FIX_RETEST
+RUN=V74F_RUN198_GATE2_SYNTAX_SOURCE_ATTRIBUTION
