@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN203-DIAG-AST-LINE
-purpose=identify exact line/offset in second-level Gate2 diagnostic script AST failure; preserve Zero-Leak
+request_id=OWNER-20270102-V74F-RUN204-SYNTAX-MESSAGE
+purpose=verify corrected diagnostic message-token indentation and capture safe SyntaxError.msg from V7.4f builder
 created_at=2027-01-02
-nonce=V74F-RUN203-DB2F87A1-DIAGAST-20270102
-TARGET_SHA=f78e8af59a6505ea0c29814d1f4124fad143f2d2
+nonce=V74F-RUN204-DB2F87A1-MSGTOKEN-20270102
+TARGET_SHA=fa77e6a0ab934a75d19a8fef729e6f6055fb5ae5
 V74F_PRIVATE_BUILDER_BLOB=db2f87a19ed6cc9eea9896dacc8784e722de6b3a
-RUN=V74F_RUN203_DIAG_SCRIPT_AST_LINE
+RUN=V74F_RUN204_GATE2_SYNTAX_MESSAGE_CAPTURE
