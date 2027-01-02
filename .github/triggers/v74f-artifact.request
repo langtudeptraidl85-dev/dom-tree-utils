@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN205-BUILDER-SYNTAX-RETEST
-purpose=retest corrected V7.4f builder source and exact E-safety artifact through Gates1-4 and both viewports
+request_id=OWNER-20270102-V74F-RUN206-F2-ANCHOR
+purpose=capture bounded F2 anchor-count token from Gate2 stage_topbar failure after builder syntax correction
 created_at=2027-01-02
-nonce=V74F-RUN205-7ACD2AF6-BUILD-RETEST-20270102
-TARGET_SHA=21ed1fafd192a094617ac685bd745a5d424156e7
+nonce=V74F-RUN206-7ACD2AF6-F2ANCHOR-20270102
+TARGET_SHA=ff6b0f248cd32d0705b8d8cd219783004c417385
 V74F_PRIVATE_BUILDER_BLOB=7acd2af6f9e1fc3e197a9f8f95abf64922e2c51f
-RUN=V74F_RUN205_BUILDER_SYNTAX_RETEST
+RUN=V74F_RUN206_F2_ANCHOR_DIAGNOSTIC
