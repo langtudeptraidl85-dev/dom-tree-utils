@@ -1177,6 +1177,33 @@ jobs:
                                       search_input = page.locator("#globalSearchInput")
                                       if not search_input.is_visible():
                                           raise RuntimeError("SEARCH_INPUT_HIDDEN")
+                                      page.evaluate("""() => {
+                                          const input=document.querySelector("#globalSearchInput");
+                                          if(!input)throw new Error("SEARCH_INPUT_MISSING");
+                                          const probe={node:input,events:[]};
+                                          input.addEventListener("focus",()=>probe.events.push("focus"));
+                                          focus_diag = page.evaluate("""() => {
+                                              const input=document.querySelector("#globalSearchInput"),probe=window.__V74F_SEARCH_FOCUS_PROBE__||{},active=document.activeElement;
+                                              const events=probe.events||[];
+                                              const eventMask=(events.includes("focus")?1:0)|(events.includes("blur")?2:0)|(events.includes("input")?4:0)|(events.includes("focusin")?8:0)|(events.includes("focusout")?16:0);
+                                              const activeId=active?.id||"";
+                                              const activeCode=activeId==="globalSearchInput"?"INPUT":activeId==="v74fCopyReport"?"COPY":activeId==="globalSearchButton"?"SEARCH_BUTTON":activeId==="workspacePanel"?"WORKSPACE":activeId==="v74fSearchPanel"?"SEARCH_PANEL":active===document.body?"BODY":"OTHER";
+                                              return {sameNode:probe.node===input,connected:!!input?.isConnected,activeCode,inputCount:document.querySelectorAll("#globalSearchInput").length,valueLength:input?.value?.length||0,panelHidden:document.querySelector("#v74fSearchPanel")?.hidden===true,hostHidden:document.querySelector("#v74fChildHost")?.hidden===true,eventMask};
+                                          }""")
+                                          print("V74F_E_SEARCH_FOCUS_SAME_NODE_" + ("1" if focus_diag.get("sameNode") else "0"))
+                                          print("V74F_E_SEARCH_FOCUS_CONNECTED_" + ("1" if focus_diag.get("connected") else "0"))
+                                          print("V74F_E_SEARCH_FOCUS_ACTIVE_" + str(focus_diag.get("activeCode","OTHER")))
+                                          print("V74F_E_SEARCH_FOCUS_INPUT_COUNT_" + str(focus_diag.get("inputCount",0)))
+                                          print("V74F_E_SEARCH_FOCUS_VALUE_LENGTH_" + str(focus_diag.get("valueLength",0)))
+                                          print("V74F_E_SEARCH_FOCUS_PANEL_HIDDEN_" + ("1" if focus_diag.get("panelHidden") else "0"))
+                                          print("V74F_E_SEARCH_FOCUS_HOST_HIDDEN_" + ("1" if focus_diag.get("hostHidden") else "0"))
+                                          print("V74F_E_SEARCH_FOCUS_EVENT_MASK_" + str(focus_diag.get("eventMask",0)))
+                                          input.addEventListener("blur",()=>probe.events.push("blur"));
+                                          input.addEventListener("input",()=>probe.events.push("input"));
+                                          document.addEventListener("focusin",e=>{if(e.target===input)probe.events.push("focusin");},true);
+                                          document.addEventListener("focusout",e=>{if(e.target===input)probe.events.push("focusout");},true);
+                                          window.__V74F_SEARCH_FOCUS_PROBE__=probe;
+                                      }""")
                                       search_input.click()
                                       page.keyboard.type("7", delay=70)
                                       page.wait_for_timeout(220)
