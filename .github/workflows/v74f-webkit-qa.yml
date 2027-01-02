@@ -376,6 +376,7 @@ jobs:
                   if check.returncode != 0 or not check_report.is_file() or (root_tmp / "check-only.html").exists():
                       # Keep generated diagnostic source on indented YAML-safe physical lines.
                       gate2_code = "ERR_GATE2_DIAGNOSTIC_FAILURE"
+                      diagnostic_stage = "BUILD"
                       try:
                           diagnostic_lines = [
                               "import contextlib, io, re, runpy, sys, traceback",
@@ -423,8 +424,11 @@ jobs:
                           ]
                           diagnostic_code = "\n".join(diagnostic_lines) + "\n"
                           import ast
+                          diagnostic_stage = "AST_PARSE"
                           ast.parse(diagnostic_code, filename="<gate2-diagnostic>")
+                          diagnostic_stage = "COMPILE"
                           compile(diagnostic_code, "<gate2-diagnostic>", "exec")
+                          diagnostic_stage = "SUBPROCESS"
                           diagnostic_output = root_tmp / "diagnostic-only.html"
                           diagnostic_report = root_tmp / "diagnostic-only.json"
                           diagnostic = subprocess.run(
@@ -433,6 +437,7 @@ jobs:
                                             "--report", str(diagnostic_report)],
                               check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                               text=True, errors="replace")
+                          diagnostic_stage = "OUTPUT_SCHEMA"
                           fields = diagnostic.stdout.strip().split()
                           if (len(fields) == 6 and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", fields[0])
                                   and all(value.isdigit() for value in fields[1:3])
@@ -449,9 +454,12 @@ jobs:
                                   print("ERR_GATE2_EXCEPTION type=" + fields[0] + " lineno=" + safe_line + " offset=" + safe_offset + " filename=" + fields[4] + " message=" + fields[5])
                           else:
                               print("ERR_GATE2_DIAGNOSTIC_FAILURE")
-                      except BaseException:
+                      except BaseException as diagnostic_exc:
                           gate2_code = "ERR_GATE2_DIAGNOSTIC_FAILURE"
-                          print("ERR_GATE2_DIAGNOSTIC_FAILURE")
+                          safe_type = type(diagnostic_exc).__name__
+                          if safe_type not in {"Error", "RuntimeError", "SyntaxError", "IndentationError", "TypeError", "ValueError", "OSError"}:
+                              safe_type = "OtherError"
+                          print("ERR_GATE2_DIAGNOSTIC_FAILURE stage=" + diagnostic_stage + " type=" + safe_type)
                       finally:
                           gate2_report = Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json"
                           safe_gate2_code = gate2_code if (
