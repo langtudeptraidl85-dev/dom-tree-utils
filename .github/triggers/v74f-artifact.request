@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN199-DIAG-VALIDATION
-purpose=validate corrected six-field bounded Gate2 SyntaxError diagnostic and capture source/message attribution
+request_id=OWNER-20270102-V74F-RUN200-SYNTAX-ATTRIBUTION
+purpose=retest repaired diagnostic parser and attribute Gate2 SyntaxError with allowlisted source/message tokens
 created_at=2027-01-02
-nonce=V74F-RUN199-DB2F87A1-DIAGFIX-20270102
-TARGET_SHA=50dd3bbe97f4c105affd727faef00482a38ed15d
+nonce=V74F-RUN200-DB2F87A1-SYNTAXATTR-20270102
+TARGET_SHA=0598dda35e7ef678c042a199bf674702f5db6392
 V74F_PRIVATE_BUILDER_BLOB=db2f87a19ed6cc9eea9896dacc8784e722de6b3a
-RUN=V74F_RUN199_SYNTAX_DIAGNOSTIC_VALIDATION
+RUN=V74F_RUN200_SYNTAX_SOURCE_ATTRIBUTION
