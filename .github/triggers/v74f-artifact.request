@@ -1,8 +1,8 @@
-request_id=OWNER-20270102-V74G-STICKY-SCROLL-RETRY
-purpose=rerun V7.4g after adjusting sticky-scroll verification to mid-scroll and adding dirty Save accent plus exact bottom-dock lock assertions
+request_id=OWNER-20270102-V74G-STICKY-SCROLL-RETRY-R2
+purpose=retry V7.4g after correcting safe selector quoting in bottom-dock Gate4 assertion
 created_at=2027-01-02
-nonce=V74G_RUN5_STICKY_SCROLL
+nonce=V74G_RUN6_DOCK_SELECTOR
 TARGET_SHA=7e481712f978237bd3461621cf2bdc94abb6999f
 V74G_PRIVATE_BUILDER_BLOB=9c4e2d4b6a211b8ae8855db23b19f6d003f4a395
 OUTPUT_HTML=Save_Editor_v7.4g.html
-RUN=V74G_RUN5_STICKY_SCROLL
+RUN=V74G_RUN6_DOCK_SELECTOR
