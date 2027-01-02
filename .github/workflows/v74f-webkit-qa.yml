@@ -659,6 +659,40 @@ jobs:
                                   page.add_init_script("""
                                   (() => {
                                       window.__V74F_QA_EXPORT_TRACE__ = true;
+                                      window.__V74F_EXPORT_WRITE_TRACE__ = [];
+                                      const traceExportWrite = (kind, value, node) => {
+                                          if (!node || node.id !== 'exportButton') return;
+                                          const frames = String(new Error().stack || '').split('\n').slice(2, 9).map(frame => {
+                                              let match = frame.match(/^\s*([^@]*)@.*?:(\d+):(\d+)\s*$/);
+                                              if (!match) match = frame.match(/^\s*at\s+([^\s(]+)?\s*\(?[^)]*:(\d+):(\d+)\)?\s*$/);
+                                              if (!match) return 'anonymous';
+                                              const name = /^[A-Za-z_$][A-Za-z0-9_$]{0,63}$/.test(match[1] || '') ? match[1] : 'anonymous';
+                                              return name + ':' + match[2] + ':' + match[3];
+                                          });
+                                          const trail = window.__V74F_EXPORT_WRITE_TRACE__;
+                                          trail.push(kind + ':' + String(value) + ':' + frames.join('>'));
+                                          if (trail.length > 32) trail.shift();
+                                      };
+                                      let disabledOwner = HTMLButtonElement.prototype;
+                                      while (disabledOwner && !Object.getOwnPropertyDescriptor(disabledOwner, 'disabled')) disabledOwner = Object.getPrototypeOf(disabledOwner);
+                                      const disabledDescriptor = disabledOwner && Object.getOwnPropertyDescriptor(disabledOwner, 'disabled');
+                                      if (disabledDescriptor && disabledDescriptor.configurable && disabledDescriptor.get && disabledDescriptor.set) {
+                                          Object.defineProperty(disabledOwner, 'disabled', {
+                                              configurable: disabledDescriptor.configurable, enumerable: disabledDescriptor.enumerable,
+                                              get: disabledDescriptor.get,
+                                              set(value) { traceExportWrite('property', !!value, this); return disabledDescriptor.set.call(this, value); }
+                                          });
+                                      } else window.__V74F_EXPORT_WRITE_TRACE__.push('property-hook-unavailable');
+                                      const nativeSetAttribute = Element.prototype.setAttribute;
+                                      Element.prototype.setAttribute = function(name, value) {
+                                          if (String(name).toLowerCase() === 'disabled') traceExportWrite('setAttribute', value, this);
+                                          return nativeSetAttribute.call(this, name, value);
+                                      };
+                                      const nativeRemoveAttribute = Element.prototype.removeAttribute;
+                                      Element.prototype.removeAttribute = function(name) {
+                                          if (String(name).toLowerCase() === 'disabled') traceExportWrite('removeAttribute', false, this);
+                                          return nativeRemoveAttribute.call(this, name);
+                                      };
                                       const defineOff = (target, key) => {
                                           try { Object.defineProperty(target, key, { value: undefined, configurable: true }); } catch (_) {}
                                       };
@@ -1008,6 +1042,8 @@ jobs:
                                       print("V74F_E_INPUT_COUNT_" + str(readonly_diag.get("inputCount",0)))
                                       export_trail = page.evaluate("() => (window.__V74F_EXPORT_ATTR_TRAIL__ || []).join(',')")
                                       print("V74F_E_EXPORT_TRAIL_" + (export_trail or "NONE"))
+                                      export_writes = page.evaluate("() => (window.__V74F_EXPORT_WRITE_TRACE__ || []).join('|')")
+                                      print("V74F_E_EXPORT_WRITE_TRACE_" + (export_writes or "NONE"))
                                       trace = readonly_diag.get("applyTrace") or {}
                                       print("V74F_E_APPLY_COUNT_" + str(trace.get("count",0)))
                                       print("V74F_E_APPLY_LOCKED_" + ("1" if trace.get("locked") else "0"))
