@@ -1802,7 +1802,7 @@ jobs:
                       status = "BLOCKED"
                   if not isinstance(code, str) or not (
                       code in {"NONE", "ERR_GATE2_EXCEPTION", "ERR_GATE2_DIAGNOSTIC_FAILURE",
-                               "GATE2_REPORT_NOT_EMITTED", "GATE2_REPORT_JSON_INVALID"}
+                               "GATE2_REPORT_NOT_EMITTED", "GATE2_REPORT_JSON_INVALID", "GATE2_NOT_REACHED"}
                       or (re.fullmatch(r"ERR_[A-Z0-9_]{1,64}", code) is not None)
                   ):
                       code = "ERR_REPORT_INVALID"
