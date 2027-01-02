@@ -1504,6 +1504,8 @@ jobs:
                                   except Exception as exc:
                                       safe_search_codes = {"SEARCH_ROUTE","SEARCH_INPUT_HIDDEN","SEARCH_FOCUS_LOST","SEARCH_INPUT_VALUE_MISMATCH"}
                                       detail = exc.args[0] if isinstance(exc, RuntimeError) and exc.args else ""
+                                      if isinstance(detail, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{1,64}", detail):
+                                          print("ERR_G4_JOURNEY_CODE_" + detail)
                                       if active_action == "search_focus" and detail in safe_search_codes:
                                           search_focus_failures.append((label, detail))
                                           print("ERR_G4_SEARCH_FOCUS_DIAGNOSTIC orientation=" + label + " code=" + detail)
