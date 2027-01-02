@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN237-HEALTH-ISOLATION
-purpose=confirm Safe Lock observer fix and isolate the next Gate4 failure in health-check or unlock lifecycle; emit only safe action/error tokens
+request_id=OWNER-20270102-V74F-RUN238-UNLOCK-ROUTE
+purpose=verify Safe Lock unlock after Pro panel route transition using the real change handler; keep all data synthetic and diagnostics symbolic
 created_at=2027-01-02
-nonce=V74F-RUN237-HEALTH-ISOLATION
+nonce=V74F-RUN238-UNLOCK-ROUTE
 TARGET_SHA=05d7c560bac1a51d65c59a229a8bfe91ab842661
 V74F_PRIVATE_BUILDER_BLOB=007d623629848fdb39b61d8c3e9f216118004d05
-RUN=V74F_RUN237_HEALTH_ISOLATION
+RUN=V74F_RUN238_UNLOCK_ROUTE
