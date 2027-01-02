@@ -1,8 +1,8 @@
-request_id=OWNER-20270102-V74G-UI-RECONCILIATION
-purpose=build V7.4g after owner-approved search/topbar/default-edit-state reconciliation; run WebKit Gate 1-4 portrait and landscape; publish private release only
+request_id=OWNER-20270102-V74G-UI-RECONCILIATION-R2
+purpose=rerun V7.4g after fixing indentation in the public WebKit harness; run all four gates and publish private release only
 created_at=2027-01-02
-nonce=V74G_RUN1_UI_CONTRACT
+nonce=V74G_RUN2_HARNESS_INDENT_FIX
 TARGET_SHA=7e97f9c42dc7b544d0b88206ec244fdffa4b0184
 V74F_PRIVATE_BUILDER_BLOB=9d86b36a17cedd210a265548dc6aa21f83f71f51
 OUTPUT_HTML=Save_Editor_v7.4g.html
-RUN=V74G_RUN1_UI_CONTRACT
+RUN=V74G_RUN2_HARNESS_INDENT_FIX
