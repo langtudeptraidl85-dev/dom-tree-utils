@@ -751,9 +751,12 @@ jobs:
                                       except PlaywrightTimeoutError:
                                           codec_ready = False
                                       if not codec_ready:
+                                          active_action = "codec_diag"
                                           diagnostics = page.evaluate("""() => {
                                               const flag = new URLSearchParams(location.search).has('v74f_qa') ? 'FLAG_OK' : 'FLAG_MISSING';
                                               const codec = window.__V74F_QA_CODEC__;
+                                              const api = window.__HMBY_V7_API__ || {};
+                                              const bootError = window.__HMBY_V7_BOOT_ERROR__ || {};
                                               const names = ['parseSave','serializeSave','structuralRoundTrip','audit'];
                                               const codes = {
                                                   parseSave:'MISSING_PARSE_SAVE',
@@ -763,16 +766,16 @@ jobs:
                                               };
                                               return {
                                                   flag,
-                                                  missing: names.filter(name => !codec || typeof codec[name] !== 'function').map(name => codes[name])
+                                                  missing: names.filter(name => !codec || typeof codec[name] !== 'function').map(name => codes[name]),
                                                apiPresent: !!window.__HMBY_V7_API__,
                                                apiFunctions: {
-                                                   parser: typeof window.__HMBY_V7_API__?.parser === 'function',
-                                                   serializer: typeof window.__HMBY_V7_API__?.serializer === 'function',
-                                                   audit: typeof window.__HMBY_V7_API__?.audit === 'function',
-                                                   structuralRoundTrip: typeof window.__HMBY_V7_API__?.structuralRoundTrip === 'function'
+                                                   parser: typeof api.parser === 'function',
+                                                   serializer: typeof api.serializer === 'function',
+                                                   audit: typeof api.audit === 'function',
+                                                   structuralRoundTrip: typeof api.structuralRoundTrip === 'function'
                                                },
                                                ready: window.__HMBY_V7_READY__ === true,
-                                               bootErrorName: window.__HMBY_V7_BOOT_ERROR__?.name || 'NONE'
+                                               bootErrorName: bootError.name || 'NONE'
                                               };
                                           }""")
                                           flag = diagnostics.get("flag") if isinstance(diagnostics, dict) else "FLAG_MISSING"
@@ -805,6 +808,7 @@ jobs:
                                           print("ERR_G4_CODEC_MISSING")
                                           raise SystemExit(1)
                                       else:
+                                          active_action = "codec_methods"
                                           method_diagnostics = page.evaluate("""() => {
                                               const flag = new URLSearchParams(location.search).has('v74f_qa') ? 'FLAG_OK' : 'FLAG_MISSING';
                                               const codec = window.__V74F_QA_CODEC__;
