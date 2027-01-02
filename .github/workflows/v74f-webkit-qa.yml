@@ -1069,12 +1069,22 @@ jobs:
                                       if readonly_failures:
                                           print("ERR_G4_READONLY_FIELDS_" + "_".join(readonly_failures))
                                           raise RuntimeError("E_READONLY_DEFAULT_GUARD")
+                                      active_action = "readonly_pro_open"
                                       page.locator("#proDrawerButton").click()
                                       page.wait_for_function("() => document.querySelector('#v74fTierPanel')?.hidden === false", timeout=3000)
+                                      active_action = "readonly_health_check"
                                       page.locator("#v74fHealthCheckButton").click()
-                                      page.wait_for_function("() => document.querySelector('#v74fHealthCheckStatus')?.dataset.status === 'pass'", timeout=5000)
+                                      health_diag = page.evaluate("""() => ({
+                                          status:document.querySelector('#v74fHealthCheckStatus')?.dataset.status || 'missing',
+                                          label:(document.querySelector('#v74fHealthCheckStatus')?.textContent || '').slice(0,48)
+                                      })""")
+                                      print("V74F_E_HEALTH_STATUS_" + str(health_diag.get("status","missing")).upper())
+                                      if health_diag.get("status") != "pass":
+                                          raise RuntimeError("E_HEALTH_CHECK_FAIL")
+                                      active_action = "readonly_toggle_unlock"
                                       page.locator("#v74fReadOnlyToggle").uncheck()
                                       page.wait_for_function("() => document.querySelector('#detailPanel')?.hidden === false && document.querySelector('#editorFields input')?.disabled === false", timeout=3000)
+                                      active_action = "pro_shell_mount"
                                       unlocked_diag = page.evaluate("""() => ({
                                           readOnly:window.HMBY_PRO_SHELL?.snapshot?.().readOnly === true,
                                           exportDisabled:document.querySelector('#exportButton')?.disabled === true,
@@ -1603,6 +1613,9 @@ jobs:
                                       safe_type = type(exc).__name__
                                       if safe_type not in {"Error","TimeoutError","RuntimeError","AssertionError","ValueError","TypeError","OSError"}:
                                           safe_type = "OtherError"
+                                      if page_errors:
+                                          for error_type, error_line, error_column, error_identifier in page_errors[-4:]:
+                                              print("PAGE_ERR_" + error_type + "_LINE_" + str(error_line) + "_COL_" + str(error_column) + "_IDENT_" + error_identifier)
                                       print("ERR_G4_FULL_JOURNEY orientation=" + label + " action=" + active_action + " exception=" + safe_type)
                                       raise SystemExit(1)
 
