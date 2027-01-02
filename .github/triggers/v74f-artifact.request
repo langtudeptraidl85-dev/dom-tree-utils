@@ -1,8 +1,8 @@
-request_id=OWNER-20270102-V74G-GATE4-DOCK-ASSERTION-FIX
-purpose=rerun V7.4g after aligning the bottom-dock assertion indentation; verify all four gates and private release
+request_id=OWNER-20270102-V74G-STICKY-ANCESTOR-FIX
+purpose=run V7.4g with search panel overflow-visible fix so sticky category and input bind to the child scroll host; all four gates and private release
 created_at=2027-01-02
-nonce=V74G_RUN7_DOCK_ASSERTION
-TARGET_SHA=7e481712f978237bd3461621cf2bdc94abb6999f
-V74G_PRIVATE_BUILDER_BLOB=9c4e2d4b6a211b8ae8855db23b19f6d003f4a395
+nonce=V74G_RUN8_STICKY_ANCESTOR
+TARGET_SHA=ce1f253fe54f21e3c94b935eb6ea82b39979b6c2
+V74G_PRIVATE_BUILDER_BLOB=0f143f6992601316f3c2b1f53558567312368a7c
 OUTPUT_HTML=Save_Editor_v7.4g.html
-RUN=V74G_RUN7_DOCK_ASSERTION
+RUN=V74G_RUN8_STICKY_ANCESTOR
