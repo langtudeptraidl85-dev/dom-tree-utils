@@ -975,14 +975,26 @@ jobs:
                                       print("V74F_D_GENERAL_BBOX_PASS samples=8")
                                       print("V74F_D_INITIAL_TOTALS_PASS generals=1907 cities=130")
                                       page.locator("#recordList .record").first.click()
-                                      readonly_diag = page.evaluate("""() => ({
-                                          shellVersion:window.HMBY_PRO_SHELL?.version || '',
-                                          readOnly:window.HMBY_PRO_SHELL?.snapshot?.().readOnly === true,
-                                          firstInputDisabled:document.querySelector('#editorFields input')?.disabled === true,
-                                          exportDisabled:document.querySelector('#exportButton')?.disabled === true,
-                                          saveDisabled:document.querySelector('#sessionSaveButton')?.disabled === true,
-                                          copyErrorLabel:document.querySelector('#v74fCopyReport')?.textContent?.trim() || ''
-                                      })""")
+                                      readonly_diag = page.evaluate("""() => {
+                                          const exportButton=document.querySelector('#exportButton');
+                                          return {
+                                              shellVersion:window.HMBY_PRO_SHELL?.version || '',
+                                              readOnly:window.HMBY_PRO_SHELL?.snapshot?.().readOnly === true,
+                                              firstInputDisabled:document.querySelector('#editorFields input')?.disabled === true,
+                                              inputCount:document.querySelectorAll('#editorFields input').length,
+                                              exportDisabled:exportButton?.disabled === true,
+                                              exportDisabledAttr:exportButton?.hasAttribute('disabled') === true,
+                                              exportButtonCount:document.querySelectorAll('#exportButton').length,
+                                              exportButtonConnected:!!exportButton?.isConnected,
+                                              saveDisabled:document.querySelector('#sessionSaveButton')?.disabled === true,
+                                              copyErrorLabel:document.querySelector('#v74fCopyReport')?.textContent?.trim() || ''
+                                          };
+                                      }""")
+                                      print("V74F_E_READONLY_SNAPSHOT_" + ("1" if readonly_diag.get("readOnly") else "0"))
+                                      print("V74F_E_EXPORT_PROP_" + ("1" if readonly_diag.get("exportDisabled") else "0"))
+                                      print("V74F_E_EXPORT_ATTR_" + ("1" if readonly_diag.get("exportDisabledAttr") else "0"))
+                                      print("V74F_E_EXPORT_COUNT_" + str(readonly_diag.get("exportButtonCount",0)))
+                                      print("V74F_E_INPUT_COUNT_" + str(readonly_diag.get("inputCount",0)))
                                       readonly_failures = [key.upper() for key, ok in {
                                           "SHELL_VERSION": readonly_diag.get("shellVersion") == "1.0.0",
                                           "READ_ONLY": readonly_diag.get("readOnly") is True,
