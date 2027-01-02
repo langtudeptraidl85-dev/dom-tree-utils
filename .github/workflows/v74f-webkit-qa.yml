@@ -292,6 +292,7 @@ jobs:
                       " compile(src, '<private-builder>', 'exec')\n"
                       "except SyntaxError as e:\n"
                       " print(type(e).__name__, e.lineno, e.offset)\n"
+                      " raise SystemExit(1)\n"
                   )
                   probe = subprocess.run(
                       [sys.executable, "-c", probe_code, str(patch_path)],
