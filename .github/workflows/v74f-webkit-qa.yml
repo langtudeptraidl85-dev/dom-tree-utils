@@ -761,11 +761,30 @@ jobs:
                                               return {
                                                   flag,
                                                   missing: names.filter(name => !codec || typeof codec[name] !== 'function').map(name => codes[name])
+                                               apiPresent: !!window.__HMBY_V7_API__,
+                                               apiFunctions: {
+                                                   parser: typeof window.__HMBY_V7_API__?.parser === 'function',
+                                                   serializer: typeof window.__HMBY_V7_API__?.serializer === 'function',
+                                                   audit: typeof window.__HMBY_V7_API__?.audit === 'function',
+                                                   structuralRoundTrip: typeof window.__HMBY_V7_API__?.structuralRoundTrip === 'function'
+                                               },
+                                               ready: window.__HMBY_V7_READY__ === true,
+                                               bootErrorName: window.__HMBY_V7_BOOT_ERROR__?.name || 'NONE'
                                               };
                                           }""")
                                           flag = diagnostics.get("flag") if isinstance(diagnostics, dict) else "FLAG_MISSING"
                                           print(flag if flag in {"FLAG_OK","FLAG_MISSING"} else "FLAG_MISSING")
                                           missing = diagnostics.get("missing", []) if isinstance(diagnostics, dict) else []
+                                          api_present = diagnostics.get("apiPresent") is True if isinstance(diagnostics, dict) else False
+                                          print("API_PRESENT" if api_present else "API_MISSING")
+                                          api_functions = diagnostics.get("apiFunctions", {}) if isinstance(diagnostics, dict) else {}
+                                          for api_name in ("parser", "serializer", "audit", "structuralRoundTrip"):
+                                              print("API_" + api_name.upper() + ("_PRESENT" if api_functions.get(api_name) is True else "_MISSING"))
+                                          print("READY_TRUE" if isinstance(diagnostics, dict) and diagnostics.get("ready") is True else "READY_FALSE")
+                                          boot_name = diagnostics.get("bootErrorName", "OTHER") if isinstance(diagnostics, dict) else "OTHER"
+                                          if boot_name not in {"NONE", "Error", "ReferenceError", "TypeError", "SyntaxError", "RangeError"}:
+                                              boot_name = "OTHER"
+                                          print("BOOT_ERROR_" + boot_name)
                                           allowed_missing = {"MISSING_PARSE_SAVE","MISSING_SERIALIZE_SAVE",
                                                              "MISSING_STRUCTURAL_ROUND_TRIP","MISSING_AUDIT"}
                                           safe_missing = [item for item in missing if item in allowed_missing]
