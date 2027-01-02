@@ -1182,6 +1182,17 @@ jobs:
                                           if(!input)throw new Error("SEARCH_INPUT_MISSING");
                                           const probe={node:input,events:[]};
                                           input.addEventListener("focus",()=>probe.events.push("focus"));
+                                          input.addEventListener("blur",()=>probe.events.push("blur"));
+                                          input.addEventListener("input",()=>probe.events.push("input"));
+                                          document.addEventListener("focusin",e=>{if(e.target===input)probe.events.push("focusin");},true);
+                                          document.addEventListener("focusout",e=>{if(e.target===input)probe.events.push("focusout");},true);
+                                          window.__V74F_SEARCH_FOCUS_PROBE__=probe;
+                                      }""")
+                                      search_input.click()
+                                      page.keyboard.type("7", delay=70)
+                                      page.wait_for_timeout(220)
+                                      first_focus = page.evaluate("() => document.activeElement === document.querySelector('#globalSearchInput')")
+                                      if not first_focus:
                                           focus_diag = page.evaluate("""() => {
                                               const input=document.querySelector("#globalSearchInput"),probe=window.__V74F_SEARCH_FOCUS_PROBE__||{},active=document.activeElement;
                                               const events=probe.events||[];
@@ -1198,18 +1209,8 @@ jobs:
                                           print("V74F_E_SEARCH_FOCUS_PANEL_HIDDEN_" + ("1" if focus_diag.get("panelHidden") else "0"))
                                           print("V74F_E_SEARCH_FOCUS_HOST_HIDDEN_" + ("1" if focus_diag.get("hostHidden") else "0"))
                                           print("V74F_E_SEARCH_FOCUS_EVENT_MASK_" + str(focus_diag.get("eventMask",0)))
-                                          input.addEventListener("blur",()=>probe.events.push("blur"));
-                                          input.addEventListener("input",()=>probe.events.push("input"));
-                                          document.addEventListener("focusin",e=>{if(e.target===input)probe.events.push("focusin");},true);
-                                          document.addEventListener("focusout",e=>{if(e.target===input)probe.events.push("focusout");},true);
-                                          window.__V74F_SEARCH_FOCUS_PROBE__=probe;
-                                      }""")
-                                      search_input.click()
-                                      page.keyboard.type("7", delay=70)
-                                      page.wait_for_timeout(220)
-                                      first_focus = page.evaluate("() => document.activeElement === document.querySelector('#globalSearchInput')")
-                                      if not first_focus:
                                           raise RuntimeError("SEARCH_FOCUS_LOST")
+                                      print("V74F_E_SEARCH_FOCUS_PASS")
                                       page.keyboard.type("0", delay=70)
                                       page.wait_for_timeout(260)
                                       second_focus = page.evaluate("""() => {
