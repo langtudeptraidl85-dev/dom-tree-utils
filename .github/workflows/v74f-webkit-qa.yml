@@ -439,15 +439,16 @@ jobs:
                                    and (fields[3] == "-" or re.fullmatch(r"ERR_[A-Z0-9_]{1,64}", fields[3]))
                                    and fields[4] in {"PATCH_V74F", "PATCH_V74E", "OTHER"}
                                    and fields[5] in {"INVALID_SYNTAX", "EXPECTED_EXCEPT_FINALLY", "UNEXPECTED_INDENT", "BAD_INDENT", "UNTERMINATED_STRING", "OTHER"}):
-                                  gate2_code = fields[3]
-                                  print(gate2_code)
-                              else:
-                                  gate2_code = "ERR_GATE2_EXCEPTION"
-                                  safe_line = fields[1] if int(fields[1]) > 0 else "NA"
-                                  safe_offset = fields[2] if int(fields[2]) > 0 else "NA"
-                                  print("ERR_GATE2_EXCEPTION type=" + fields[0] + " lineno=" + safe_line + " offset=" + safe_offset + " filename=" + fields[4] + " message=" + fields[5])
-                          else:
-                              print("ERR_GATE2_DIAGNOSTIC_FAILURE")
+                               if fields[3] != "-":
+                                   gate2_code = fields[3]
+                                   print(gate2_code)
+                               else:
+                                   gate2_code = "ERR_GATE2_EXCEPTION"
+                                   safe_line = fields[1] if int(fields[1]) > 0 else "NA"
+                                   safe_offset = fields[2] if int(fields[2]) > 0 else "NA"
+                                   print("ERR_GATE2_EXCEPTION type=" + fields[0] + " lineno=" + safe_line + " offset=" + safe_offset + " filename=" + fields[4] + " message=" + fields[5])
+                           else:
+                               print("ERR_GATE2_DIAGNOSTIC_FAILURE")
                       except BaseException:
                           gate2_code = "ERR_GATE2_DIAGNOSTIC_FAILURE"
                           print("ERR_GATE2_DIAGNOSTIC_FAILURE")
