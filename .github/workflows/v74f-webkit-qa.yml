@@ -1081,9 +1081,15 @@ jobs:
                                       print("V74F_E_HEALTH_STATUS_" + str(health_diag.get("status","missing")).upper())
                                       if health_diag.get("status") != "pass":
                                           raise RuntimeError("E_HEALTH_CHECK_FAIL")
-                                      active_action = "readonly_toggle_unlock"
-                                      page.locator("#v74fReadOnlyToggle").uncheck()
-                                      page.wait_for_function("() => document.querySelector('#detailPanel')?.hidden === false && document.querySelector('#editorFields input')?.disabled === false", timeout=3000)
+                                      active_action = "readonly_toggle_dispatch"
+                                      page.evaluate("""() => {
+                                          const toggle=document.querySelector('#v74fReadOnlyToggle');
+                                          if(!toggle)throw new Error('READONLY_TOGGLE_MISSING');
+                                          toggle.checked=false;
+                                          toggle.dispatchEvent(new Event('change',{bubbles:true}));
+                                      }""")
+                                      active_action = "readonly_toggle_wait"
+                                      page.wait_for_function("() => document.querySelector('#detailPanel')?.hidden === false && document.querySelector('#editorFields input')?.disabled === false && window.HMBY_PRO_SHELL?.snapshot?.().readOnly === false", timeout=3000)
                                       active_action = "pro_shell_mount"
                                       unlocked_diag = page.evaluate("""() => ({
                                           readOnly:window.HMBY_PRO_SHELL?.snapshot?.().readOnly === true,
