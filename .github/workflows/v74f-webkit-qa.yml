@@ -459,7 +459,12 @@ jobs:
                           safe_type = type(diagnostic_exc).__name__
                           if safe_type not in {"Error", "RuntimeError", "SyntaxError", "IndentationError", "TypeError", "ValueError", "OSError"}:
                               safe_type = "OtherError"
-                          print("ERR_GATE2_DIAGNOSTIC_FAILURE stage=" + diagnostic_stage + " type=" + safe_type)
+                          if isinstance(diagnostic_exc, SyntaxError):
+                              safe_line = str(int(getattr(diagnostic_exc, "lineno", 0) or 0))
+                              safe_offset = str(int(getattr(diagnostic_exc, "offset", 0) or 0))
+                              print("ERR_GATE2_DIAGNOSTIC_FAILURE stage=" + diagnostic_stage + " type=" + safe_type + " lineno=" + safe_line + " offset=" + safe_offset)
+                          else:
+                              print("ERR_GATE2_DIAGNOSTIC_FAILURE stage=" + diagnostic_stage + " type=" + safe_type)
                       finally:
                           gate2_report = Path(os.environ["RUNNER_TEMP"]) / "v74f-quick-zero-leak.json"
                           safe_gate2_code = gate2_code if (
