@@ -659,7 +659,6 @@ jobs:
                                   active_action = "init_script"
                                   page.add_init_script("""
                                   (() => {
-                                      window.__V74F_QA_EXPORT_TRACE__ = true;
                                       window.__V74F_EXPORT_WRITE_TRACE__ = ['init'];
                                       const traceExportWrite = (kind, value, node) => {
                                           if (!node || node.id !== 'exportButton') return;
@@ -1637,13 +1636,12 @@ jobs:
                                               raise RuntimeError("EXPORT_DIAGNOSTIC_INVALID")
                                           if export_diag.get("statusError"):
                                               raise RuntimeError("EXPORT_COPY_CAUGHT_ERROR")
-                                          handler_trace = export_diag.get("handlerTrace")
-                                          if not isinstance(handler_trace, dict) or handler_trace.get("entry") is not True:
-                                              raise RuntimeError("EXPORT_HANDLER_NOT_ENTERED")
-                                          if handler_trace.get("guard") == "missing_state":
-                                              raise RuntimeError("EXPORT_HANDLER_MISSING_STATE")
-                                          if handler_trace.get("guard") == "session_save_rejected":
-                                              raise RuntimeError("EXPORT_HANDLER_SESSION_SAVE_REJECTED")
+                                          # Product HTML intentionally carries no QA export trace.
+                                          # Classify a failed download from the harness's click, Blob, URL and status evidence only.
+                                          if not export_diag.get("clickSeen"):
+                                              raise RuntimeError("EXPORT_CLICK_NOT_OBSERVED")
+                                          if export_diag.get("urlHookInstalled") is not True:
+                                              raise RuntimeError("EXPORT_URL_HOOK_NOT_INSTALLED")
                                           if export_diag.get("statusExported"):
                                               raise RuntimeError("EXPORT_SUCCESS_STATUS_WITHOUT_DOWNLOAD_EVENT")
                                           if export_diag.get("blobSeen"):
