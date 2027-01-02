@@ -951,6 +951,16 @@ jobs:
                                   # Full user journey on a generated synthetic save; no OWNER XML enters Public CI.
                                   active_action = "fixture_upload"
                                   try:
+                                      page.evaluate("""() => {
+                                          const button=document.querySelector('#exportButton');
+                                          if(!button)throw new Error('EXPORT_BUTTON_NOT_FOUND');
+                                          window.__V74F_EXPORT_ATTR_TRAIL__=[];
+                                          new MutationObserver(records=>{
+                                              for(const record of records){
+                                                  window.__V74F_EXPORT_ATTR_TRAIL__.push((record.oldValue===null?'0':'1')+'>'+ (button.hasAttribute('disabled')?'1':'0'));
+                                              }
+                                          }).observe(button,{attributes:true,attributeFilter:['disabled'],attributeOldValue:true});
+                                      }""")
                                       page.set_input_files("#saveFileInput", str(fixture_path))
                                       page.wait_for_function(
                                           "() => (document.querySelector('#v74fStatusText')?.textContent || '').includes('v74f-synthetic-anon.xml')",
@@ -996,6 +1006,8 @@ jobs:
                                       print("V74F_E_EXPORT_ATTR_" + ("1" if readonly_diag.get("exportDisabledAttr") else "0"))
                                       print("V74F_E_EXPORT_COUNT_" + str(readonly_diag.get("exportButtonCount",0)))
                                       print("V74F_E_INPUT_COUNT_" + str(readonly_diag.get("inputCount",0)))
+                                      export_trail = page.evaluate("() => (window.__V74F_EXPORT_ATTR_TRAIL__ || []).join(',')")
+                                      print("V74F_E_EXPORT_TRAIL_" + (export_trail or "NONE"))
                                       trace = readonly_diag.get("applyTrace") or {}
                                       print("V74F_E_APPLY_COUNT_" + str(trace.get("count",0)))
                                       print("V74F_E_APPLY_LOCKED_" + ("1" if trace.get("locked") else "0"))
