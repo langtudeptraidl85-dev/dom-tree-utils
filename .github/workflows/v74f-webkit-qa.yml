@@ -87,7 +87,7 @@ jobs:
           SOURCE_REPO: ${{ vars.SOURCE_REPO }}
           SOURCE_BRANCH: ${{ vars.SOURCE_BRANCH }}
           SOURCE_STATE_PATH: ${{ vars.SOURCE_STATE_PATH }}
-          SOURCE_PATCH_PATH: ${{ vars.SOURCE_PATCH_PATH }}
+          SOURCE_PATCH_PATH: tools/save-editor/scripts/patch_v74g.py
           SOURCE_BASELINE_PATH: ${{ vars.SOURCE_BASELINE_PATH }}
           SOURCE_FROZEN_BUILDER_PATH: ${{ vars.SOURCE_FROZEN_BUILDER_PATH }}
           SOURCE_LOOKUP_PATH: ${{ vars.SOURCE_LOOKUP_PATH }}
@@ -205,7 +205,7 @@ jobs:
                           raise RuntimeError("TRIGGER_FORMAT_INVALID")
                       trigger_values[key] = value
                   requested = trigger_values.get("TARGET_SHA", "")
-                  requested_builder_blob = trigger_values.get("V74F_PRIVATE_BUILDER_BLOB", "")
+                  requested_builder_blob = trigger_values.get("V74G_PRIVATE_BUILDER_BLOB", "")
                   requested_output_html = trigger_values.get("OUTPUT_HTML", "")
                   if not re.fullmatch(r"[0-9a-fA-F]{40}", requested):
                       raise RuntimeError("TARGET_SHA_INVALID")
@@ -230,6 +230,8 @@ jobs:
                       or state.get("verified_impl_sha") != "pending"
                       or state.get("head_sha") != "fc7e424a91cd24796719f0aa6951a0bf916c1f5b"):
                   raise RuntimeError("STATE_POLICY_OR_PIN_INVALID")
+              if state.get("v74g", {}).get("builder") != PATCH:
+                  raise RuntimeError("STATE_ACTIVE_PATCH_MISMATCH")
               if state.get("v74g", {}).get("patch_blob_sha") != patch_pin:
                   raise RuntimeError("STATE_SHA_MISMATCH_V74G_PATCH_BLOB_SHA")
               if output_name != requested_output_html or output_name != "Save_Editor_v7.4g.html":
@@ -240,7 +242,7 @@ jobs:
               baseline, baseline_sha = blob_bytes(BASELINE, state["head_sha"], "BASELINE_HTML")
               frozen, frozen_sha = blob_bytes(FROZEN, state["head_sha"], "FROZEN_BUILDER")
               lookup, lookup_sha = blob_bytes(LOOKUP, state["head_sha"], "MASTER_LOOKUP")
-              patch, patch_sha = blob_bytes(PATCH, target, "PATCH_V74F")
+              patch, patch_sha = blob_bytes(PATCH, target, "PATCH_V74G")
               if requested_builder_blob and patch_sha != requested_builder_blob:
                   raise RuntimeError("TRIGGER_BUILDER_BLOB_MISMATCH")
               if baseline_sha != EXPECTED_BASELINE:
@@ -418,12 +420,12 @@ jobs:
                               "                lineno = int(getattr(syntax, 'lineno', 0) or 0)",
                               "                offset = int(getattr(syntax, 'offset', 0) or 0)",
                               "                base = str(getattr(syntax, 'filename', '') or '').rsplit('/', 1)[-1]",
-                              "                filename_token = {'patch_v74f.py': 'PATCH_V74F', 'patch_v74e.py': 'PATCH_V74E'}.get(base, 'OTHER')",
+                              "                filename_token = {'patch_v74g.py': 'PATCH_V74G', 'patch_v74f.py': 'PATCH_V74F', 'patch_v74e.py': 'PATCH_V74E'}.get(base, 'OTHER')",
                               "                message = str(getattr(syntax, 'msg', ''))",
                               "                message_token = re.sub(r'[^A-Za-z0-9]+', '_', message).strip('_').upper()[:64] or 'OTHER'",
                               "            else:",
                               "                frames = traceback.extract_tb(exc.__traceback__)",
-                              "                hits = [frame.lineno for frame in frames if frame.filename.rsplit('/', 1)[-1] == 'patch_v74f.py']",
+                              "                hits = [frame.lineno for frame in frames if frame.filename.rsplit('/', 1)[-1] == 'patch_v74g.py']",
                               "                lineno = hits[-1] if hits else 0",
                               "except BaseException as exc:",
                               "    kind = type(exc).__name__",
@@ -432,7 +434,7 @@ jobs:
                               "        lineno = int(getattr(syntax, 'lineno', 0) or 0)",
                               "        offset = int(getattr(syntax, 'offset', 0) or 0)",
                               "        base = str(getattr(syntax, 'filename', '') or '').rsplit('/', 1)[-1]",
-                              "        filename_token = {'patch_v74f.py': 'PATCH_V74F', 'patch_v74e.py': 'PATCH_V74E'}.get(base, 'OTHER')",
+                              "        filename_token = {'patch_v74g.py': 'PATCH_V74G', 'patch_v74f.py': 'PATCH_V74F', 'patch_v74e.py': 'PATCH_V74E'}.get(base, 'OTHER')",
                               "        message = str(getattr(syntax, 'msg', ''))",
                               "        message_token = re.sub(r'[^A-Za-z0-9]+', '_', message).strip('_').upper()[:64] or 'OTHER'",
                               "print(kind, lineno, offset, guard_code or '-', filename_token, message_token)",
@@ -457,7 +459,7 @@ jobs:
                           if (len(fields) == 6 and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", fields[0])
                                   and all(value.isdigit() for value in fields[1:3])
                                   and (fields[3] == "-" or re.fullmatch(r"ERR_[A-Z0-9_]{1,64}", fields[3]))
-                                  and fields[4] in {"PATCH_V74F", "PATCH_V74E", "OTHER"}
+                                  and fields[4] in {"PATCH_V74G", "PATCH_V74F", "PATCH_V74E", "OTHER"}
                                   and re.fullmatch(r"[A-Z0-9_]{1,64}", fields[5])):
                               if fields[3] != "-":
                                   gate2_code = fields[3]
@@ -2031,6 +2033,7 @@ jobs:
                   "BUILDER_BLOB_INVALID",
                   "TARGET_SHA_REQUIRED",
                   "STATE_POLICY_OR_PIN_INVALID",
+                  "STATE_ACTIVE_PATCH_MISMATCH",
                   "STATE_SHA_MISMATCH_V74G_PATCH_BLOB_SHA",
                   "STATE_OUTPUT_HTML_MISMATCH",
                   "OUTPUT_HTML_INVALID",
@@ -2060,10 +2063,10 @@ jobs:
                   "SOURCE_BLOB_METADATA_MISMATCH_MASTER_LOOKUP",
                   "SOURCE_BLOB_BASE64_INVALID_MASTER_LOOKUP",
                   "SOURCE_BLOB_SHA_MISMATCH_MASTER_LOOKUP",
-                  "SOURCE_FILE_METADATA_INVALID_PATCH_V74F",
-                  "SOURCE_BLOB_METADATA_MISMATCH_PATCH_V74F",
-                  "SOURCE_BLOB_BASE64_INVALID_PATCH_V74F",
-                  "SOURCE_BLOB_SHA_MISMATCH_PATCH_V74F",
+                  "SOURCE_FILE_METADATA_INVALID_PATCH_V74G",
+                  "SOURCE_BLOB_METADATA_MISMATCH_PATCH_V74G",
+                  "SOURCE_BLOB_BASE64_INVALID_PATCH_V74G",
+                  "SOURCE_BLOB_SHA_MISMATCH_PATCH_V74G",
               }
               guard_code = (re.fullmatch(r"ERR_[A-Z0-9_]{1,64}", safe_code) is not None)
               if not guard_code and safe_code not in safe_allowlist:
@@ -2175,7 +2178,7 @@ jobs:
           output_name = trigger_values.get("OUTPUT_HTML", "")
           if output_name != "Save_Editor_v7.4g.html":
               raise SystemExit("PRIVATE_RELEASE_OUTPUT_NAME_INVALID")
-          builder_blob = trigger_values.get("V74F_PRIVATE_BUILDER_BLOB", "")
+          builder_blob = trigger_values.get("V74G_PRIVATE_BUILDER_BLOB", "")
           if not re.fullmatch(r"[0-9a-f]{40}", builder_blob):
               raise SystemExit("PRIVATE_RELEASE_BUILDER_PIN_INVALID")
 
