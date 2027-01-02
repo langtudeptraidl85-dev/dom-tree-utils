@@ -1028,6 +1028,14 @@ jobs:
                                           raise RuntimeError("D_GENERAL_BBOX_INVALID")
                                       print("V74F_D_GENERAL_BBOX_PASS samples=8")
                                       print("V74F_D_INITIAL_TOTALS_PASS generals=1907 cities=130")
+                                      boot_status = page.locator("#v74fHealthCheckStatus").get_attribute("data-boot") or "missing"
+                                      if boot_status != "pass":
+                                          raise RuntimeError("E_BOOT_HEALTH_CHECK")
+                                      print("V74F_E_BOOT_HEALTH_PASS")
+                                      restore_initial_disabled = page.locator("#v74fRestoreOriginal").is_disabled()
+                                      if not restore_initial_disabled:
+                                          raise RuntimeError("E_RESTORE_ORIGINAL_INITIAL_STATE")
+                                      print("V74F_E_RESTORE_ORIGINAL_INITIAL_DISABLED")
                                       page.locator("#recordList .record").first.click()
                                       readonly_diag = page.evaluate("""() => {
                                           const exportButton=document.querySelector('#exportButton');
@@ -1547,6 +1555,9 @@ jobs:
                                           "() => document.querySelector('#sessionSaveButton')?.disabled === false",
                                           timeout=5000
                                       )
+                                      if page.locator("#v74fRestoreOriginal").is_disabled():
+                                          raise RuntimeError("E_RESTORE_ORIGINAL_NOT_ENABLED")
+                                      print("V74F_E_RESTORE_ORIGINAL_ENABLED_AFTER_EDIT")
                                       active_action = "d_rotation_state_preservation"
                                       page.locator("#editorFields .detail-tabs .detail-tab").nth(1).click()
                                       rotation_before = page.evaluate("""() => ({
