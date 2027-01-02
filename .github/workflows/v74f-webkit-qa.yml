@@ -443,12 +443,12 @@ jobs:
                                   gate2_code = fields[3]
                                   print(gate2_code)
                               else:
-                                   gate2_code = "ERR_GATE2_EXCEPTION"
-                                   safe_line = fields[1] if int(fields[1]) > 0 else "NA"
-                                   safe_offset = fields[2] if int(fields[2]) > 0 else "NA"
-                                   print("ERR_GATE2_EXCEPTION type=" + fields[0] + " lineno=" + safe_line + " offset=" + safe_offset + " filename=" + fields[4] + " message=" + fields[5])
-                           else:
-                               print("ERR_GATE2_DIAGNOSTIC_FAILURE")
+                                  gate2_code = "ERR_GATE2_EXCEPTION"
+                                  safe_line = fields[1] if int(fields[1]) > 0 else "NA"
+                                  safe_offset = fields[2] if int(fields[2]) > 0 else "NA"
+                                  print("ERR_GATE2_EXCEPTION type=" + fields[0] + " lineno=" + safe_line + " offset=" + safe_offset + " filename=" + fields[4] + " message=" + fields[5])
+                          else:
+                              print("ERR_GATE2_DIAGNOSTIC_FAILURE")
                       except BaseException:
                           gate2_code = "ERR_GATE2_DIAGNOSTIC_FAILURE"
                           print("ERR_GATE2_DIAGNOSTIC_FAILURE")
