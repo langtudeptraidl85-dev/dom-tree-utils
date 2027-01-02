@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN233-EXPORT-ATTR-TRACE
-purpose=identify the caught V7.4f boot exception using sanitized name message and stack; no private save or fixture content
+request_id=OWNER-20270102-V74F-RUN234-EXPORT-SETTER-PROBE
+purpose=identify the exact JavaScript setter or DOM attribute call that re-enables exportButton while Safe Lock is active; record only function tokens and line:column, no save content
 created_at=2027-01-02
-nonce=V74F-RUN233-d2d4f05-ATTR-TRACE
-TARGET_SHA=d2d4f05a76a59aca751bcbfb16ef99ca81cbf522
-V74F_PRIVATE_BUILDER_BLOB=787b155a9643cd106c4ef1a67d930cd22142636f
-RUN=V74F_RUN233_G4_EXPORT_ATTR_TRAIL
+nonce=V74F-RUN234-EXPORT-SETTER-PROBE
+TARGET_SHA=2050ed2acf282043e3d41f910e9c00047e916c9f
+V74F_PRIVATE_BUILDER_BLOB=6065050f2003f9259129ec7c2181a98181f14eac
+RUN=V74F_RUN234_G4_EXPORT_SETTER_TRACE
