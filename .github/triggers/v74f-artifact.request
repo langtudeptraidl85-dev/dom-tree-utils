@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN202-SYNTAX-MESSAGE
-purpose=emit sanitized Python SyntaxError message token for Gate2 failure attributed to PATCH_V74F line430
+request_id=OWNER-20270102-V74F-RUN203-DIAG-AST-LINE
+purpose=identify exact line/offset in second-level Gate2 diagnostic script AST failure; preserve Zero-Leak
 created_at=2027-01-02
-nonce=V74F-RUN202-DB2F87A1-SYNTAXMSG-20270102
-TARGET_SHA=f130b4bae5c45b681e4096b37dc05bf204a18104
+nonce=V74F-RUN203-DB2F87A1-DIAGAST-20270102
+TARGET_SHA=f78e8af59a6505ea0c29814d1f4124fad143f2d2
 V74F_PRIVATE_BUILDER_BLOB=db2f87a19ed6cc9eea9896dacc8784e722de6b3a
-RUN=V74F_RUN202_SYNTAX_MESSAGE_TOKEN
+RUN=V74F_RUN203_DIAG_SCRIPT_AST_LINE
