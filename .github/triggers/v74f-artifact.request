@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN217-G4-NAV-STAGES
-purpose=isolate Gate4 failure among page_create/init_script/goto/codec_wait and emit bounded navigation status
+request_id=OWNER-20270102-V74F-RUN218-G4-CODEC-BOOT
+purpose=validate corrected Gate4 codec boot diagnostics after Run217 malformed diagnostic JS repair
 created_at=2027-01-02
-nonce=V74F-RUN217-51630B09-NAVSTAGES-20270102
+nonce=V74F-RUN218-51630B09-CODECBOOT-20270102
 TARGET_SHA=d724263219c67f519552ba856af6c234d358a645
 V74F_PRIVATE_BUILDER_BLOB=51630b0939d568e2dd6ebf13c85e4311fc9be7e7
-RUN=V74F_RUN217_G4_NAV_STAGE_DIAGNOSTIC
+RUN=V74F_RUN218_G4_CODEC_BOOT_DIAGNOSTIC
