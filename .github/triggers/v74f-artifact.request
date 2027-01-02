@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN246-SEARCH-ROUTE-FOCUS-FIX
-purpose=verify search input no longer triggers legacy list render while the global search route is active; retain list filtering outside search route
+request_id=OWNER-20270102-V74F-RUN247-SEARCH-ROUTE-FOCUS-FIX
+purpose=verify current private builder pin after state synchronization; check search focus, Safe Lock export guard, portrait and landscape gates
 created_at=2027-01-02
-nonce=V74F_RUN246_SEARCH_ROUTE_FOCUS_FIX
+nonce=V74F_RUN247_SEARCH_ROUTE_FOCUS_FIX
 TARGET_SHA=05d7c560bac1a51d65c59a229a8bfe91ab842661
 V74F_PRIVATE_BUILDER_BLOB=4b550d0b22b772a19e6573c97c54d3a7ca4ff27f
-RUN=V74F_RUN246_SEARCH_ROUTE_FOCUS_FIX
+RUN=V74F_RUN247_SEARCH_ROUTE_FOCUS_FIX
