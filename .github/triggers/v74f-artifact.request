@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN206-F2-ANCHOR
-purpose=capture bounded F2 anchor-count token from Gate2 stage_topbar failure after builder syntax correction
+request_id=OWNER-20270102-V74F-RUN207-F2-19-RETEST
+purpose=retest exact F2_19 session initialization confirmation anchor after adding F2_12 lastSessionChangeCount field
 created_at=2027-01-02
-nonce=V74F-RUN206-7ACD2AF6-F2ANCHOR-20270102
-TARGET_SHA=ff6b0f248cd32d0705b8d8cd219783004c417385
-V74F_PRIVATE_BUILDER_BLOB=7acd2af6f9e1fc3e197a9f8f95abf64922e2c51f
-RUN=V74F_RUN206_F2_ANCHOR_DIAGNOSTIC
+nonce=V74F-RUN207-8CD07440-F219-20270102
+TARGET_SHA=89fdd9bb4d2cd6f0e8b4ac3e9c3067b2152379d1
+V74F_PRIVATE_BUILDER_BLOB=8cd07440408266faec10141c75012a11ce76322c
+RUN=V74F_RUN207_F2_19_ANCHOR_RETEST
