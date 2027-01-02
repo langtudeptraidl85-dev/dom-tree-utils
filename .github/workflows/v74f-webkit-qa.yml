@@ -1179,7 +1179,7 @@ jobs:
                                           const copy=document.querySelector('#v74fCopyReport');
                                           return {
                                               undoLabel,redoLabel,saveLabel,
-                                               flexWrap:appbar?getComputedStyle(appbar).flexWrap:'',
+                                              flexWrap:appbar?getComputedStyle(appbar).flexWrap:'',
                                               columns:xs.size,visibleControls:visible.length,
                                               rowGap:list?getComputedStyle(list).rowGap:'',
                                               cardHeight:list?.querySelector('.record')?.getBoundingClientRect().height||0,
@@ -1199,8 +1199,8 @@ jobs:
                                           raise RuntimeError("COMPACT_LIST_DENSITY")
                                       if topbar_diag.get("copyWhiteSpace") != "nowrap":
                                           raise RuntimeError("COPY_REPORT_WRAP")
-                                       if topbar_diag.get("undoLabel") != "Hoàn tác" or topbar_diag.get("redoLabel") != "Làm lại" or topbar_diag.get("saveLabel") != "Lưu":
-                                           raise RuntimeError("TOPBAR_ACTION_LABELS")
+                                      if topbar_diag.get("undoLabel") != "Hoàn tác" or topbar_diag.get("redoLabel") != "Làm lại" or topbar_diag.get("saveLabel") != "Lưu":
+                                          raise RuntimeError("TOPBAR_ACTION_LABELS")
 
                                       active_action = "search_focus"
                                       page.locator("#globalSearchButton").click()
@@ -1209,15 +1209,15 @@ jobs:
                                       search_input = page.locator("#globalSearchInput")
                                       if not search_input.is_visible():
                                           raise RuntimeError("SEARCH_INPUT_HIDDEN")
-                                       search_layout = page.evaluate("""() => {
-                                           const categoryHost=document.querySelector("#v74fSearchCategoryHost"),inputHost=document.querySelector("#v74fSearchInputHost"),filters=document.querySelector("#globalSearchFilters"),input=document.querySelector("#globalSearchInput"),results=document.querySelector("#globalSearchResults");
-                                           const ir=inputHost?.getBoundingClientRect(),rr=results?.getBoundingClientRect();
-                                           return {categoryBeforeInput:!!categoryHost&&!!inputHost&&!!(categoryHost.compareDocumentPosition(inputHost)&Node.DOCUMENT_POSITION_FOLLOWING),categorySticky:!!categoryHost&&getComputedStyle(categoryHost).position==="sticky"&&getComputedStyle(categoryHost).top==="34px",inputSticky:!!inputHost&&getComputedStyle(inputHost).position==="sticky"&&getComputedStyle(inputHost).top==="70px",horizontal:!!filters&&getComputedStyle(filters).flexWrap==="nowrap"&&getComputedStyle(filters).overflowX==="auto",compactInput:!!input&&input.getBoundingClientRect().height===36,noRecents:!document.querySelector("#globalSearchRecents"),resultsBelow:!!rr&&!!ir&&rr.top>=ir.bottom,categories:[...(filters?.querySelectorAll("[data-search-category]")||[])].map(x=>x.textContent.trim())};
-                                       }""")
-                                       expected_categories = ["Tất cả","Tướng","Thành","Phe","Vật phẩm","Kỹ năng","Đặc tính","Danh hiệu","Kỹ thuật"]
-                                       if not isinstance(search_layout,dict) or not all(search_layout.get(k) is True for k in ("categoryBeforeInput","categorySticky","inputSticky","horizontal","compactInput","noRecents","resultsBelow")) or search_layout.get("categories") != expected_categories:
-                                           raise RuntimeError("SEARCH_LAYOUT_CONTRACT")
-                                       print("V74G_SEARCH_LAYOUT_PASS orientation=" + label)
+                                      search_layout = page.evaluate("""() => {
+                                          const categoryHost=document.querySelector("#v74fSearchCategoryHost"),inputHost=document.querySelector("#v74fSearchInputHost"),filters=document.querySelector("#globalSearchFilters"),input=document.querySelector("#globalSearchInput"),results=document.querySelector("#globalSearchResults");
+                                          const ir=inputHost?.getBoundingClientRect(),rr=results?.getBoundingClientRect();
+                                          return {categoryBeforeInput:!!categoryHost&&!!inputHost&&!!(categoryHost.compareDocumentPosition(inputHost)&Node.DOCUMENT_POSITION_FOLLOWING),categorySticky:!!categoryHost&&getComputedStyle(categoryHost).position==="sticky"&&getComputedStyle(categoryHost).top==="34px",inputSticky:!!inputHost&&getComputedStyle(inputHost).position==="sticky"&&getComputedStyle(inputHost).top==="70px",horizontal:!!filters&&getComputedStyle(filters).flexWrap==="nowrap"&&getComputedStyle(filters).overflowX==="auto",compactInput:!!input&&input.getBoundingClientRect().height===36,noRecents:!document.querySelector("#globalSearchRecents"),resultsBelow:!!rr&&!!ir&&rr.top>=ir.bottom,categories:[...(filters?.querySelectorAll("[data-search-category]")||[])].map(x=>x.textContent.trim())};
+                                      }""")
+                                      expected_categories = ["Tất cả","Tướng","Thành","Phe","Vật phẩm","Kỹ năng","Đặc tính","Danh hiệu","Kỹ thuật"]
+                                      if not isinstance(search_layout,dict) or not all(search_layout.get(k) is True for k in ("categoryBeforeInput","categorySticky","inputSticky","horizontal","compactInput","noRecents","resultsBelow")) or search_layout.get("categories") != expected_categories:
+                                          raise RuntimeError("SEARCH_LAYOUT_CONTRACT")
+                                      print("V74G_SEARCH_LAYOUT_PASS orientation=" + label)
 
                                       page.evaluate("""() => {
                                           const input=document.querySelector("#globalSearchInput");
@@ -1310,14 +1310,14 @@ jobs:
                                       two_char_results = page.locator("#globalSearchResults button").count()
                                       if two_char_results < 1:
                                           raise RuntimeError("D_TWO_CHAR_SEARCH_EMPTY")
-                                       sticky_before = page.evaluate("() => {const c=document.querySelector('#v74fSearchCategoryHost'),i=document.querySelector('#v74fSearchInputHost');return {c:c?.getBoundingClientRect().top||-1,i:i?.getBoundingClientRect().top||-1};}")
-                                       page.evaluate("() => {const host=document.querySelector('#v74fChildHost');if(host)host.scrollTop=host.scrollHeight;}")
-                                       page.wait_for_timeout(100)
-                                       sticky_after = page.evaluate("() => {const c=document.querySelector('#v74fSearchCategoryHost'),i=document.querySelector('#v74fSearchInputHost');return {c:c?.getBoundingClientRect().top||-1,i:i?.getBoundingClientRect().top||-1};}")
-                                       if abs(sticky_after.get("c",-99)-sticky_before.get("c",-98))>1 or abs(sticky_after.get("i",-99)-sticky_before.get("i",-98))>1:
-                                           raise RuntimeError("SEARCH_STICKY_SCROLL_LOST")
-                                       page.evaluate("() => {const host=document.querySelector('#v74fChildHost');if(host)host.scrollTop=0;}")
-                                       print("V74G_SEARCH_STICKY_SCROLL_PASS orientation=" + label)
+                                      sticky_before = page.evaluate("() => {const c=document.querySelector('#v74fSearchCategoryHost'),i=document.querySelector('#v74fSearchInputHost');return {c:c?.getBoundingClientRect().top||-1,i:i?.getBoundingClientRect().top||-1};}")
+                                      page.evaluate("() => {const host=document.querySelector('#v74fChildHost');if(host)host.scrollTop=host.scrollHeight;}")
+                                      page.wait_for_timeout(100)
+                                      sticky_after = page.evaluate("() => {const c=document.querySelector('#v74fSearchCategoryHost'),i=document.querySelector('#v74fSearchInputHost');return {c:c?.getBoundingClientRect().top||-1,i:i?.getBoundingClientRect().top||-1};}")
+                                      if abs(sticky_after.get("c",-99)-sticky_before.get("c",-98))>1 or abs(sticky_after.get("i",-99)-sticky_before.get("i",-98))>1:
+                                          raise RuntimeError("SEARCH_STICKY_SCROLL_LOST")
+                                      page.evaluate("() => {const host=document.querySelector('#v74fChildHost');if(host)host.scrollTop=0;}")
+                                      print("V74G_SEARCH_STICKY_SCROLL_PASS orientation=" + label)
 
                                       print("V74F_D_TWO_CHAR_SEARCH_PASS query=70 results=" + str(two_char_results))
                                       print("SEARCH_FOCUS_PASS orientation=" + label)
