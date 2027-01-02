@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN204-SYNTAX-MESSAGE
-purpose=verify corrected diagnostic message-token indentation and capture safe SyntaxError.msg from V7.4f builder
+request_id=OWNER-20270102-V74F-RUN205-BUILDER-SYNTAX-RETEST
+purpose=retest corrected V7.4f builder source and exact E-safety artifact through Gates1-4 and both viewports
 created_at=2027-01-02
-nonce=V74F-RUN204-DB2F87A1-MSGTOKEN-20270102
-TARGET_SHA=fa77e6a0ab934a75d19a8fef729e6f6055fb5ae5
-V74F_PRIVATE_BUILDER_BLOB=db2f87a19ed6cc9eea9896dacc8784e722de6b3a
-RUN=V74F_RUN204_GATE2_SYNTAX_MESSAGE_CAPTURE
+nonce=V74F-RUN205-7ACD2AF6-BUILD-RETEST-20270102
+TARGET_SHA=21ed1fafd192a094617ac685bd745a5d424156e7
+V74F_PRIVATE_BUILDER_BLOB=7acd2af6f9e1fc3e197a9f8f95abf64922e2c51f
+RUN=V74F_RUN205_BUILDER_SYNTAX_RETEST
