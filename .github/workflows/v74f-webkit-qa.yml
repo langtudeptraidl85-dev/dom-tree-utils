@@ -1157,8 +1157,9 @@ jobs:
                                       active_action = "guide_close"
                                       page.evaluate("() => window.HMBY_PRO_SHELL.dispatch('close')")
                                       print("V74F_E_READONLY_HEALTH_SHELL_PASS")
-                                      dock_diag = page.evaluate("""() => {const dock=document.querySelector("#v74fBottomDock");const locked=[...(dock?.querySelectorAll("button[aria-disabled=\"true\"]")||[])].map(b=>b.dataset.locked||"");return {exists:!!dock,locked:locked.sort(),count:dock?.querySelectorAll("button").length||0};}""")
-                                      if not isinstance(dock_diag,dict) or dock_diag.get("exists") is not True or dock_diag.get("locked") != ["corps","rank","troops"]:
+                                      dock_diag = page.evaluate("""() => {const dock=document.querySelector("#v74fBottomDock");const locked=[...(dock?.querySelectorAll('button[aria-disabled="true"]')||[])].map(b=>b.dataset.locked||"");return {exists:!!dock,locked:locked.sort(),count:dock?.querySelectorAll("button").length||0};}""")
+                                      print("V74G_BOTTOM_DOCK_DIAG locked=" + ",".join(dock_diag.get("locked",[]) if isinstance(dock_diag,dict) else []))
+                                       if not isinstance(dock_diag,dict) or dock_diag.get("exists") is not True or dock_diag.get("locked") != ["corps","rank","troops"]:
                                           raise RuntimeError("BOTTOM_DOCK_LOCK_SCOPE")
                                       print("V74G_BOTTOM_DOCK_LOCKS_PASS")
                                       if not page.locator("#status").count():
