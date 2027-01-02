@@ -652,9 +652,10 @@ jobs:
                           search_focus_failures = []
                           for label, viewport in (("portrait", {"width":390,"height":844}),
                                                   ("landscape", {"width":844,"height":390})):
-                              active_action = "navigation"
+                              active_action = "page_create"
                               try:
                                   page = browser.new_page(viewport=viewport, device_scale_factor=1)
+                                  active_action = "init_script"
                                   page.add_init_script("""
                                   (() => {
                                       window.__V74F_QA_EXPORT_TRACE__ = true;
@@ -736,10 +737,12 @@ jobs:
                                           page_errors.append(("OTHER", 0, 0, "UNKNOWN"))
                                   page.on("pageerror", record_pageerror)
                                   try:
-                                      page.goto(loopback_url, wait_until="load", timeout=20000)
+                                      response = page.goto(loopback_url, wait_until="load", timeout=20000)
+                                      print("V74F_G4_NAV_RESPONSE_NONE" if response is None else "V74F_G4_NAV_HTTP_STATUS_" + str(response.status))
                                   except PlaywrightTimeoutError:
                                       print("ERR_G4_ACTION_TIMEOUT")
                                       raise SystemExit(1)
+                                  active_action = "codec_wait"
                                   if label == "portrait":
                                       codec_ready = False
                                       try:
@@ -1675,6 +1678,19 @@ jobs:
                               except SystemExit:
                                   raise
                               except Exception as exc:
+                                  raw_error = str(exc)
+                                  nav_code = "OTHER"
+                                  if "ERR_CONNECTION_REFUSED" in raw_error:
+                                      nav_code = "CONNECTION_REFUSED"
+                                  elif "ERR_FILE_NOT_FOUND" in raw_error:
+                                      nav_code = "FILE_NOT_FOUND"
+                                  elif "ERR_ABORTED" in raw_error:
+                                      nav_code = "ABORTED"
+                                  elif "ERR_EMPTY_RESPONSE" in raw_error:
+                                      nav_code = "EMPTY_RESPONSE"
+                                  elif "Target page, context or browser has been closed" in raw_error:
+                                      nav_code = "PAGE_CLOSED"
+                                  print("V74F_G4_NAV_EXCEPTION_" + nav_code)
                                   code = "ERR_G4_PORTRAIT_FAIL" if label == "portrait" else "ERR_G4_LANDSCAPE_FAIL"
                                   safe_type = type(exc).__name__
                                   if safe_type not in {"Error","TimeoutError","RuntimeError","AssertionError","ValueError","TypeError","OSError"}:
