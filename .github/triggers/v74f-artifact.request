@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN248-SEARCH-ROUTE-FOCUS-FIX
-purpose=verify exact private state commit and builder pin; run Gate 1-4 plus search focus and Safe Lock export guard in portrait and landscape
+request_id=OWNER-20270102-V74F-RUN249-FINAL-CLEAN-PROBE-UX
+purpose=validate clean product HTML without QA export trace, plus boot self-check, error location/copy, restore-loaded-original, search focus and Safe Lock
 created_at=2027-01-02
-nonce=V74F_RUN248_SEARCH_ROUTE_FOCUS_FIX
-TARGET_SHA=b40039781f617e23ebd396d04cecbd996a2807a6
-V74F_PRIVATE_BUILDER_BLOB=4b550d0b22b772a19e6573c97c54d3a7ca4ff27f
-RUN=V74F_RUN248_SEARCH_ROUTE_FOCUS_FIX
+nonce=V74F_RUN249_FINAL_CLEAN_PROBE_UX
+TARGET_SHA=3d411071db8a30404022751daed344201508bfee
+V74F_PRIVATE_BUILDER_BLOB=f0819b57a39f3652b678c654e1166a2f325e32f8
+RUN=V74F_RUN249_FINAL_CLEAN_PROBE_UX
