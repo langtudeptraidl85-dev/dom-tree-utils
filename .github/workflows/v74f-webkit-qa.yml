@@ -1234,6 +1234,17 @@ jobs:
                                           print("V74F_E_SEARCH_FOCUS_EVENT_MASK_" + str(focus_diag.get("eventMask",0)))
                                           print("V74F_E_SEARCH_ROUTE_CURRENT_" + str(focus_diag.get("current","missing")).upper())
                                           print("V74F_E_SEARCH_ROUTE_EVENTS_" + "_".join(str(x).replace(":","_").upper() for x in focus_diag.get("routeEvents",[])))
+                                          try:
+                                              import pathlib, re
+                                              html_path=pathlib.Path(os.environ["RUNNER_TEMP"])/"v74f-publish"/"Save_Editor_v7.4f.html"
+                                              source_line=html_path.read_text(encoding="utf-8").splitlines()[1556]
+                                              prefix=source_line[:370]
+                                              calls=re.findall(r"([A-Za-z_$][A-Za-z0-9_$]*)\s*\(",prefix)
+                                              allowed={"render","showDetail","renderGlobalSearch","v74fScheduleSearch","v74fRememberSearch","v74fRefreshRecentChips","v74fApplyReadOnlyUi","v74fUpdateMiniDiff","openFile","close","open","setStatus","dispatch","click","addEventListener","setTimeout","requestAnimationFrame","scrollIntoView","focus","blur"}
+                                              safe=[name.upper() for name in calls if name in allowed]
+                                              print("V74F_E_SEARCH_CALLSITE_TOKENS_" + "_".join(safe[-5:]))
+                                          except Exception:
+                                              print("V74F_E_SEARCH_CALLSITE_TOKENS_UNAVAILABLE")
                                           raise RuntimeError("SEARCH_FOCUS_LOST")
                                       print("V74F_E_SEARCH_FOCUS_PASS")
                                       page.keyboard.type("0", delay=70)
