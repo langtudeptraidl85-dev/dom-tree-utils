@@ -986,6 +986,7 @@ jobs:
                                               exportDisabledAttr:exportButton?.hasAttribute('disabled') === true,
                                               exportButtonCount:document.querySelectorAll('#exportButton').length,
                                               exportButtonConnected:!!exportButton?.isConnected,
+                                              applyTrace:window.__V74F_READONLY_APPLY_TRACE__ || null,
                                               saveDisabled:document.querySelector('#sessionSaveButton')?.disabled === true,
                                               copyErrorLabel:document.querySelector('#v74fCopyReport')?.textContent?.trim() || ''
                                           };
@@ -995,6 +996,10 @@ jobs:
                                       print("V74F_E_EXPORT_ATTR_" + ("1" if readonly_diag.get("exportDisabledAttr") else "0"))
                                       print("V74F_E_EXPORT_COUNT_" + str(readonly_diag.get("exportButtonCount",0)))
                                       print("V74F_E_INPUT_COUNT_" + str(readonly_diag.get("inputCount",0)))
+                                      trace = readonly_diag.get("applyTrace") or {}
+                                      print("V74F_E_APPLY_COUNT_" + str(trace.get("count",0)))
+                                      print("V74F_E_APPLY_LOCKED_" + ("1" if trace.get("locked") else "0"))
+                                      print("V74F_E_APPLY_EXPORT_" + ("1" if trace.get("exportDisabled") else "0"))
                                       readonly_failures = [key.upper() for key, ok in {
                                           "SHELL_VERSION": readonly_diag.get("shellVersion") == "1.0.0",
                                           "READ_ONLY": readonly_diag.get("readOnly") is True,
