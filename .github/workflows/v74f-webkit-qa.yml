@@ -1322,7 +1322,7 @@ jobs:
                                       page.wait_for_timeout(100)
                                       sticky_after = page.evaluate("() => {const c=document.querySelector('#v74fSearchCategoryHost'),i=document.querySelector('#v74fSearchInputHost'),h=document.querySelector('#v74fChildHost');return {c:c?.getBoundingClientRect().top||-1,i:i?.getBoundingClientRect().top||-1,scrollTop:h?.scrollTop||0,maxScroll:h?Math.max(0,h.scrollHeight-h.clientHeight):0};}")
                                       print("V74G_STICKY_DIAG cb=" + str(sticky_before.get("c")) + " ca=" + str(sticky_after.get("c")) + " ib=" + str(sticky_before.get("i")) + " ia=" + str(sticky_after.get("i")) + " scroll=" + str(sticky_after.get("scrollTop")) + " max=" + str(sticky_after.get("maxScroll")))
-                                       if sticky_after.get("scrollTop",0)<20:
+                                      if sticky_after.get("scrollTop",0)<20:
                                           raise RuntimeError("SEARCH_STICKY_NO_SCROLL_RANGE")
                                       if abs(sticky_after.get("c",-99)-sticky_before.get("c",-98))>1 or abs(sticky_after.get("i",-99)-sticky_before.get("i",-98))>1:
                                           raise RuntimeError("SEARCH_STICKY_SCROLL_LOST")
