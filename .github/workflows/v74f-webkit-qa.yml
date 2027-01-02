@@ -1157,6 +1157,10 @@ jobs:
                                       active_action = "guide_close"
                                       page.evaluate("() => window.HMBY_PRO_SHELL.dispatch('close')")
                                       print("V74F_E_READONLY_HEALTH_SHELL_PASS")
+                                       dock_diag = page.evaluate("""() => {const dock=document.querySelector("#v74fBottomDock");const locked=[...(dock?.querySelectorAll("button[aria-disabled=\"true\"]")||[])].map(b=>b.dataset.locked||"");return {exists:!!dock,locked:locked.sort(),count:dock?.querySelectorAll("button").length||0};}""")
+                                       if not isinstance(dock_diag,dict) or dock_diag.get("exists") is not True or dock_diag.get("locked") != ["corps","rank","troops"]:
+                                           raise RuntimeError("BOTTOM_DOCK_LOCK_SCOPE")
+                                       print("V74G_BOTTOM_DOCK_LOCKS_PASS")
                                       if not page.locator("#status").count():
                                           raise RuntimeError("STATUS_NODE_MISSING")
 
@@ -1312,14 +1316,16 @@ jobs:
                                       two_char_results = page.locator("#globalSearchResults button").count()
                                       if two_char_results < 1:
                                           raise RuntimeError("D_TWO_CHAR_SEARCH_EMPTY")
-                                      sticky_before = page.evaluate("() => {const c=document.querySelector('#v74fSearchCategoryHost'),i=document.querySelector('#v74fSearchInputHost');return {c:c?.getBoundingClientRect().top||-1,i:i?.getBoundingClientRect().top||-1};}")
-                                      page.evaluate("() => {const host=document.querySelector('#v74fChildHost');if(host)host.scrollTop=host.scrollHeight;}")
-                                      page.wait_for_timeout(100)
-                                      sticky_after = page.evaluate("() => {const c=document.querySelector('#v74fSearchCategoryHost'),i=document.querySelector('#v74fSearchInputHost');return {c:c?.getBoundingClientRect().top||-1,i:i?.getBoundingClientRect().top||-1};}")
-                                      if abs(sticky_after.get("c",-99)-sticky_before.get("c",-98))>1 or abs(sticky_after.get("i",-99)-sticky_before.get("i",-98))>1:
-                                          raise RuntimeError("SEARCH_STICKY_SCROLL_LOST")
-                                      page.evaluate("() => {const host=document.querySelector('#v74fChildHost');if(host)host.scrollTop=0;}")
-                                      print("V74G_SEARCH_STICKY_SCROLL_PASS orientation=" + label)
+                                       sticky_before = page.evaluate("() => {const c=document.querySelector('#v74fSearchCategoryHost'),i=document.querySelector('#v74fSearchInputHost'),h=document.querySelector('#v74fChildHost');return {c:c?.getBoundingClientRect().top||-1,i:i?.getBoundingClientRect().top||-1,scrollTop:h?.scrollTop||0,maxScroll:h?Math.max(0,h.scrollHeight-h.clientHeight):0};}")
+                                       page.evaluate("() => {const h=document.querySelector('#v74fChildHost');if(h)h.scrollTop=Math.min(80,Math.max(0,h.scrollHeight-h.clientHeight-20));}")
+                                       page.wait_for_timeout(100)
+                                       sticky_after = page.evaluate("() => {const c=document.querySelector('#v74fSearchCategoryHost'),i=document.querySelector('#v74fSearchInputHost'),h=document.querySelector('#v74fChildHost');return {c:c?.getBoundingClientRect().top||-1,i:i?.getBoundingClientRect().top||-1,scrollTop:h?.scrollTop||0,maxScroll:h?Math.max(0,h.scrollHeight-h.clientHeight):0};}")
+                                       if sticky_after.get("scrollTop",0)<20:
+                                           raise RuntimeError("SEARCH_STICKY_NO_SCROLL_RANGE")
+                                       if abs(sticky_after.get("c",-99)-sticky_before.get("c",-98))>1 or abs(sticky_after.get("i",-99)-sticky_before.get("i",-98))>1:
+                                           raise RuntimeError("SEARCH_STICKY_SCROLL_LOST")
+                                       page.evaluate("() => {const h=document.querySelector('#v74fChildHost');if(h)h.scrollTop=0;}")
+                                       print("V74G_SEARCH_STICKY_SCROLL_PASS orientation=" + label + " scrollTop=" + str(sticky_after.get("scrollTop")) + " max=" + str(sticky_after.get("maxScroll")))
 
                                       print("V74F_D_TWO_CHAR_SEARCH_PASS query=70 results=" + str(two_char_results))
                                       print("SEARCH_FOCUS_PASS orientation=" + label)
@@ -1601,6 +1607,10 @@ jobs:
                                           "() => document.querySelector('#sessionSaveButton')?.disabled === false",
                                           timeout=5000
                                       )
+                                                                            save_pending_diag = page.evaluate("() => {const b=document.querySelector('#sessionSaveButton');return {label:b?.textContent?.trim()||'',enabled:!!b&&!b.disabled,pending:!!b?.classList.contains('pending'),background:b?getComputedStyle(b).backgroundColor:''};}")
+                                      if save_pending_diag.get("label") != "Lưu" or save_pending_diag.get("enabled") is not True or save_pending_diag.get("pending") is not True or save_pending_diag.get("background") in ("transparent","rgba(0, 0, 0, 0)"):
+                                                                                    raise RuntimeError("SAVE_DIRTY_ACCENT_NOT_ACTIVE")
+                                      print("V74G_SAVE_DIRTY_ACCENT_PASS")
                                       if page.locator("#v74fRestoreOriginal").is_disabled():
                                           raise RuntimeError("E_RESTORE_ORIGINAL_NOT_ENABLED")
                                       print("V74F_E_RESTORE_ORIGINAL_ENABLED_AFTER_EDIT")
