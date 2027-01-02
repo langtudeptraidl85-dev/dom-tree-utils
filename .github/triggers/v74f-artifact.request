@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN250-FINAL-CLEAN-PROBE-UX
-purpose=rerun after aligning report-copy guard with new sanitized diagnostic payload; verify four gates and both WebKit viewports
+request_id=OWNER-20270102-V74F-RUN251-FINAL-CLEAN-PROBE-UX
+purpose=rerun after correcting restore-button generated-node guard; verify Gate1-4, both WebKit viewports and all lightweight UX guards
 created_at=2027-01-02
-nonce=V74F_RUN250_FINAL_CLEAN_PROBE_UX
-TARGET_SHA=c2d44b4df47ab36f511d0d0ba810dcec5e99bc6d
-V74F_PRIVATE_BUILDER_BLOB=a9a1f72f2b85476db2aaa41f081aacea81c1d03f
-RUN=V74F_RUN250_FINAL_CLEAN_PROBE_UX
+nonce=V74F_RUN251_FINAL_CLEAN_PROBE_UX
+TARGET_SHA=0f39717141758323f9fafde73b79012af80d74cd
+V74F_PRIVATE_BUILDER_BLOB=00fb7431f4fb91f07f860421e8d141a652cfedf8
+RUN=V74F_RUN251_FINAL_CLEAN_PROBE_UX
