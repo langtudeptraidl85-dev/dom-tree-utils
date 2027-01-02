@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN201-STAGE-DIAGNOSTIC
-purpose=validate stage-aware Gate2 diagnostic wrapper and attribute SyntaxError without leaking source/path
+request_id=OWNER-20270102-V74F-RUN202-SYNTAX-MESSAGE
+purpose=emit sanitized Python SyntaxError message token for Gate2 failure attributed to PATCH_V74F line430
 created_at=2027-01-02
-nonce=V74F-RUN201-DB2F87A1-STAGEDIAG-20270102
-TARGET_SHA=deb64d4ac29567e8e636c6c3794878471cb15cea
+nonce=V74F-RUN202-DB2F87A1-SYNTAXMSG-20270102
+TARGET_SHA=f130b4bae5c45b681e4096b37dc05bf204a18104
 V74F_PRIVATE_BUILDER_BLOB=db2f87a19ed6cc9eea9896dacc8784e722de6b3a
-RUN=V74F_RUN201_STAGE_AWARE_GATE2_DIAGNOSTIC
+RUN=V74F_RUN202_SYNTAX_MESSAGE_TOKEN
