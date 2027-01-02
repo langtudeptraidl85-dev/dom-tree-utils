@@ -1356,12 +1356,12 @@ jobs:
                                       if not page.locator("#v74e-slot-dialog [data-slot-confirm]").is_visible():
                                           raise RuntimeError("EXPORT_SLOT_CONFIRM_NOT_VISIBLE")
                                       try:
+                                          mini_diff_lines = page.locator("#v74fMiniDiffPreview p").all_inner_texts()
+                                          if len(mini_diff_lines) != 3 or not mini_diff_lines[0].startswith("Thêm: ") or not mini_diff_lines[1].startswith("Sửa: ") or not mini_diff_lines[2].startswith("Xóa: "):
+                                              raise RuntimeError("E_MINI_DIFF_THREE_LINES")
+                                          print("V74F_E_MINI_DIFF_PASS lines=3")
                                           with page.expect_download(timeout=12000) as download_info:
-                                              mini_diff_lines = page.locator("#v74fMiniDiffPreview p").all_inner_texts()
-                                      if len(mini_diff_lines) != 3 or not mini_diff_lines[0].startswith("Thêm: ") or not mini_diff_lines[1].startswith("Sửa: ") or not mini_diff_lines[2].startswith("Xóa: "):
-                                          raise RuntimeError("E_MINI_DIFF_THREE_LINES")
-                                      print("V74F_E_MINI_DIFF_PASS lines=3")
-                                      page.locator("#v74e-slot-dialog [data-slot-confirm]").click()
+                                              page.locator("#v74e-slot-dialog [data-slot-confirm]").click()
                                           export_download = download_info.value
                                       except PlaywrightTimeoutError:
                                           export_diag = page.evaluate("""() => ({
