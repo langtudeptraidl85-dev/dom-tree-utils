@@ -1,7 +1,8 @@
-request_id=OWNER-20270102-V74F-RUN252-PROBE-FREE-UX-ASSERTIONS
-purpose=verify final probe-free builder, boot health PASS under 200ms, restore button initial/edited states, search focus, Safe Lock and four gates in both viewports
+request_id=OWNER-20270102-V74G-UI-RECONCILIATION
+purpose=build V7.4g after owner-approved search/topbar/default-edit-state reconciliation; run WebKit Gate 1-4 portrait and landscape; publish private release only
 created_at=2027-01-02
-nonce=V74F_RUN252_PROBE_FREE_UX_ASSERTIONS
-TARGET_SHA=bc6b20e23a2bb1e45d6027e1ebd446995eedbdbc
-V74F_PRIVATE_BUILDER_BLOB=bde8b9e08a345369b62cdc9349b29b5ac2de740e
-RUN=V74F_RUN252_PROBE_FREE_UX_ASSERTIONS
+nonce=V74G_RUN1_UI_CONTRACT
+TARGET_SHA=7e97f9c42dc7b544d0b88206ec244fdffa4b0184
+V74F_PRIVATE_BUILDER_BLOB=9d86b36a17cedd210a265548dc6aa21f83f71f51
+OUTPUT_HTML=Save_Editor_v7.4g.html
+RUN=V74G_RUN1_UI_CONTRACT
