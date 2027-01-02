@@ -757,6 +757,16 @@ jobs:
                                               const codec = window.__V74F_QA_CODEC__;
                                               const api = window.__HMBY_V7_API__ || {};
                                               const bootError = window.__HMBY_V7_BOOT_ERROR__ || {};
+                                              const bootMessage = String(bootError.message || '');
+                                              let bootMessageToken = 'OTHER';
+                                              let bootMatch = bootMessage.match(/Cannot access ['"]([A-Za-z_$][\\w$]*)['"] before initialization/);
+                                              if (bootMatch) bootMessageToken = 'TDZ_' + bootMatch[1].replace(/[^A-Za-z0-9_$]/g, '').slice(0, 48);
+                                              else if ((bootMatch = bootMessage.match(/([A-Za-z_$][\\w$]*) is not defined/))) bootMessageToken = 'NOT_DEFINED_' + bootMatch[1].replace(/[^A-Za-z0-9_$]/g, '').slice(0, 48);
+                                              else if ((bootMatch = bootMessage.match(/([A-Za-z_$][\\w$]*) is not a function/))) bootMessageToken = 'NOT_CALLABLE_' + bootMatch[1].replace(/[^A-Za-z0-9_$]/g, '').slice(0, 48);
+                                              else if (/already been declared|has already been declared/.test(bootMessage)) bootMessageToken = 'DUPLICATE_DECLARATION';
+                                              else if (/Cannot read properties of (?:undefined|null)/.test(bootMessage)) bootMessageToken = 'READ_NULLISH_PROPERTY';
+                                              else if (/Unexpected token|Unexpected identifier/.test(bootMessage)) bootMessageToken = 'SYNTAX_UNEXPECTED';
+                                              else if (/Maximum call stack size exceeded/.test(bootMessage)) bootMessageToken = 'STACK_OVERFLOW';
                                               const names = ['parseSave','serializeSave','structuralRoundTrip','audit'];
                                               const codes = {
                                                   parseSave:'MISSING_PARSE_SAVE',
@@ -775,7 +785,8 @@ jobs:
                                                    structuralRoundTrip: typeof api.structuralRoundTrip === 'function'
                                                },
                                                ready: window.__HMBY_V7_READY__ === true,
-                                               bootErrorName: bootError.name || 'NONE'
+                                               bootErrorName: bootError.name || 'NONE',
+                                               bootMessageToken
                                               };
                                           }""")
                                           flag = diagnostics.get("flag") if isinstance(diagnostics, dict) else "FLAG_MISSING"
@@ -791,6 +802,10 @@ jobs:
                                           if boot_name not in {"NONE", "Error", "ReferenceError", "TypeError", "SyntaxError", "RangeError"}:
                                               boot_name = "OTHER"
                                           print("BOOT_ERROR_" + boot_name)
+                                          boot_token = diagnostics.get("bootMessageToken", "OTHER") if isinstance(diagnostics, dict) else "OTHER"
+                                          if not isinstance(boot_token, str) or not re.fullmatch(r"(?:OTHER|DUPLICATE_DECLARATION|READ_NULLISH_PROPERTY|SYNTAX_UNEXPECTED|STACK_OVERFLOW|TDZ_[A-Za-z0-9_$]{1,48}|NOT_DEFINED_[A-Za-z0-9_$]{1,48}|NOT_CALLABLE_[A-Za-z0-9_$]{1,48})", boot_token):
+                                              boot_token = "OTHER"
+                                          print("BOOT_MESSAGE_" + boot_token)
                                           allowed_missing = {"MISSING_PARSE_SAVE","MISSING_SERIALIZE_SAVE",
                                                              "MISSING_STRUCTURAL_ROUND_TRIP","MISSING_AUDIT"}
                                           safe_missing = [item for item in missing if item in allowed_missing]
