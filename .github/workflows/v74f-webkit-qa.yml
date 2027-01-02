@@ -788,7 +788,7 @@ jobs:
                                                bootErrorName: bootError.name || 'NONE',
                                                bootMessageToken,
                                                bootMessageSafe: bootMessage.replace(/[\\r\\n\\t]/g, ' ').replace(/[^A-Za-z0-9_$ .:'"(),?\\-]/g, '?').slice(0, 240),
-                                               bootStackSafe: String(bootError.stack || '').split('\\n').slice(0,4).map(line => line.replace(/https?:\\/\\/[^\\s)]+/g, '[url]').replace(/(?:[A-Za-z]:)?[\\/][^ )]+/g, '[path]').replace(/[^A-Za-z0-9_$ .:\\'\"(),?\\-\\[\\]@]/g, '?')).join(' | ').slice(0, 480)
+                                               bootStackSafe: String(bootError.stack || '').split('\\n').slice(0,4).map(line => line.replace(/https?:\\/\\/[^\\s)]+/g, '[url]').replace(/(?:[A-Za-z]:)?[\\/][^ )]+/g, '[path]').replace(/[^A-Za-z0-9_$ .:'\"(),?\\-\\[\\]@]/g, '?')).join(' | ').slice(0, 480)
                                               };
                                           }""")
                                           flag = diagnostics.get("flag") if isinstance(diagnostics, dict) else "FLAG_MISSING"
@@ -808,7 +808,7 @@ jobs:
                                           if isinstance(safe_message, str) and re.fullmatch(r'[A-Za-z0-9_$ .:\'"(),?\\-]{0,240}', safe_message):
                                               print("BOOT_DETAIL_MESSAGE_" + (safe_message or "EMPTY"))
                                           safe_stack = diagnostics.get("bootStackSafe", "") if isinstance(diagnostics, dict) else ""
-                                          if isinstance(safe_stack, str) and re.fullmatch(r'[A-Za-z0-9_$ .:\'"(),?\\-\\[\\]@]{0,480}', safe_stack):
+                                          if isinstance(safe_stack, str) and len(safe_stack) <= 480 and all(ch.isascii() and (ch.isalnum() or ch in " _$ .:'\"(),?[]@-") for ch in safe_stack):
                                               print("BOOT_DETAIL_STACK_" + (safe_stack or "EMPTY"))
                                           boot_token = diagnostics.get("bootMessageToken", "OTHER") if isinstance(diagnostics, dict) else "OTHER"
                                           if not isinstance(boot_token, str) or not re.fullmatch(r"(?:OTHER|DUPLICATE_DECLARATION|READ_NULLISH_PROPERTY|SYNTAX_UNEXPECTED|STACK_OVERFLOW|TDZ_[A-Za-z0-9_$]{1,48}|NOT_DEFINED_[A-Za-z0-9_$]{1,48}|NOT_CALLABLE_[A-Za-z0-9_$]{1,48})", boot_token):
