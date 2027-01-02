@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN196-REPORT-FALLBACK-REPAIR
-purpose=revalidate exact E-safety builder after allowlisting GATE2_NOT_REACHED; capture real safe diagnostic and publish artifact only if Gates1-4 pass
+request_id=OWNER-20270102-V74F-RUN197-HARNESS-AST-RETEST
+purpose=retest E safety builder after correcting Mini-Diff WebKit harness Python indentation; require AST and all gates
 created_at=2027-01-02
-nonce=V74F-RUN196-DB2F87A1-REPORTFIX-20270102
-TARGET_SHA=2ed4a4e003c3b0119e02a778f263a07c0f287849
+nonce=V74F-RUN197-DB2F87A1-HARNESSFIX-20270102
+TARGET_SHA=c5c13a80ae13613d86a00314a2d49582ff5d20d1
 V74F_PRIVATE_BUILDER_BLOB=db2f87a19ed6cc9eea9896dacc8784e722de6b3a
-RUN=V74F_RUN196_REPORT_FALLBACK_DIAGNOSTIC_REPAIR
+RUN=V74F_RUN197_HARNESS_SYNTAX_FIX_RETEST
