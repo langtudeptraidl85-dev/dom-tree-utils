@@ -405,7 +405,7 @@ jobs:
                               "                base = str(getattr(syntax, 'filename', '') or '').rsplit('/', 1)[-1]",
                               "                filename_token = {'patch_v74f.py': 'PATCH_V74F', 'patch_v74e.py': 'PATCH_V74E'}.get(base, 'OTHER')",
                               "                message = str(getattr(syntax, 'msg', ''))",
-                              "message_token = re.sub(r'[^A-Za-z0-9]+', '_', message).strip('_').upper()[:64] or 'OTHER'",
+                              "                message_token = re.sub(r'[^A-Za-z0-9]+', '_', message).strip('_').upper()[:64] or 'OTHER'",
                               "            else:",
                               "                frames = traceback.extract_tb(exc.__traceback__)",
                               "                hits = [frame.lineno for frame in frames if frame.filename.rsplit('/', 1)[-1] == 'patch_v74f.py']",
@@ -419,7 +419,7 @@ jobs:
                               "        base = str(getattr(syntax, 'filename', '') or '').rsplit('/', 1)[-1]",
                               "        filename_token = {'patch_v74f.py': 'PATCH_V74F', 'patch_v74e.py': 'PATCH_V74E'}.get(base, 'OTHER')",
                               "        message = str(getattr(syntax, 'msg', ''))",
-                              "message_token = re.sub(r'[^A-Za-z0-9]+', '_', message).strip('_').upper()[:64] or 'OTHER'",
+                              "        message_token = re.sub(r'[^A-Za-z0-9]+', '_', message).strip('_').upper()[:64] or 'OTHER'",
                               "print(kind, lineno, offset, guard_code or '-', filename_token, message_token)",
                           ]
                           diagnostic_code = "\n".join(diagnostic_lines) + "\n"
