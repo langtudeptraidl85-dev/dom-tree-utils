@@ -1,7 +1,7 @@
-request_id=OWNER-20270102-V74F-RUN207-F2-19-RETEST
-purpose=retest exact F2_19 session initialization confirmation anchor after adding F2_12 lastSessionChangeCount field
+request_id=OWNER-20270102-V74F-RUN208-F3-ANCHOR
+purpose=capture bounded F3 anchor-count diagnostic after F2_19 fix and F2 pass
 created_at=2027-01-02
-nonce=V74F-RUN207-8CD07440-F219-20270102
-TARGET_SHA=89fdd9bb4d2cd6f0e8b4ac3e9c3067b2152379d1
+nonce=V74F-RUN208-8CD07440-F3ANCHOR-20270102
+TARGET_SHA=ad094e1dc9c424db1854e675dd723204937f1a38
 V74F_PRIVATE_BUILDER_BLOB=8cd07440408266faec10141c75012a11ce76322c
-RUN=V74F_RUN207_F2_19_ANCHOR_RETEST
+RUN=V74F_RUN208_F3_ANCHOR_DIAGNOSTIC
